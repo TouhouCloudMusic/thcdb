@@ -118,19 +118,16 @@ async fn rejecting_pending_queue_preserves_image_reference() -> Result<()> {
 }
 
 #[tokio::test]
-async fn approving_and_reverting_a_queue_entry_publishes_and_removes_the_image()
--> Result<()> {
+async fn approving_a_queue_entry_publishes_the_image() -> Result<()> {
     let conn = test_connection().await?;
-    let user = MockUser::with_label("approve_revert_queue")
-        .insert(&conn)
-        .await?;
+    let user = MockUser::with_label("approve_queue").insert(&conn).await?;
     user_role::Entity::insert(user_role::ActiveModel {
         user_id: Set(user.id),
         role_id: Set(UserRoleEnum::Moderator.into()),
     })
     .exec(&conn)
     .await?;
-    let artist = MockArtist::named("approve revert queue artist")
+    let artist = MockArtist::named("approve queue artist")
         .insert(&conn)
         .await?;
     let image = image::Entity::insert(image::ActiveModel {
@@ -138,7 +135,7 @@ async fn approving_and_reverting_a_queue_entry_publishes_and_removes_the_image()
         uploaded_by: Set(user.id),
         uploaded_at: NotSet,
         backend: Set(StorageBackend::Fs),
-        object_key: Set(format!("approve-revert-queue-image-{}", user.id)),
+        object_key: Set(format!("approve-queue-image-{}", user.id)),
         unreferenced_since: Set(None),
     })
     .exec_with_returning(&conn)
@@ -192,23 +189,10 @@ async fn approving_and_reverting_a_queue_entry_publishes_and_removes_the_image()
         image.object_key
     );
 
-    service
-        .moderate_image_queue(user.id, queue.id, ImageQueueAction::Revert)
-        .await
-        .map_err(|error| anyhow!("revert image queue failed: {error:?}"))?;
-    let reverted = image_queue::Entity::find_by_id(queue.id)
-        .one(&conn)
-        .await?
-        .context("missing reverted queue")?;
-    assert_eq!(reverted.status, ImageQueueStatus::Reverted);
-    assert!(
-        artist_image::Entity::find_by_id((artist.id, image.id))
-            .one(&conn)
-            .await?
-            .is_none()
-    );
-
     image_queue::Entity::delete_by_id(queue.id)
+        .exec(&conn)
+        .await?;
+    artist_image::Entity::delete_by_id((artist.id, image.id))
         .exec(&conn)
         .await?;
     image::Entity::delete_by_id(image.id).exec(&conn).await?;

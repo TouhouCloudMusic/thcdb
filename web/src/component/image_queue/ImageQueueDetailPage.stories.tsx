@@ -3,7 +3,7 @@ import { useRouterState } from "@tanstack/solid-router"
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
-import type { ImageQueueDetail, UserSummary } from "~/hey-api"
+import type { ImageQueueAction, ImageQueueDetail, UserSummary } from "~/hey-api"
 import { palette } from "~/style/color/palette.stylex"
 import { lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 import { StoryLayout, StoryRouterProvider } from "~/utils/adapter/storybook"
@@ -249,10 +249,9 @@ function findEntry(entries: StoryEntry[], id: number) {
 
 function updateStoryEntry(
 	entry: StoryEntry,
-	action: "Approve" | "Reject" | "Revert",
+	action: ImageQueueAction,
 ): StoryEntry {
 	const handledAt = "2026-03-17T09:30:00.000Z"
-	const revertedAt = "2026-03-17T09:45:00.000Z"
 
 	switch (action) {
 		case "Approve": {
@@ -277,24 +276,13 @@ function updateStoryEntry(
 				},
 			}
 		}
-		case "Revert": {
-			return {
-				...entry,
-				detail: {
-					...entry.detail,
-					status: "Reverted",
-					reverted_at: revertedAt,
-					reverted_by: STORY_REVIEWER,
-				},
-			}
-		}
 	}
 }
 
 function updateStoryEntries(
 	entries: StoryEntry[],
 	entryId: number,
-	action: "Approve" | "Reject" | "Revert",
+	action: ImageQueueAction,
 ) {
 	return entries.map((entry) =>
 		entry.detail.id === entryId ? updateStoryEntry(entry, action) : entry,
@@ -333,7 +321,7 @@ function StoryScene(props: { initialEntryId: number }) {
 		findEntry(storyEntries(), currentEntryId()),
 	)
 
-	const updateCurrentEntry = (action: "Approve" | "Reject" | "Revert") => {
+	const updateCurrentEntry = (action: ImageQueueAction) => {
 		setStoryEntries((entries) =>
 			updateStoryEntries(entries, currentEntryId(), action),
 		)

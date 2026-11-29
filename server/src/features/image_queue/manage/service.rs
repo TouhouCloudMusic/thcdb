@@ -254,67 +254,31 @@ impl Service {
                 "begin approve image queue transaction"
             }
             ImageQueueAction::Reject => "begin reject image queue transaction",
-            ImageQueueAction::Revert => "begin revert image queue transaction",
         })?;
         let model = repo::lock_queue(&tx_repo, id)
             .await?
             .ok_or(Error::NotFound)?;
-        let expected_status = match action {
-            ImageQueueAction::Approve | ImageQueueAction::Reject => {
-                ImageQueueStatus::Pending
-            }
-            ImageQueueAction::Revert => ImageQueueStatus::Approved,
-        };
-        if model.status != expected_status {
+        if model.status != ImageQueueStatus::Pending {
             return Err(Error::InvalidOperation);
         }
         let image_id = model.image_id.ok_or(Error::InvalidEntry)?;
 
-        match action {
-            ImageQueueAction::Approve => {
-                let target = QueueTarget::try_from(&model)?;
-                repo::publish_image(&tx_repo, target, image_id).await?;
-            }
-            ImageQueueAction::Reject => {}
-            ImageQueueAction::Revert => {
-                let target = QueueTarget::try_from(&model)?;
-                let entity = match target {
-                    QueueTarget::Artist(_) => "published artist image",
-                    QueueTarget::Release(_) => "published release image",
-                };
-                let rows_affected =
-                    repo::delete_published_image(&tx_repo, target, image_id)
-                        .await?;
-                if rows_affected == 0 {
-                    return Err(InternalError::new(BrokenEntityReference {
-                        entity,
-                        id: image_id,
-                    })
-                    .into());
-                }
-            }
+        if matches!(action, ImageQueueAction::Approve) {
+            let target = QueueTarget::try_from(&model)?;
+            repo::publish_image(&tx_repo, target, image_id).await?;
         }
 
-        let now = Utc::now().into();
         let mut active = model.into_active_model();
+        active.handled_at = Set(Some(Utc::now().into()));
+        active.handled_by = Set(Some(user_id));
         let notification_action = match action {
             ImageQueueAction::Approve => {
                 active.status = Set(ImageQueueStatus::Approved);
-                active.handled_at = Set(Some(now));
-                active.handled_by = Set(Some(user_id));
                 ImageQueueModerationAction::Approved
             }
             ImageQueueAction::Reject => {
                 active.status = Set(ImageQueueStatus::Rejected);
-                active.handled_at = Set(Some(now));
-                active.handled_by = Set(Some(user_id));
                 ImageQueueModerationAction::Rejected
-            }
-            ImageQueueAction::Revert => {
-                active.status = Set(ImageQueueStatus::Reverted);
-                active.reverted_at = Set(Some(now));
-                active.reverted_by = Set(Some(user_id));
-                ImageQueueModerationAction::Reverted
             }
         };
         infra_db::observe::<_, Error, _>(

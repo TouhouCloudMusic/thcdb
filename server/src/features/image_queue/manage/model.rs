@@ -15,7 +15,6 @@ pub(crate) struct ImageQueueFilterQuery {
 pub(crate) enum ImageQueueAction {
     Approve,
     Reject,
-    Revert,
 }
 
 #[derive(IntoParams, Deserialize)]

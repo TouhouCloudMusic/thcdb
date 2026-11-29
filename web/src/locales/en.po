@@ -1961,18 +1961,6 @@ msgstr "restricted collection"
 msgid "Retry"
 msgstr "Retry"
 
-#: src/view/image_queue/submission.tsx
-msgid "Revert"
-msgstr "Revert"
-
-#: src/view/image_queue/submission.tsx
-msgid "Revert image approval?"
-msgstr "Revert image approval?"
-
-#: src/view/image_queue/submission.tsx
-msgid "Revert the image approval for {name}?"
-msgstr "Revert the image approval for {name}?"
-
 #: src/view/notification/NotificationCard.tsx
 msgid "reverted"
 msgstr "reverted"
