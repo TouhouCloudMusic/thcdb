@@ -2,7 +2,7 @@ import { msg } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
-import { createSignal, Match, Show, Switch } from "solid-js"
+import { createSignal, Show } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { buttonVars } from "~/component/atomic/button/button.stylex"
@@ -73,8 +73,8 @@ const styles = stylex.create({
 		display: "grid",
 		gap: px[8],
 		gridColumn: { default: "auto", "@container (min-width: 44rem)": "2" },
+		gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
 	},
-	pendingActions: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
 	reviewTrigger: {
 		minWidth: 0,
 		whiteSpace: "normal",
@@ -197,13 +197,11 @@ function ImageQueueAudit(props: { detail: AuditFields }) {
 const ACTION_TONES = {
 	Approve: "green",
 	Reject: "reimu",
-	Revert: "slate",
 } as const
 
 const ACTION_LABELS = {
 	Approve: msg`Approve`,
 	Reject: msg`Reject`,
-	Revert: msg`Revert`,
 } satisfies Record<ImageQueueAction, ReturnType<typeof msg>>
 
 function ImageQueueReviewAction(props: {
@@ -223,11 +221,6 @@ function ImageQueueReviewAction(props: {
 			}
 			case "Reject": {
 				return t`Reject image?`
-			}
-			case "Revert": {
-				return name
-					? t`Revert the image approval for ${name}?`
-					: t`Revert image approval?`
 			}
 		}
 	}
@@ -290,9 +283,7 @@ type ReviewActionsProps = {
 	onModerate: (action: ImageQueueAction) => void | Promise<void>
 }
 
-function ImageQueueReviewActions(
-	props: ReviewActionsProps & { status: ImageQueueStatus },
-) {
+function ImageQueueReviewActions(props: ReviewActionsProps) {
 	const { t } = useLingui()
 	const [reviewing, setReviewing] = createSignal(false)
 	const disabled = () => reviewing() || props.disabled
@@ -309,35 +300,18 @@ function ImageQueueReviewActions(
 		}
 	}
 	return (
-		<div
-			{...stylex.attrs(
-				styles.actions,
-				props.status === "Pending" && styles.pendingActions,
-			)}
-		>
-			<Switch>
-				<Match when={props.status === "Pending"}>
-					<ImageQueueReviewAction
-						action="Approve"
-						targetName={props.targetName}
-						disabled={disabled()}
-						onConfirm={review}
-					/>
-					<ImageQueueReviewAction
-						action="Reject"
-						disabled={disabled()}
-						onConfirm={review}
-					/>
-				</Match>
-				<Match when={props.status === "Approved"}>
-					<ImageQueueReviewAction
-						action="Revert"
-						targetName={props.targetName}
-						disabled={disabled()}
-						onConfirm={review}
-					/>
-				</Match>
-			</Switch>
+		<div {...stylex.attrs(styles.actions)}>
+			<ImageQueueReviewAction
+				action="Approve"
+				targetName={props.targetName}
+				disabled={disabled()}
+				onConfirm={review}
+			/>
+			<ImageQueueReviewAction
+				action="Reject"
+				disabled={disabled()}
+				onConfirm={review}
+			/>
 		</div>
 	)
 }
@@ -356,9 +330,7 @@ export function ImageQueueSubmissionInfo(props: {
 			|| props.detail.reverted_at,
 		)
 	const review = () =>
-		["Pending", "Approved"].includes(props.detail.status)
-			? props.review
-			: undefined
+		props.detail.status === "Pending" ? props.review : undefined
 
 	return (
 		<Show when={hasCopy() || review()}>
@@ -383,7 +355,6 @@ export function ImageQueueSubmissionInfo(props: {
 				<Show when={review()}>
 					{(options) => (
 						<ImageQueueReviewActions
-							status={props.detail.status}
 							targetName={options().targetName}
 							disabled={options().disabled}
 							onModerate={options().onModerate}

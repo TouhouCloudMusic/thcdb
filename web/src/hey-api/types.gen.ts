@@ -929,7 +929,7 @@ export type HomeStatistics = {
  */
 export type HttpUrl = string
 
-export type ImageQueueAction = "Approve" | "Reject" | "Revert"
+export type ImageQueueAction = "Approve" | "Reject"
 
 export type ImageQueueDetail = {
 	id: number

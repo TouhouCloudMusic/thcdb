@@ -2561,7 +2561,7 @@ export type components = {
          */
         HttpUrl: string;
         /** @enum {string} */
-        ImageQueueAction: "Approve" | "Reject" | "Revert";
+        ImageQueueAction: "Approve" | "Reject";
         ImageQueueDetail: {
             /** Format: date-time */
             created_at: string;

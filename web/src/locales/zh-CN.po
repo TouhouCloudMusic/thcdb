@@ -1961,18 +1961,6 @@ msgstr "收藏不可访问"
 msgid "Retry"
 msgstr "重试"
 
-#: src/view/image_queue/submission.tsx
-msgid "Revert"
-msgstr "撤回批准"
-
-#: src/view/image_queue/submission.tsx
-msgid "Revert image approval?"
-msgstr "撤回对这次提交的批准？"
-
-#: src/view/image_queue/submission.tsx
-msgid "Revert the image approval for {name}?"
-msgstr "撤回对「{name}」这次提交的批准？"
-
 #: src/view/notification/NotificationCard.tsx
 msgid "reverted"
 msgstr "还原"

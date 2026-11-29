@@ -175,42 +175,6 @@ pub async fn publish_image(
     Ok(())
 }
 
-#[infra_db::observe("image_queue.manage.delete_published_image")]
-pub async fn delete_published_image(
-    tx_repo: &SeaOrmTxRepo,
-    target: QueueTarget,
-    image_id: i32,
-) -> Result<u64, DatabaseError> {
-    let result = match target {
-        QueueTarget::Artist(artist_id) => {
-            artist_image_entity::Entity::delete_many()
-                .filter(artist_image_entity::Column::ArtistId.eq(artist_id))
-                .filter(artist_image_entity::Column::ImageId.eq(image_id))
-                .filter(
-                    artist_image_entity::Column::Type
-                        .eq(ArtistImageType::Profile),
-                )
-                .exec(tx_repo.conn())
-                .await
-                .db_context("delete published artist image queue entry")?
-        }
-        QueueTarget::Release(release_id) => {
-            release_image_entity::Entity::delete_many()
-                .filter(release_image_entity::Column::ReleaseId.eq(release_id))
-                .filter(release_image_entity::Column::ImageId.eq(image_id))
-                .filter(
-                    release_image_entity::Column::Type
-                        .eq(ReleaseImageType::Cover),
-                )
-                .exec(tx_repo.conn())
-                .await
-                .db_context("delete published release image queue entry")?
-        }
-    };
-
-    Ok(result.rows_affected)
-}
-
 #[infra_db::observe("image_queue.manage.lock_queue")]
 pub async fn lock_queue(
     tx_repo: &SeaOrmTxRepo,

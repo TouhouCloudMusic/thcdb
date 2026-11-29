@@ -741,7 +741,7 @@ export const vHomeStatistics = v.object({
  */
 export const vHttpUrl = v.pipe(v.string(), v.url())
 
-export const vImageQueueAction = v.picklist(["Approve", "Reject", "Revert"])
+export const vImageQueueAction = v.picklist(["Approve", "Reject"])
 
 export const vImageQueueModerationAction = v.picklist([
 	"Approved",

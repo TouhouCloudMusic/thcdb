@@ -521,56 +521,18 @@ describe("image queue detail", () => {
 		await userEvent.click(
 			retryApproval.getByRole("button", { name: "Approve" }),
 		)
-		await screen.findByRole("button", { name: "Revert" })
+		await screen.findByText("Approved", { selector: "output" })
+		expect(
+			screen.queryByRole("button", { name: "Revert" }),
+		).not.toBeInTheDocument()
 		expect(commentAttempts).toHaveLength(0)
 		expect(reviewAttempts).toStrictEqual(["Approve", "Approve"])
-		expect(draft).toHaveValue(text)
 
 		await userEvent.click(screen.getByRole("button", { name: "Comment" }))
 		await expect(screen.findByText(text)).resolves.toBeVisible()
 		expect(commentAttempts).toStrictEqual([text])
 		expect(reviewAttempts).toStrictEqual(["Approve", "Approve"])
 		await waitFor(() => expect(draft).toHaveValue(""))
-	})
-
-	it("requires approval withdrawal confirmation and leaves the comment draft untouched", async () => {
-		expect.hasAssertions()
-		const { detail } = openDetail({
-			status: "Approved",
-			currentCover: PROPOSED,
-		})
-		const actions: (string | null)[] = []
-		worker.use(
-			http.post(QUEUE_PATH, ({ request }) => {
-				actions.push(new URL(request.url).searchParams.get("action"))
-				detail.status = "Reverted"
-				detail.reverted_by = REVIEWER
-				detail.reverted_at = DATE
-				return HttpResponse.json({ status: "Ok", message: "Reverted" })
-			}),
-		)
-
-		const draft = await screen.findByRole("textbox", {
-			name: "Add a comment...",
-		})
-		await userEvent.fill(draft, "Unposted draft")
-		await userEvent.click(screen.getByRole("button", { name: "Revert" }))
-		const confirmation = await screen.findByRole("dialog", {
-			name: "Revert the image approval for Lovelight?",
-		})
-		expect(actions).toHaveLength(0)
-		await userEvent.click(
-			within(confirmation).getByRole("button", { name: "Revert" }),
-		)
-		await waitFor(() =>
-			expect(
-				screen
-					.getAllByRole("status")
-					.find((status) => status.textContent === "Reverted"),
-			).toBeVisible(),
-		)
-		expect(actions).toStrictEqual(["Revert"])
-		expect(draft).toHaveValue("Unposted draft")
 	})
 
 	it("previews only the selected artwork and restores focus on close", async () => {
@@ -679,7 +641,7 @@ describe("image queue detail", () => {
 			await waitFor(() => expect(retry).toBeEnabled())
 			failRefresh = false
 			await userEvent.click(retry)
-			await screen.findByRole("button", { name: "Revert" })
+			await screen.findByText("Approved", { selector: "output" })
 			expect(screen.getByRole("textbox", { name: draftName })).toHaveValue(
 				draftText,
 			)
