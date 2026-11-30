@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.20
+# syntax=docker/dockerfile:1.29
 
 ARG RUST_BUILDER_IMAGE=thcdb/rust-builder:nightly-bookworm
 
