@@ -293,6 +293,10 @@ msgstr "批准"
 msgid "Approved"
 msgstr "已批准"
 
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "Approved: {text}"
+msgstr "批准于 {text}"
+
 #: src/view/collection/CollectionDetail.tsx
 msgid "Are you sure you want to delete this collection? This action cannot be undone."
 msgstr "确定要删除此收藏吗？此操作无法撤销。"
@@ -523,6 +527,11 @@ msgstr "更正已批准"
 msgid "Correction Description"
 msgstr "更正说明"
 
+#. placeholder {0}: props.release.title
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "Correction history of <0>{0}</0>"
+msgstr "<0>{0}</0> 的勘误历史"
+
 #. placeholder {0}: entityTypeText()
 #. placeholder {1}: props.correction.entity_name
 #: src/view/correction/Detail.tsx
@@ -605,6 +614,10 @@ msgstr "创建标签"
 #: src/view/correction/Detail.tsx
 msgid "Created"
 msgstr "已创建"
+
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "Created: {text}"
+msgstr "创建于 {text}"
 
 #: src/component/feature/entity_explore/CorrectionSortFieldSelect.tsx
 #: src/view/release/explore/filter.tsx
@@ -1522,6 +1535,10 @@ msgstr "暂无评论"
 #: src/view/correction/CorrectionComments.tsx
 msgid "No comments yet."
 msgstr "暂无评论。"
+
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "No corrections yet."
+msgstr "暂无勘误。"
 
 #: src/component/display/release/ReleaseCoverWall.tsx
 #: src/view/release/Info/comp/ReleaseInfoCoverImage.tsx
@@ -2603,6 +2620,11 @@ msgstr "验证邮箱"
 #: src/component/feature/entity_explore/GridListViewPicker.tsx
 msgid "View"
 msgstr "查看"
+
+#. placeholder {0}: props.item.author.name
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "View changes by {0}"
+msgstr "查看 {0} 的修改"
 
 #: src/view/correction/pendingCorrection.tsx
 msgid "View correction"

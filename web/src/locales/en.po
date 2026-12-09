@@ -293,6 +293,10 @@ msgstr "approved"
 msgid "Approved"
 msgstr "Approved"
 
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "Approved: {text}"
+msgstr "Approved: {text}"
+
 #: src/view/collection/CollectionDetail.tsx
 msgid "Are you sure you want to delete this collection? This action cannot be undone."
 msgstr "Are you sure you want to delete this collection? This action cannot be undone."
@@ -523,6 +527,11 @@ msgstr "Correction approved"
 msgid "Correction Description"
 msgstr "Correction Description"
 
+#. placeholder {0}: props.release.title
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "Correction history of <0>{0}</0>"
+msgstr "Correction history of <0>{0}</0>"
+
 #. placeholder {0}: entityTypeText()
 #. placeholder {1}: props.correction.entity_name
 #: src/view/correction/Detail.tsx
@@ -605,6 +614,10 @@ msgstr "Create tag"
 #: src/view/correction/Detail.tsx
 msgid "Created"
 msgstr "Created"
+
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "Created: {text}"
+msgstr "Created: {text}"
 
 #: src/component/feature/entity_explore/CorrectionSortFieldSelect.tsx
 #: src/view/release/explore/filter.tsx
@@ -1522,6 +1535,10 @@ msgstr "No comments yet"
 #: src/view/correction/CorrectionComments.tsx
 msgid "No comments yet."
 msgstr "No comments yet."
+
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "No corrections yet."
+msgstr "No corrections yet."
 
 #: src/component/display/release/ReleaseCoverWall.tsx
 #: src/view/release/Info/comp/ReleaseInfoCoverImage.tsx
@@ -2603,6 +2620,11 @@ msgstr "Verify Email"
 #: src/component/feature/entity_explore/GridListViewPicker.tsx
 msgid "View"
 msgstr "View"
+
+#. placeholder {0}: props.item.author.name
+#: src/view/correction/ReleaseCorrectionHistoryPage.tsx
+msgid "View changes by {0}"
+msgstr "View changes by {0}"
 
 #: src/view/correction/pendingCorrection.tsx
 msgid "View correction"

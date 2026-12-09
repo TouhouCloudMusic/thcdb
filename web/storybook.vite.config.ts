@@ -1,9 +1,10 @@
+import scootchNotes from "scootch/vite"
 import { defineConfig } from "vite"
 
 import { createSharedPlugins } from "./vite.shared"
 
 export default defineConfig({
-	plugins: createSharedPlugins(),
+	plugins: [...createSharedPlugins(), scootchNotes()],
 	resolve: {
 		tsconfigPaths: true,
 	},
