@@ -1,6 +1,7 @@
 import * as K_DropdownMenu from "@kobalte/core/dropdown-menu"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
+import { createLink } from "@tanstack/solid-router"
 import type { ComponentProps } from "solid-js"
 import { splitProps } from "solid-js"
 
@@ -136,6 +137,39 @@ function Item(props: ItemProps) {
 	)
 }
 
+function activateLinkWithSpace(
+	event: KeyboardEvent & { currentTarget: HTMLAnchorElement },
+) {
+	if (event.key === " " && !event.repeat) {
+		event.preventDefault()
+		event.currentTarget.click()
+	}
+}
+
+type AnchorItemProps = Omit<
+	ComponentProps<typeof K_DropdownMenu.Item<"a">>,
+	"as" | "onKeyDown"
+>
+
+function AnchorItem(props: AnchorItemProps) {
+	const [local, others] = splitProps(props, ["children", "href"])
+
+	return (
+		<K_DropdownMenu.Item<"a">
+			{...others}
+			as="a"
+			href={local.href}
+			role="menuitem"
+			{...stylex.attrs(styles.item)}
+			onKeyDown={activateLinkWithSpace}
+		>
+			{local.children}
+		</K_DropdownMenu.Item>
+	)
+}
+
+const LinkItem = createLink(AnchorItem)
+
 type SeparatorProps = ComponentProps<typeof K_DropdownMenu.Separator> & {
 	styles?: StyleXStyles
 }
@@ -157,5 +191,6 @@ export const DropdownMenu = /*#__PURE__*/ Object.assign(Root, {
 	Portal,
 	Content,
 	Item,
+	LinkItem,
 	Separator,
 })

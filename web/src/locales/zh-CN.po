@@ -321,7 +321,6 @@ msgstr "确定要从收藏中移除此条目吗？"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 #: src/view/image_queue/manage.tsx
 msgid "Artist"
 msgstr "艺术家"
@@ -790,6 +789,10 @@ msgstr "时长（毫秒）"
 msgid "Edit"
 msgstr "编辑"
 
+#: src/view/entity/EntityDetailHeading.tsx
+msgid "Edit actions"
+msgstr "编辑操作"
+
 #: src/view/artist/edit/index.tsx
 msgid "Edit Artist"
 msgstr "编辑艺术家"
@@ -802,6 +805,15 @@ msgstr "编辑收藏"
 #: src/view/event/edit/index.tsx
 msgid "Edit Event"
 msgstr "编辑活动"
+
+#: src/view/artist/profile/comp/ArtistInfo.tsx
+#: src/view/event/Info/index.tsx
+#: src/view/label/Info/index.tsx
+#: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
+#: src/view/song/Info/comp/SongInfoTitleAndCreditName.tsx
+#: src/view/tag/Info/Overview.tsx
+msgid "Edit information"
+msgstr "编辑信息"
 
 #: src/view/collection/CollectionDetail.tsx
 msgid "Edit items"
@@ -869,7 +881,6 @@ msgstr "EP"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Event"
 msgstr "活动"
 
@@ -1235,7 +1246,6 @@ msgstr "类型"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Label"
 msgstr "厂牌"
 
@@ -1870,7 +1880,6 @@ msgstr "关系"
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 #: src/view/image_queue/manage.tsx
 #: src/view/song/Info/index.tsx
 msgid "Release"
@@ -2208,7 +2217,6 @@ msgstr "出了点问题"
 #: src/route/song-lyrics/$id.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Song"
 msgstr "歌曲"
 
@@ -2334,7 +2342,6 @@ msgstr "订阅"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Tag"
 msgstr "标签"
 
@@ -2544,11 +2551,6 @@ msgstr "取消订阅"
 msgid "Upcoming Events"
 msgstr "即将举行的活动"
 
-#. placeholder {0}: entityLabel()
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
-msgid "Update {0}"
-msgstr "编辑信息"
-
 #: src/view/user/edit_profile/index.tsx
 msgid "Update avatar"
 msgstr "更新头像"
@@ -2562,16 +2564,16 @@ msgstr "更新横幅"
 msgid "Updated At"
 msgstr "更新时间"
 
-#: src/view/release/Info/index.tsx
+#: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
 msgid "Upload cover art"
-msgstr "更新图片"
+msgstr "更新封面"
 
 #: src/component/ImageCropDialog/index.tsx
 #: src/route/(user)/profile_.edit.tsx
 msgid "Upload failed."
 msgstr "上传失败。"
 
-#: src/view/artist/profile/index.tsx
+#: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Upload image"
 msgstr "上传图片"
 

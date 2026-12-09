@@ -1,12 +1,14 @@
+import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 /* @refresh skip */
 import { Link } from "@tanstack/solid-router"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 
+import { DropdownMenu } from "~/component/atomic"
 import { infoStyles } from "~/style/primitives"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
 import { assertContext } from "~/utils/solid/assertContext"
+import { EntityDetailHeading } from "~/view/entity/EntityDetailHeading"
 
 import { SongInfoPageContext } from ".."
 
@@ -45,6 +47,7 @@ const styles = stylex.create({
 })
 
 export function SongInfoTitleAndCreditName() {
+	const { t } = useLingui()
 	const context = assertContext(SongInfoPageContext)
 	const localizedTitle = createMemo(
 		() =>
@@ -58,7 +61,17 @@ export function SongInfoTitleAndCreditName() {
 	return (
 		<header>
 			<div {...stylex.attrs(styles.section)}>
-				<h1 {...stylex.attrs(typography.heading.md)}>{context.song.title}</h1>
+				<EntityDetailHeading
+					title={context.song.title}
+					menuItems={
+						<DropdownMenu.LinkItem
+							to="/song/$id/edit"
+							params={{ id: context.song.id.toString() }}
+						>
+							{t`Edit information`}
+						</DropdownMenu.LinkItem>
+					}
+				/>
 				<Show when={localizedTitle()}>
 					<div {...stylex.attrs(styles.creditName)}>
 						{localizedTitle()!.title}
