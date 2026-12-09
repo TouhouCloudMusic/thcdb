@@ -1,7 +1,6 @@
 /* @refresh skip */
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { Link } from "@tanstack/solid-router"
 import type {
 	Artist,
 	CorrectionHistoryItem,
@@ -10,11 +9,9 @@ import type {
 } from "@thc/api"
 import { createContext, Suspense } from "solid-js"
 
-import { buttonSizeStyles, buttonStyles } from "~/component/atomic/button"
 import { Image } from "~/component/image"
 import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
-import { link } from "~/style/link"
 import { px, radius } from "~/style/tokens.stylex"
 import type { InfiniteQuery } from "~/type/query"
 import { AddToUserCollectionButton } from "~/view/collection/AddToUserCollectionButton"
@@ -193,22 +190,6 @@ export function ArtistProfilePage(props: ArtistProfilePageProps) {
 										entityId={props.artist.id}
 										styles={styles.action}
 									/>
-									<Link
-										to="/artist/$id/image-upload"
-										params={{ id: props.artist.id.toString() }}
-										class={
-											stylex.attrs(
-												link.base,
-												buttonStyles.base,
-												buttonStyles.outline,
-												buttonStyles.gray,
-												buttonSizeStyles.sm,
-												styles.action,
-											).class
-										}
-									>
-										{t`Upload image`}
-									</Link>
 								</div>
 							</div>
 						</div>

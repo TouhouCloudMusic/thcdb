@@ -5,15 +5,16 @@ import { Link } from "@tanstack/solid-router"
 import type { Artist } from "@thc/api"
 import { createMemo, Show } from "solid-js"
 
+import { DropdownMenu } from "~/component/atomic"
 import { ExternalLinks } from "~/component/data/ExternalLinks"
 import { Intersperse } from "~/component/data/Intersperse"
 import { DateWithPrecision } from "~/domain/shared"
 import { link } from "~/style/link"
 import { infoStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
 import { assertContext } from "~/utils/solid/assertContext"
 import { ArtistTypeLabel } from "~/view/artist/ArtistTypeLabel"
+import { EntityDetailHeading } from "~/view/entity/EntityDetailHeading"
 
 import { ArtistContext } from ".."
 
@@ -27,7 +28,6 @@ const styles = stylex.create({
 	name: {
 		gridColumn: "1 / -1",
 		paddingBlockEnd: px[8],
-		overflowWrap: "break-word",
 	},
 	fields: {
 		display: "grid",
@@ -60,12 +60,30 @@ const styles = stylex.create({
 export function ArtistInfo() {
 	const { t } = useLingui()
 	const context = assertContext(ArtistContext)
+	const params = () => ({ id: context.artist.id.toString() })
 
 	return (
 		<div {...stylex.attrs(styles.root)}>
-			<h1 {...stylex.attrs(typography.heading.md, styles.name)}>
-				{context.artist.name}
-			</h1>
+			<EntityDetailHeading
+				title={context.artist.name}
+				menuItems={
+					<>
+						<DropdownMenu.LinkItem
+							to="/artist/$id/edit"
+							params={params()}
+						>
+							{t`Edit information`}
+						</DropdownMenu.LinkItem>
+						<DropdownMenu.LinkItem
+							to="/artist/$id/image-upload"
+							params={params()}
+						>
+							{t`Upload image`}
+						</DropdownMenu.LinkItem>
+					</>
+				}
+				styles={styles.name}
+			/>
 			<div {...stylex.attrs(styles.fields)}>
 				<div {...stylex.attrs(styles.infoCell)}>
 					<span {...stylex.attrs(infoStyles.label)}>{t`Type`}</span>

@@ -2,11 +2,12 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { Show } from "solid-js"
 
+import { DropdownMenu } from "~/component/atomic"
 import { Intersperse } from "~/component/data/Intersperse"
 import { colors, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
 import { assertContext } from "~/utils/solid/assertContext"
 import { AddToUserCollectionButton } from "~/view/collection/AddToUserCollectionButton"
+import { EntityDetailHeading } from "~/view/entity/EntityDetailHeading"
 
 import { TagInfoRelations } from "./Relations"
 import { TagInfoPageContext } from "./context"
@@ -103,11 +104,22 @@ const headerStyles = stylex.create({
 })
 
 function TagInfoHeader() {
+	const { t } = useLingui()
 	const ctx = assertContext(TagInfoPageContext)
 
 	return (
 		<header {...stylex.attrs(headerStyles.header)}>
-			<h1 {...stylex.attrs(typography.heading.md)}>{ctx.tag.name}</h1>
+			<EntityDetailHeading
+				title={ctx.tag.name}
+				menuItems={
+					<DropdownMenu.LinkItem
+						to="/tag/$id/edit"
+						params={{ id: ctx.tag.id.toString() }}
+					>
+						{t`Edit information`}
+					</DropdownMenu.LinkItem>
+				}
+			/>
 			<Show when={ctx.tag.short_description}>
 				<p {...stylex.attrs(headerStyles.shortDescription)}>
 					{ctx.tag.short_description}

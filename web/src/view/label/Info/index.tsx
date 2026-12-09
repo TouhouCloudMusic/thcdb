@@ -3,13 +3,12 @@ import * as stylex from "@stylexjs/stylex"
 import type { CorrectionHistoryItem, Label } from "@thc/api"
 import { createSignal, Show, Suspense } from "solid-js"
 
-import { Tab } from "~/component/atomic"
+import { DropdownMenu, Tab } from "~/component/atomic"
 import { ExternalLinks } from "~/component/data/ExternalLinks"
 import { Intersperse } from "~/component/data/Intersperse"
 import { DateWithPrecision } from "~/domain/shared"
 import { PageLayout } from "~/layout/PageLayout"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
 import { assertContext } from "~/utils/solid/assertContext"
 import { AddToUserCollectionButton } from "~/view/collection/AddToUserCollectionButton"
 import { EntityCollectionsTab } from "~/view/collection/EntityCollectionsTab"
@@ -17,6 +16,7 @@ import { EntityComments } from "~/view/comment/EntityComments"
 import { EntityCommentsTabTrigger } from "~/view/comment/EntityCommentsTabTrigger"
 import { useEntityComments } from "~/view/comment/useEntityComments"
 import { EntityCorrectionMetadataSection } from "~/view/correction/EntityCorrectionMetadataSection"
+import { EntityDetailHeading } from "~/view/entity/EntityDetailHeading"
 import { entityDetailStyles } from "~/view/entity/detailStyles"
 
 import { LabelInfoPageContext } from "./context"
@@ -95,10 +95,21 @@ export function LabelInfoPage(props: Props) {
 }
 
 function LabelInfoHeader() {
+	const { t } = useLingui()
 	const ctx = assertContext(LabelInfoPageContext)
 	return (
 		<header>
-			<h1 {...stylex.attrs(typography.heading.md)}>{ctx.label.name}</h1>
+			<EntityDetailHeading
+				title={ctx.label.name}
+				menuItems={
+					<DropdownMenu.LinkItem
+						to="/label/$id/edit"
+						params={{ id: ctx.label.id.toString() }}
+					>
+						{t`Edit information`}
+					</DropdownMenu.LinkItem>
+				}
+			/>
 		</header>
 	)
 }

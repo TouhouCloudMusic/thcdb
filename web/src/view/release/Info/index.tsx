@@ -1,12 +1,9 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { Link } from "@tanstack/solid-router"
 import { Suspense } from "solid-js"
 
-import { buttonSizeStyles, buttonStyles } from "~/component/atomic/button"
 import type { CorrectionHistoryItem, Release } from "~/hey-api"
 import { PageLayout } from "~/layout/PageLayout"
-import { link } from "~/style/link"
 import { lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 import { AddToUserCollectionButton } from "~/view/collection/AddToUserCollectionButton"
 import { EntityCorrectionMetadataSection } from "~/view/correction/EntityCorrectionMetadataSection"
@@ -114,21 +111,6 @@ export function ReleaseInfoPage(props: ReleaseInfoPageProps) {
 										entityType="Release"
 										entityId={props.release.id}
 									/>
-									<Link
-										to="/release/$id/image-upload"
-										params={{ id: props.release.id.toString() }}
-										class={
-											stylex.attrs(
-												link.base,
-												buttonStyles.base,
-												buttonStyles.outline,
-												buttonStyles.gray,
-												buttonSizeStyles.sm,
-											).class
-										}
-									>
-										{t`Upload cover art`}
-									</Link>
 								</div>
 							</div>
 						</div>

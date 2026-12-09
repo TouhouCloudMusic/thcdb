@@ -1,4 +1,4 @@
-import { Trans, useLingui } from "@lingui/solid/macro"
+import { Trans } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { useQuery } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
@@ -53,7 +53,6 @@ type EntityCorrectionMetadataSectionProps = {
 export function EntityCorrectionMetadataSection(
 	props: EntityCorrectionMetadataSectionProps,
 ) {
-	const { t } = useLingui()
 	const providedCorrectionHistory = untrack(() => props.correctionHistory)
 	const correctionHistoryQuery = providedCorrectionHistory
 		? undefined
@@ -62,29 +61,6 @@ export function EntityCorrectionMetadataSection(
 			)
 	const correctionsRoute = () =>
 		ENTITY_PAGE_ROUTE_MAP[props.entityType].corrections
-	const editRoute = () => ENTITY_PAGE_ROUTE_MAP[props.entityType].edit
-	const entityLabel = () => {
-		switch (props.entityType) {
-			case "artist": {
-				return t`Artist`
-			}
-			case "label": {
-				return t`Label`
-			}
-			case "release": {
-				return t`Release`
-			}
-			case "song": {
-				return t`Song`
-			}
-			case "tag": {
-				return t`Tag`
-			}
-			case "event": {
-				return t`Event`
-			}
-		}
-	}
 	const correctionHistory = () =>
 		providedCorrectionHistory ?? correctionHistoryQuery?.data ?? []
 
@@ -105,13 +81,6 @@ export function EntityCorrectionMetadataSection(
 					class={stylex.attrs(link.base, linkStyles, styles.action).class}
 				>
 					<Trans>Corrections · {correctionHistory().length}</Trans>
-				</Link>
-				<Link
-					to={editRoute()}
-					params={{ id: props.entityId.toString() }}
-					class={stylex.attrs(link.base, linkStyles, styles.action).class}
-				>
-					{t`Update ${entityLabel()}`}
 				</Link>
 			</div>
 		</div>

@@ -321,7 +321,6 @@ msgstr "Are you sure you want to remove this item from the collection?"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 #: src/view/image_queue/manage.tsx
 msgid "Artist"
 msgstr "Artist"
@@ -790,6 +789,10 @@ msgstr "Duration (ms)"
 msgid "Edit"
 msgstr "Edit"
 
+#: src/view/entity/EntityDetailHeading.tsx
+msgid "Edit actions"
+msgstr "Edit actions"
+
 #: src/view/artist/edit/index.tsx
 msgid "Edit Artist"
 msgstr "Edit Artist"
@@ -802,6 +805,15 @@ msgstr "Edit Collection"
 #: src/view/event/edit/index.tsx
 msgid "Edit Event"
 msgstr "Edit Event"
+
+#: src/view/artist/profile/comp/ArtistInfo.tsx
+#: src/view/event/Info/index.tsx
+#: src/view/label/Info/index.tsx
+#: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
+#: src/view/song/Info/comp/SongInfoTitleAndCreditName.tsx
+#: src/view/tag/Info/Overview.tsx
+msgid "Edit information"
+msgstr "Edit information"
 
 #: src/view/collection/CollectionDetail.tsx
 msgid "Edit items"
@@ -869,7 +881,6 @@ msgstr "EP"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Event"
 msgstr "Event"
 
@@ -1235,7 +1246,6 @@ msgstr "Kind"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Label"
 msgstr "Label"
 
@@ -1870,7 +1880,6 @@ msgstr "Relations"
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 #: src/view/image_queue/manage.tsx
 #: src/view/song/Info/index.tsx
 msgid "Release"
@@ -2208,7 +2217,6 @@ msgstr "Something went wrong"
 #: src/route/song-lyrics/$id.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Song"
 msgstr "Song"
 
@@ -2334,7 +2342,6 @@ msgstr "Subscribe"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Tag"
 msgstr "Tag"
 
@@ -2544,11 +2551,6 @@ msgstr "Unsubscribe"
 msgid "Upcoming Events"
 msgstr "Upcoming Events"
 
-#. placeholder {0}: entityLabel()
-#: src/view/correction/EntityCorrectionMetadataSection.tsx
-msgid "Update {0}"
-msgstr "Update {0}"
-
 #: src/view/user/edit_profile/index.tsx
 msgid "Update avatar"
 msgstr "Update avatar"
@@ -2562,7 +2564,7 @@ msgstr "Update banner"
 msgid "Updated At"
 msgstr "Updated At"
 
-#: src/view/release/Info/index.tsx
+#: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
 msgid "Upload cover art"
 msgstr "Upload cover art"
 
@@ -2571,7 +2573,7 @@ msgstr "Upload cover art"
 msgid "Upload failed."
 msgstr "Upload failed."
 
-#: src/view/artist/profile/index.tsx
+#: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Upload image"
 msgstr "Upload image"
 

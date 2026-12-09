@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex"
 import type { CorrectionHistoryItem, Event } from "@thc/api"
 import { createSignal, Show, Suspense } from "solid-js"
 
-import { Tab } from "~/component/atomic"
+import { DropdownMenu, Tab } from "~/component/atomic"
 import { ExternalLinks } from "~/component/data/ExternalLinks"
 import { Intersperse } from "~/component/data/Intersperse"
 import { formatEventLocation } from "~/domain/event"
@@ -11,7 +11,6 @@ import { DateWithPrecision } from "~/domain/shared"
 import { PageLayout } from "~/layout/PageLayout"
 import { infoStyles } from "~/style/primitives"
 import { colors, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
 import { assertContext } from "~/utils/solid/assertContext"
 import { AddToUserCollectionButton } from "~/view/collection/AddToUserCollectionButton"
 import { EntityCollectionsTab } from "~/view/collection/EntityCollectionsTab"
@@ -19,6 +18,7 @@ import { EntityComments } from "~/view/comment/EntityComments"
 import { EntityCommentsTabTrigger } from "~/view/comment/EntityCommentsTabTrigger"
 import { useEntityComments } from "~/view/comment/useEntityComments"
 import { EntityCorrectionMetadataSection } from "~/view/correction/EntityCorrectionMetadataSection"
+import { EntityDetailHeading } from "~/view/entity/EntityDetailHeading"
 import { entityDetailStyles } from "~/view/entity/detailStyles"
 
 import { EventInfoPageContext } from "./context"
@@ -109,9 +109,18 @@ function EventInfoHeader() {
 	return (
 		<>
 			<header>
-				<h1 {...stylex.attrs(typography.heading.md, styles.title)}>
-					{ctx.event.name}
-				</h1>
+				<EntityDetailHeading
+					title={ctx.event.name}
+					menuItems={
+						<DropdownMenu.LinkItem
+							to="/event/$id/edit"
+							params={{ id: ctx.event.id.toString() }}
+						>
+							{t`Edit information`}
+						</DropdownMenu.LinkItem>
+					}
+					styles={styles.title}
+				/>
 				<p {...stylex.attrs(styles.shortDescription)}>
 					{ctx.event.short_description ?? t`Short description is not provided`}
 				</p>
