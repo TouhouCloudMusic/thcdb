@@ -31,13 +31,15 @@ export function PageLayout(
 		styles?: StyleXStyles
 	},
 ) {
-	const [local, rest] = splitProps(props, ["styles"])
+	const [local, rest] = splitProps(props, ["styles", "children"])
 	return (
 		<div {...stylex.attrs(styles.container)}>
 			<div
 				{...rest}
 				{...stylex.attrs(styles.page, local.styles)}
-			></div>
+			>
+				{local.children}
+			</div>
 		</div>
 	)
 }
