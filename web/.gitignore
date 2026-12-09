@@ -24,6 +24,7 @@ Thumbs.db
 
 # Log
 *storybook.log
+.notes/
 
 # Output
 dist

@@ -30,6 +30,7 @@ import {
 	px,
 } from "~/style/tokens.stylex"
 import { imgUrl } from "~/utils/adapter/static_file"
+import { formatTimestamp } from "~/utils/dateTime"
 
 import type {
 	EditProfileBioStore,
@@ -255,22 +256,6 @@ export type EditProfileViewProps = {
 	store: EditProfileStore
 }
 
-const formatDateTime = (value: string) => {
-	const date = new Date(value)
-
-	if (Number.isNaN(date.getTime())) {
-		return value
-	}
-
-	return new Intl.DateTimeFormat(undefined, {
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-	}).format(date)
-}
-
 const computeAvatarOutputSize = (
 	rawWidth: number,
 	rawHeight: number,
@@ -472,11 +457,7 @@ function AppearanceCard(props: {
 function BioEditorCard(props: { bio: EditProfileBioStore }) {
 	const { t } = useLingui()
 	const count = createMemo(() => props.bio.value.length)
-	const savedAt = createMemo(() => {
-		const value = props.bio.savedAt
-		if (!value) return
-		return formatDateTime(value)
-	})
+	const savedAt = createMemo(() => formatTimestamp(props.bio.savedAt))
 
 	const isDisabled = () => !props.bio.isDirty || props.bio.isSaving
 

@@ -1,16 +1,17 @@
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat(undefined, {
-	dateStyle: "medium",
-	timeStyle: "short",
-})
+const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { timeStyle: "short" })
 
 export function formatTimestamp(
 	value: string | null | undefined,
-	{ emptyText = "None" } = {},
+	{ emptyText = "" } = {},
 ) {
 	if (!value) return emptyText
 	const date = new Date(value)
 	if (Number.isNaN(date.valueOf())) return value
-	return DATE_TIME_FORMAT.format(date)
+
+	const year = date.getFullYear()
+	const month = (date.getMonth() + 1).toString().padStart(2, "0")
+	const day = date.getDate().toString().padStart(2, "0")
+	return `${year}/${month}/${day} ${TIME_FORMAT.format(date)}`
 }
 
 const relativeTimeFormatters = new Map<string, Intl.RelativeTimeFormat>()
