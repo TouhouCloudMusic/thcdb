@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -22,6 +23,8 @@ import type {
 	CorrectionDecision,
 	CorrectionDetail,
 	CorrectionDiffEntry,
+	CorrectionStatus,
+	CorrectionType,
 	EntityType,
 } from "~/hey-api"
 import {
@@ -278,6 +281,18 @@ const styles = stylex.create({
 	},
 })
 
+const CORRECTION_TYPE_LABELS = {
+	Create: msg`Create`,
+	Update: msg`Update`,
+	Delete: msg`Delete`,
+} satisfies Record<CorrectionType, ReturnType<typeof msg>>
+
+const CORRECTION_STATUS_LABELS = {
+	Pending: msg`Pending`,
+	Approved: msg`Approved`,
+	Rejected: msg`Rejected`,
+} satisfies Record<CorrectionStatus, ReturnType<typeof msg>>
+
 type CorrectionHeaderProps = {
 	correction: CorrectionDetail
 	actions?: JSX.Element
@@ -325,13 +340,13 @@ function CorrectionHeader(props: CorrectionHeaderProps) {
 						{...stylex.attrs(styles.fieldChild, styles.fieldLabel)}
 					>{t`Type`}</div>
 					<span {...stylex.attrs(styles.fieldChild)}>
-						{props.correction.type}
+						{t(CORRECTION_TYPE_LABELS[props.correction.type])}
 					</span>
 				</div>
 				<div>
-					<div
-						{...stylex.attrs(styles.fieldChild, styles.fieldLabel)}
-					>{t`Author`}</div>
+					<div {...stylex.attrs(styles.fieldChild, styles.fieldLabel)}>
+						{t({ message: "Author", context: "Correction" })}
+					</div>
 					<Link
 						to="/profile/$username"
 						params={{ username: props.correction.author.name }}
@@ -354,7 +369,7 @@ function CorrectionHeader(props: CorrectionHeaderProps) {
 				<div>
 					<div
 						{...stylex.attrs(styles.fieldChild, styles.fieldLabel)}
-					>{t`Created`}</div>
+					>{t`Submitted at`}</div>
 					<span {...stylex.attrs(styles.fieldChild)}>
 						{formatTimestamp(props.correction.created_at, {
 							emptyText: t`None`,
@@ -366,7 +381,7 @@ function CorrectionHeader(props: CorrectionHeaderProps) {
 						{...stylex.attrs(styles.fieldChild, styles.fieldLabel)}
 					>{t`Status`}</div>
 					<span {...stylex.attrs(styles.fieldChild)}>
-						{props.correction.status}
+						{t(CORRECTION_STATUS_LABELS[props.correction.status])}
 					</span>
 				</div>
 			</div>
@@ -753,7 +768,7 @@ export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
 		if (value === COMPARE_BASELINE_VALUE) return t`Previous approved baseline`
 		const target = compareOptions().find((item) => item.id.toString() === value)
 		if (!target) return value
-		return `#${target.id} ${target.type} (${formatTimestamp(target.handled_at ?? target.created_at, { emptyText: t`None` })})`
+		return `#${target.id} ${t(CORRECTION_TYPE_LABELS[target.type])} (${formatTimestamp(target.handled_at ?? target.created_at, { emptyText: t`None` })})`
 	}
 
 	const submitCorrectionDecision = (decision: CorrectionDecision) => {

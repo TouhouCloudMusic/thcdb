@@ -241,7 +241,7 @@ function CurrentImageFigure(props: CurrentImageFigureProps) {
 		<PreviewFigure
 			label={t`Current`}
 			src={props.src}
-			alt={`${props.entityName} current ${props.imageLabel}`}
+			alt={t`Current ${{ image: props.imageLabel }} for ${{ name: props.entityName }}`}
 			emptyText={t`No image`}
 			styles={props.styles}
 		/>
@@ -344,13 +344,18 @@ export function EntityImageUploadPage(props: EntityImageUploadPageProps) {
 					>
 						<span aria-hidden="true">←</span>
 						<span {...stylex.attrs(styles.backLabel)}>
-							Back to {props.entityName}
+							{t`Back to ${{ name: props.entityName }}`}
 						</span>
 					</Link>
 
 					<div {...stylex.attrs(styles.headerChild)}>
 						<div {...stylex.attrs(styles.eyebrow, styles.headingChild)}>
-							<span>{props.entityLabel.toUpperCase()}</span>
+							<span>
+								{(props.entityLabel === "Artist"
+									? t`Artist`
+									: t`Release`
+								).toUpperCase()}
+							</span>
 							<span
 								aria-hidden="true"
 								{...stylex.attrs(styles.eyebrowSeparator)}
@@ -405,7 +410,7 @@ export function EntityImageUploadPage(props: EntityImageUploadPageProps) {
 					<PreviewFigure
 						label={t`New`}
 						src={props.store.draftPreviewUrl}
-						alt={`${props.entityName} new ${props.imageLabel}`}
+						alt={t`New ${{ image: props.imageLabel }} for ${{ name: props.entityName }}`}
 						emptyText={t`No image`}
 						styles={styles.draftFigure}
 					/>
@@ -425,7 +430,7 @@ export function EntityImageUploadPage(props: EntityImageUploadPageProps) {
 				}
 				busy={props.store.isUploading}
 				onSave={props.store.onDraftSave}
-				title={`Edit ${props.imageLabel}`}
+				title={t`Edit ${{ image: props.imageLabel }}`}
 			>
 				<ImageCropDialog.Canvas styles={styles.cropCanvas} />
 			</ImageCropDialog.Root>

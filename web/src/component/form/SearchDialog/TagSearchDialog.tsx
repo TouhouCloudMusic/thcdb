@@ -4,6 +4,7 @@ import type { Tag } from "@thc/api"
 import { PlusIcon } from "@thc/icons/radix"
 import type { JSX } from "solid-js"
 
+import { TAG_TYPE_LABELS } from "~/domain/tag/constants"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 import { EntitySearchDialog } from "./EntitySearchDialog"
@@ -62,7 +63,9 @@ export function TagSearchDialog(props: TagSearchDialogProps): JSX.Element {
 				<div {...stylex.attrs(styles.row)}>
 					<div {...stylex.attrs(styles.name)}>
 						<span {...stylex.attrs(styles.title)}>{tag.name}</span>
-						<span {...stylex.attrs(styles.type)}>{tag.type}</span>
+						<span {...stylex.attrs(styles.type)}>
+							{t(TAG_TYPE_LABELS[tag.type])}
+						</span>
 					</div>
 					<div {...stylex.attrs(styles.add)}>
 						<PlusIcon {...stylex.attrs(styles.icon)} />

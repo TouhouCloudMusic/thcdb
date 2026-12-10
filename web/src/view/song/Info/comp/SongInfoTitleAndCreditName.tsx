@@ -84,7 +84,7 @@ export function SongInfoTitleAndCreditName() {
 				<Match when={context.song.artists?.length}>
 					<div {...stylex.attrs(styles.section)}>
 						{/* TODO: use Info.Label */}
-						<div {...stylex.attrs(infoStyles.label)}>Artist</div>
+						<div {...stylex.attrs(infoStyles.label)}>{t`Artist`}</div>
 						<ul {...stylex.attrs(styles.values)}>
 							<For each={context.song.artists}>
 								{(artist) => (

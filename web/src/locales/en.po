@@ -46,6 +46,11 @@ msgstr "[UNIMPLEMENTED] Chart"
 msgid "[UNIMPLEMENTED] Recommendation"
 msgstr "[UNIMPLEMENTED] Recommendation"
 
+#. placeholder {0}: count()
+#: src/view/user/edit_profile/index.tsx
+msgid "{0, plural, one {# character} other {# characters}}"
+msgstr "{0, plural, one {# character} other {# characters}}"
+
 #. placeholder {0}: status()
 #: src/view/image_queue/submission.tsx
 msgid "{0} by <0/>"
@@ -99,8 +104,8 @@ msgid "{actor} updated the correction to {target}."
 msgstr "{actor} updated the correction to {target}."
 
 #: src/view/notification/NotificationCard.tsx
-msgid "{actor}'s list {collection} was updated."
-msgstr "{actor}'s list {collection} was updated."
+msgid "{actor}'s collection {collection} was updated."
+msgstr "{actor}'s collection {collection} was updated."
 
 #: src/view/notification/NotificationCard.tsx
 msgid "{additionalCount, plural, one {one other} other {# others}}"
@@ -122,13 +127,17 @@ msgstr "{count} votes · relevance {relevance}"
 msgid "{minutes, plural, one {Codes expire in # minute} other {Codes expire in # minutes}}"
 msgstr "{minutes, plural, one {Codes expire in # minute} other {Codes expire in # minutes}}"
 
+#: src/view/correction/EntityCorrectionListPage.tsx
+msgid "{entity} correction history"
+msgstr "{entity} correction history"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "{min}–{max} characters"
+msgstr "{min}–{max} characters"
+
 #: src/view/rating/EntityRating.tsx
 msgid "{rating} out of 5 stars"
 msgstr "{rating} out of 5 stars"
-
-#: src/view/auth/component/PasswordField.tsx
-msgid "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} characters"
-msgstr "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} characters"
 
 #: src/view/image_queue/user.tsx
 msgid "{username}’s Image Queue History"
@@ -143,7 +152,6 @@ msgid "500 Internal Server Error"
 msgstr "500 Internal Server Error"
 
 #: src/route/about.tsx
-#: src/view/user/Profile.tsx
 msgid "About"
 msgstr "About"
 
@@ -179,6 +187,10 @@ msgstr "Add artist profile image"
 msgid "Add disc"
 msgstr "Add disc"
 
+#: src/view/artist/edit/comp/Membership/tenure.tsx
+msgid "Add membership period"
+msgstr "Add membership period"
+
 #: src/view/image_queue/detail/view.tsx
 msgid "Add release cover"
 msgstr "Add release cover"
@@ -191,10 +203,6 @@ msgstr "Add tag"
 msgid "Add Tag"
 msgstr "Add Tag"
 
-#: src/view/artist/edit/comp/Membership/tenure.tsx
-msgid "Add Tenure"
-msgstr "Add Tenure"
-
 #: src/view/collection/AddToCollectionDialog.tsx
 #: src/view/collection/AddToUserCollectionButton.tsx
 msgid "Add to Collection"
@@ -205,6 +213,7 @@ msgid "Add track"
 msgstr "Add track"
 
 #: src/component/Header/LeftSidebar.tsx
+#: src/domain/user/constants.ts
 msgid "Admin"
 msgstr "Admin"
 
@@ -216,12 +225,7 @@ msgstr "Admin Settings"
 msgid "After"
 msgstr "After"
 
-#: src/view/event/Info/index.tsx
-#: src/view/tag/Info/Overview.tsx
-msgid "AKAs"
-msgstr "AKAs"
-
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Album"
 msgstr "Album"
 
@@ -230,7 +234,6 @@ msgstr "Album"
 msgid "Aliases"
 msgstr "Aliases"
 
-#: src/view/artist/ArtistTypeLabel.tsx
 #: src/view/artist/explore.comp.tsx
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/image_queue/manage.tsx
@@ -268,7 +271,9 @@ msgstr "Already have an account?"
 #~ msgstr "Also on"
 
 #: src/view/event/edit/comp/EventAlternativeNamesField.tsx
+#: src/view/event/Info/index.tsx
 #: src/view/tag/edit/comp/TagAltNames.tsx
+#: src/view/tag/Info/Overview.tsx
 msgid "Alternative Names"
 msgstr "Alternative Names"
 
@@ -276,6 +281,10 @@ msgstr "Alternative Names"
 #: src/view/collection/CollectionFormDialog.tsx
 msgid "An error occurred. Please try again."
 msgstr "An error occurred. Please try again."
+
+#: src/view/user/edit_profile/index.tsx
+msgid "Appearance"
+msgstr "Appearance"
 
 #: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
 msgid "Appearances"
@@ -307,6 +316,7 @@ msgid "approved"
 msgstr "approved"
 
 #: src/component/image_queue/statusLabels.ts
+#: src/view/correction/Detail.tsx
 msgid "Approved"
 msgstr "Approved"
 
@@ -335,10 +345,17 @@ msgstr "Are you sure you want to leave this page? Your changes will be lost."
 msgid "Are you sure you want to remove this item from the collection?"
 msgstr "Are you sure you want to remove this item from the collection?"
 
+#: src/domain/song/constants.ts
+msgid "Arrangement"
+msgstr "Arrangement"
+
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 #: src/view/image_queue/manage.tsx
+#: src/view/image_upload/EntityImageUploadPage.tsx
+#: src/view/song/Info/comp/SongInfoTitleAndCreditName.tsx
 msgid "Artist"
 msgstr "Artist"
 
@@ -372,6 +389,7 @@ msgstr "AUTH REQUIRED"
 
 #: src/view/correction/CorrectionHistorySection.tsx
 #: src/view/correction/Detail.tsx
+msgctxt "Correction"
 msgid "Author"
 msgstr "Author"
 
@@ -385,6 +403,18 @@ msgstr "Back"
 msgid "Back to"
 msgstr "Back to"
 
+#: src/view/correction/EntityCorrectionListPage.tsx
+msgid "Back to {entity}"
+msgstr "Back to {entity}"
+
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "Back to {name}"
+msgstr "Back to {name}"
+
+#: src/view/user/edit_profile/index.tsx
+msgid "Back to profile"
+msgstr "Back to profile"
+
 #: src/view/song/Info/comp/SongInfoRelations.tsx
 msgid "Based on"
 msgstr "Based on"
@@ -392,6 +422,14 @@ msgstr "Based on"
 #: src/view/correction/Detail.tsx
 msgid "Before"
 msgstr "Before"
+
+#: src/view/user/edit_profile/index.tsx
+msgid "Bio"
+msgstr "Bio"
+
+#: src/domain/artist/constants.ts
+msgid "Birthplace"
+msgstr "Birthplace"
 
 #: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Born"
@@ -406,11 +444,16 @@ msgstr "Breadcrumb"
 msgid "Browse circles and solo creators with filters and sorting."
 msgstr "Browse circles and solo creators with filters and sorting."
 
+#: src/view/Homepage/component/ExploreCard.tsx
+msgid "Browse songs by language."
+msgstr "Browse songs by language."
+
 #: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
 msgid "by"
 msgstr "by"
 
 #: src/component/dialog/AlertDialog.tsx
+#: src/view/admin/users.tsx
 #: src/view/collection/AddToCollectionDialog.tsx
 #: src/view/collection/CollectionFormDialog.tsx
 #: src/view/comment/CommentThread.tsx
@@ -438,8 +481,8 @@ msgid "Catalog Nums"
 msgstr "Catalog Nums"
 
 #: src/view/auth/reset_password/forgot_password.tsx
-msgid "Change"
-msgstr "Change"
+msgid "Change email"
+msgstr "Change email"
 
 #: src/component/route.tsx
 msgid "Checking session…"
@@ -449,9 +492,17 @@ msgstr "Checking session…"
 msgid "City"
 msgstr "City"
 
+#: src/view/admin/users.tsx
+msgid "Clear"
+msgstr "Clear"
+
 #: src/view/user/Profile.tsx
 msgid "Clear visibility filter"
 msgstr "Clear visibility filter"
+
+#: src/component/ImageCropDialog/index.tsx
+msgid "Close"
+msgstr "Close"
 
 #: src/view/tag/Info/Relations.tsx
 #: src/view/tag/TagTree.tsx
@@ -516,7 +567,7 @@ msgstr "Comments"
 msgid "Compare"
 msgstr "Compare"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Compilation"
 msgstr "Compilation"
 
@@ -531,6 +582,10 @@ msgstr "Continue"
 #: src/view/correction/EntityContributors.tsx
 msgid "Contributors:"
 msgstr "Contributors:"
+
+#: src/view/error/ResponseTraceId.tsx
+msgid "Copy trace ID"
+msgstr "Copy trace ID"
 
 #: src/view/notification/InboxPage.tsx
 msgid "Correction"
@@ -567,6 +622,10 @@ msgstr "Correction rejected"
 msgid "Corrections · {0}"
 msgstr "Corrections · {0}"
 
+#: src/view/error/ResponseTraceId.tsx
+msgid "Could not copy trace ID"
+msgstr "Could not copy trace ID"
+
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 msgid "Could not load credits"
 msgstr "Could not load credits"
@@ -584,6 +643,11 @@ msgstr "Country / Region"
 msgid "Cover"
 msgstr "Cover"
 
+#: src/domain/song/constants.ts
+msgctxt "Song relation type"
+msgid "Cover"
+msgstr "Cover"
+
 #: src/route/release/$id_.image-upload.tsx
 #: src/view/Homepage/component/NewMusic.tsx
 #: src/view/notification/NotificationCard.tsx
@@ -591,6 +655,7 @@ msgid "cover art"
 msgstr "cover art"
 
 #: src/view/collection/CollectionFormDialog.tsx
+#: src/view/correction/Detail.tsx
 msgid "Create"
 msgstr "Create"
 
@@ -631,10 +696,6 @@ msgstr "Create song"
 msgid "Create tag"
 msgstr "Create tag"
 
-#: src/view/correction/Detail.tsx
-msgid "Created"
-msgstr "Created"
-
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "Created: {text}"
 msgstr "Created: {text}"
@@ -667,11 +728,15 @@ msgstr "Credit role"
 msgid "Credit type"
 msgstr "Credit type"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
 #: src/view/release/edit/comp/ReleaseCreditsField.tsx
 #: src/view/release/Info/ReleaseInfoTabs.tsx
 #: src/view/song/edit/comp/SongCreditsField.tsx
 #: src/view/song/Info/index.tsx
+msgid "Credits"
+msgstr "Credits"
+
+#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+msgctxt "Artist profile"
 msgid "Credits"
 msgstr "Credits"
 
@@ -688,9 +753,22 @@ msgstr "Cropper is not ready yet."
 msgid "Current"
 msgstr "Current"
 
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "Current {image} for {name}"
+msgstr "Current {image} for {name}"
+
 #: src/view/artist/edit/comp/Locations.tsx
+#: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Current Location"
 msgstr "Current Location"
+
+#: src/view/song/edit/comp/SongRelationsField.tsx
+msgid "Current song is the derived version"
+msgstr "Current song is the derived version"
+
+#: src/view/song/edit/comp/SongRelationsField.tsx
+msgid "Current song is the source"
+msgstr "Current song is the source"
 
 #: src/view/Homepage/component/HomeStats.tsx
 msgid "Database statistics"
@@ -706,6 +784,7 @@ msgstr "Day"
 
 #: src/view/collection/CollectionDetail.tsx
 #: src/view/comment/CommentThread.tsx
+#: src/view/correction/Detail.tsx
 msgid "Delete"
 msgstr "Delete"
 
@@ -725,11 +804,11 @@ msgstr "deleted collection"
 msgid "deleted comment"
 msgstr "deleted comment"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Demo"
 msgstr "Demo"
 
-#: src/view/song/edit/comp/SongRelationsField.tsx
+#: src/domain/song/constants.ts
 msgid "Derived"
 msgstr "Derived"
 
@@ -740,6 +819,10 @@ msgstr "Derived versions"
 #: src/component/feature/entity_explore/OrderBySelect.tsx
 msgid "Descending"
 msgstr "Descending"
+
+#: src/domain/tag/constants.ts
+msgid "Descriptor"
+msgstr "Descriptor"
 
 #: src/view/artist/edit/comp/FormActions.tsx
 #: src/view/collection/CollectionFormDialog.tsx
@@ -773,6 +856,10 @@ msgstr "Disbanded"
 msgid "Disc name"
 msgstr "Disc name"
 
+#: src/view/user/edit_profile/index.tsx
+msgid "Discard"
+msgstr "Discard"
+
 #: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
 msgid "Discography"
 msgstr "Discography"
@@ -802,6 +889,10 @@ msgstr "Done"
 msgid "Downvote"
 msgstr "Downvote"
 
+#: src/component/ImageCropDialog/index.tsx
+msgid "Drop an image here, or pick a file"
+msgstr "Drop an image here, or pick a file"
+
 #: src/view/release/edit/comp/TrackFieldItem.tsx
 msgid "Duration (ms)"
 msgstr "Duration (ms)"
@@ -813,6 +904,10 @@ msgstr "Edit"
 #: src/view/entity/EntityDetailHeading.tsx
 msgid "Edit actions"
 msgstr "Edit actions"
+
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "Edit {image}"
+msgstr "Edit {image}"
 
 #: src/view/artist/edit/index.tsx
 msgid "Edit Artist"
@@ -828,6 +923,7 @@ msgid "Edit Event"
 msgstr "Edit Event"
 
 #: src/view/artist/profile/comp/ArtistInfo.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 #: src/view/event/Info/index.tsx
 #: src/view/label/Info/index.tsx
 #: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
@@ -844,9 +940,18 @@ msgstr "Edit items"
 msgid "Edit Label"
 msgstr "Edit Label"
 
+#: src/view/user/Profile.tsx
+#: src/view/user/edit_profile/index.tsx
+msgid "Edit profile"
+msgstr "Edit profile"
+
 #: src/view/release/edit/index.tsx
 msgid "Edit Release"
 msgstr "Edit Release"
+
+#: src/view/admin/users.tsx
+msgid "Edit roles"
+msgstr "Edit roles"
 
 #: src/view/song/edit/index.tsx
 msgid "Edit Song"
@@ -893,13 +998,14 @@ msgstr "Enter the 6-digit code sent to {0}, or click Resend if you haven't recei
 msgid "Enter your username or email"
 msgstr "Enter your username or email"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "EP"
 msgstr "EP"
 
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Event"
 msgstr "Event"
 
@@ -996,6 +1102,10 @@ msgstr "Failed to load more notifications."
 msgid "Failed to load notifications."
 msgstr "Failed to load notifications."
 
+#: src/view/tag/Info/results.tsx
+msgid "Failed to load results"
+msgstr "Failed to load results"
+
 #: src/view/image_queue/user.tsx
 msgid "Failed to load user image queue."
 msgstr "Failed to load user image queue."
@@ -1066,20 +1176,12 @@ msgid "Filter by category"
 msgstr "Filter by category"
 
 #: src/view/user/Profile.tsx
-msgid "Filter collections"
-msgstr "Filter collections"
-
-#: src/view/user/Profile.tsx
 msgid "Filter collections by visibility"
 msgstr "Filter collections by visibility"
 
 #: src/view/user/Profile.tsx
 msgid "Filters"
 msgstr "Filters"
-
-#: src/view/Homepage/component/ExploreCard.tsx
-msgid "Find tracks by title language, credits, and corrections."
-msgstr "Find tracks by title language, credits, and corrections."
 
 #: src/component/Pagination.tsx
 msgid "First page"
@@ -1095,10 +1197,6 @@ msgstr "Follow"
 msgid "Follow count"
 msgstr "Follow count"
 
-#: src/view/image_queue/detail/view.tsx
-msgid "Follow submission"
-msgstr "Follow submission"
-
 #: src/view/user/Profile.tsx
 msgid "Followed"
 msgstr "Followed"
@@ -1110,10 +1208,6 @@ msgstr "Followed time"
 #: src/view/user/Profile.tsx
 msgid "Following"
 msgstr "Following"
-
-#: src/view/user/Profile.tsx
-msgid "Following..."
-msgstr "Following..."
 
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Forgot password"
@@ -1148,11 +1242,15 @@ msgstr "Founders"
 msgid "From"
 msgstr "From"
 
+#: src/domain/tag/constants.ts
+msgid "Genre"
+msgstr "Genre"
+
 #: src/component/feature/entity_explore/GridListViewPicker.tsx
 msgid "Grid view"
 msgstr "Grid view"
 
-#: src/view/artist/ArtistTypeLabel.tsx
+#: src/domain/artist/constants.ts
 msgid "Group"
 msgstr "Group"
 
@@ -1207,6 +1305,10 @@ msgstr "Image queue navigation"
 #: src/view/notification/InboxPage.tsx
 msgid "Inbox"
 msgstr "Inbox"
+
+#: src/domain/song/constants.ts
+msgid "Instrumental"
+msgstr "Instrumental"
 
 #: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
@@ -1267,6 +1369,7 @@ msgstr "Kind"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Label"
 msgstr "Label"
 
@@ -1310,6 +1413,10 @@ msgstr "Links"
 msgid "List view"
 msgstr "List view"
 
+#: src/domain/song/constants.ts
+msgid "Live"
+msgstr "Live"
+
 #: src/view/collection/CollectionLoadMore.tsx
 #: src/view/comment/CommentThread.tsx
 msgid "Load more"
@@ -1342,6 +1449,10 @@ msgstr "Loading items..."
 #: src/view/rating/EntityRating.tsx
 msgid "Loading ratings…"
 msgstr "Loading ratings…"
+
+#: src/view/admin/users.tsx
+msgid "Loading role options…"
+msgstr "Loading role options…"
 
 #: src/route/collection/$id.tsx
 #: src/view/artist/edit/index.tsx
@@ -1420,6 +1531,10 @@ msgstr "Mark unread"
 msgid "Medium"
 msgstr "Medium"
 
+#: src/domain/song/constants.ts
+msgid "Medley"
+msgstr "Medley"
+
 #: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Member Of"
 msgstr "Member Of"
@@ -1432,11 +1547,19 @@ msgstr "Members"
 msgid "Membership"
 msgstr "Membership"
 
+#: src/view/artist/edit/comp/Membership/tenure.tsx
+msgid "Membership periods"
+msgstr "Membership periods"
+
 #: src/view/image_queue/detail/view.tsx
 #: src/view/image_queue/manage.tsx
 #: src/view/moderation/index.tsx
 msgid "Moderation"
 msgstr "Moderation"
+
+#: src/domain/user/constants.ts
+msgid "Moderator"
+msgstr "Moderator"
 
 #: src/component/form/DateWithPrecision/index.tsx
 msgid "Month"
@@ -1449,6 +1572,10 @@ msgstr "Move item down"
 #: src/view/collection/CollectionItemCard.tsx
 msgid "Move item up"
 msgstr "Move item up"
+
+#: src/domain/tag/constants.ts
+msgid "Movement"
+msgstr "Movement"
 
 #: src/view/event/Info/index.tsx
 msgid "N/A"
@@ -1479,10 +1606,9 @@ msgstr "Negative:"
 msgid "New"
 msgstr "New"
 
-#: src/view/user/Profile.tsx
-msgctxt "Collection action"
-msgid "New"
-msgstr "New"
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "New {image} for {name}"
+msgstr "New {image} for {name}"
 
 #: src/view/collection/AddToCollectionDialog.tsx
 #: src/view/user/Profile.tsx
@@ -1567,6 +1693,7 @@ msgstr "No comments yet"
 msgid "No comments yet."
 msgstr "No comments yet."
 
+#: src/view/correction/CorrectionHistorySection.tsx
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "No corrections yet."
 msgstr "No corrections yet."
@@ -1605,6 +1732,10 @@ msgstr "No events found."
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "No image"
 msgstr "No image"
+
+#: src/view/release/edit/comp/ReleaseCatalogNumbersField.tsx
+msgid "No label selected"
+msgstr "No label selected"
 
 #: src/view/label/explore.comp.tsx
 msgid "No labels found"
@@ -1646,6 +1777,10 @@ msgstr "No releases found"
 msgid "No releases found."
 msgstr "No releases found."
 
+#: src/view/tag/Info/index.tsx
+msgid "No releases use this tag"
+msgstr "No releases use this tag"
+
 #: src/view/search/index.tsx
 msgid "No results found."
 msgstr "No results found."
@@ -1661,6 +1796,10 @@ msgstr "No songs found"
 #: src/view/search/index.tsx
 msgid "No songs found."
 msgstr "No songs found."
+
+#: src/view/tag/Info/index.tsx
+msgid "No songs use this tag"
+msgstr "No songs use this tag"
 
 #: src/view/auth/component/PasswordField.tsx
 msgid "No spaces or control characters"
@@ -1725,6 +1864,10 @@ msgstr "On Tracks"
 msgid "Only PNG/JPEG images are supported."
 msgstr "Only PNG/JPEG images are supported."
 
+#: src/component/Header/LeftSidebar.tsx
+msgid "Open Grafana"
+msgstr "Open Grafana"
+
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "Open image queue"
 msgstr "Open image queue"
@@ -1745,7 +1888,7 @@ msgstr "OR"
 msgid "Order"
 msgstr "Order"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Other"
 msgstr "Other"
 
@@ -1784,19 +1927,20 @@ msgstr "Password must be at least {USER_PASSWORD_MIN_LENGTH} characters"
 msgid "Password must be at most {USER_PASSWORD_MAX_LENGTH} characters"
 msgstr "Password must be at most {USER_PASSWORD_MAX_LENGTH} characters"
 
+#: src/view/auth/component/PasswordField.tsx
+msgid "Password requirements"
+msgstr "Password requirements"
+
 #: src/view/auth/reset_password/success.tsx
 msgid "Password reset complete"
 msgstr "Password reset complete"
-
-#: src/view/auth/component/PasswordField.tsx
-msgid "PASSWORD REQUIREMENTS"
-msgstr "PASSWORD REQUIREMENTS"
 
 #: src/domain/auth/schema.ts
 msgid "Password too weak"
 msgstr "Password too weak"
 
 #: src/component/image_queue/statusLabels.ts
+#: src/view/correction/Detail.tsx
 msgid "Pending"
 msgstr "Pending"
 
@@ -1804,9 +1948,17 @@ msgstr "Pending"
 msgid "Pending correction exists"
 msgstr "Pending correction exists"
 
+#: src/domain/artist/constants.ts
+msgid "Place formed"
+msgstr "Place formed"
+
 #: src/view/Homepage/component/NewMusic.tsx
 msgid "Play track"
 msgstr "Play track"
+
+#: src/view/tag/Info/index.tsx
+msgid "Popular"
+msgstr "Popular"
 
 #: src/view/Homepage/component/ArtistsCard.tsx
 msgid "Popular Artists"
@@ -1910,8 +2062,13 @@ msgid "rejected"
 msgstr "rejected"
 
 #: src/component/image_queue/statusLabels.ts
+#: src/view/correction/Detail.tsx
 msgid "Rejected"
 msgstr "Rejected"
+
+#: src/view/tag/edit/comp/TagRelationsField.tsx
+msgid "Relation type"
+msgstr "Relation type"
 
 #: src/view/song/edit/comp/SongRelationsField.tsx
 #: src/view/song/Info/comp/SongInfoRelations.tsx
@@ -1925,7 +2082,9 @@ msgstr "Relations"
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 #: src/view/image_queue/manage.tsx
+#: src/view/image_upload/EntityImageUploadPage.tsx
 #: src/view/song/Info/index.tsx
 msgid "Release"
 msgstr "Release"
@@ -1936,6 +2095,7 @@ msgstr "Release cover update"
 
 #: src/view/release/edit/index.tsx
 #: src/view/release/explore/filter.tsx
+#: src/view/release/Info/comp/ReleaseInfoDetails.tsx
 #: src/view/song/Info/comp/SongInfoRelations.tsx
 #: src/view/tag/Info/index.tsx
 msgid "Release date"
@@ -1945,10 +2105,6 @@ msgstr "Release date"
 msgid "Release Type"
 msgstr "Release Type"
 
-#: src/view/release/Info/comp/ReleaseInfoDetails.tsx
-msgid "Released"
-msgstr "Released"
-
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/Homepage/component/ExploreCard.tsx
 #: src/view/Homepage/component/HomeStats.tsx
@@ -1957,6 +2113,11 @@ msgstr "Released"
 msgid "Releases"
 msgstr "Releases"
 
+#: src/domain/song/constants.ts
+msgid "Remix"
+msgstr "Remix"
+
+#: src/component/ImageCropDialog/index.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/entity_tags/EntityTags.tsx
 msgid "Remove"
@@ -1966,13 +2127,13 @@ msgstr "Remove"
 msgid "Remove from collection"
 msgstr "Remove from collection"
 
+#: src/view/artist/edit/comp/Membership/tenure.tsx
+msgid "Remove membership period"
+msgstr "Remove membership period"
+
 #: src/view/artist/edit/comp/Membership/role.tsx
 msgid "Remove role"
 msgstr "Remove role"
-
-#: src/view/artist/edit/comp/Membership/tenure.tsx
-msgid "Remove tenure entry"
-msgstr "Remove tenure entry"
 
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "Rename disc"
@@ -1989,6 +2150,10 @@ msgstr "Repeat new password"
 #: src/view/auth/sign_up.tsx
 msgid "Repeat password"
 msgstr "Repeat password"
+
+#: src/component/ImageCropDialog/index.tsx
+msgid "Replace"
+msgstr "Replace"
 
 #: src/view/comment/CommentThread.tsx
 msgid "Reply"
@@ -2073,9 +2238,19 @@ msgid "Saved"
 msgstr "Saved"
 
 #: src/view/user/edit_profile/index.tsx
+msgid "Saved {time}"
+msgstr "Saved {time}"
+
+#: src/view/admin/users.tsx
+#: src/view/user/edit_profile/index.tsx
 msgid "Saving…"
 msgstr "Saving…"
 
+#: src/domain/tag/constants.ts
+msgid "Scene"
+msgstr "Scene"
+
+#: src/view/admin/users.tsx
 #: src/view/user/Profile.tsx
 msgid "Search"
 msgstr "Search"
@@ -2161,6 +2336,10 @@ msgstr "Select another image"
 msgid "Select artist"
 msgstr "Select artist"
 
+#: src/component/ImageCropDialog/index.tsx
+msgid "Select file"
+msgstr "Select file"
+
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "Select image"
 msgstr "Select image"
@@ -2208,6 +2387,10 @@ msgstr "Short description is not provided"
 msgid "sign in"
 msgstr "sign in"
 
+#: src/view/tag/Info/Relations.tsx
+msgid "Show {0} more"
+msgstr "Show {0} more"
+
 #: src/component/route.tsx
 #: src/view/auth/sign_in.tsx
 #: src/view/auth/sign_up.tsx
@@ -2236,7 +2419,7 @@ msgstr "Sign Out"
 msgid "Sign Up"
 msgstr "Sign Up"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Single"
 msgstr "Single"
 
@@ -2244,7 +2427,7 @@ msgstr "Single"
 msgid "Social"
 msgstr "Social"
 
-#: src/view/artist/ArtistTypeLabel.tsx
+#: src/domain/artist/constants.ts
 msgid "Solo Artist"
 msgstr "Solo Artist"
 
@@ -2256,6 +2439,7 @@ msgstr "Something went wrong"
 #: src/route/song-lyrics/$id.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Song"
 msgstr "Song"
 
@@ -2298,6 +2482,14 @@ msgstr "Sort collections"
 msgid "Sort credits"
 msgstr "Sort credits"
 
+#: src/view/tag/Info/index.tsx
+msgid "Sort releases"
+msgstr "Sort releases"
+
+#: src/view/tag/Info/index.tsx
+msgid "Sort songs"
+msgstr "Sort songs"
+
 #: src/view/user/Profile.tsx
 msgid "Sort: Alphabetical"
 msgstr "Sort: Alphabetical"
@@ -2324,7 +2516,14 @@ msgstr "Sort: Followed time"
 msgid "Sort: Item count"
 msgstr "Sort: Item count"
 
-#: src/view/song/edit/comp/SongRelationsField.tsx
+#: src/view/tag/Info/index.tsx
+msgid "Sort: Popular"
+msgstr "Sort: Popular"
+
+#: src/view/tag/Info/index.tsx
+msgid "Sort: Release date"
+msgstr "Sort: Release date"
+
 #: src/view/user/Profile.tsx
 msgid "Source"
 msgstr "Source"
@@ -2334,7 +2533,7 @@ msgstr "Source"
 msgid "Start date"
 msgstr "Start date"
 
-#: src/view/artist/edit/comp/Locations.tsx
+#: src/domain/artist/constants.ts
 msgid "Start Location"
 msgstr "Start Location"
 
@@ -2366,6 +2565,10 @@ msgstr "Submit"
 msgid "Submit failed."
 msgstr "Submit failed."
 
+#: src/view/correction/Detail.tsx
+msgid "Submitted at"
+msgstr "Submitted at"
+
 #: src/component/form/FormActionBar.tsx
 msgid "Submitting"
 msgstr "Submitting"
@@ -2378,9 +2581,14 @@ msgstr "Submitting..."
 msgid "Subscribe"
 msgstr "Subscribe"
 
+#: src/view/image_queue/detail/view.tsx
+msgid "Subscribe to this submission"
+msgstr "Subscribe to this submission"
+
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Tag"
 msgstr "Tag"
 
@@ -2402,10 +2610,6 @@ msgstr "TanStack Query"
 #: src/component/devtools/index.tsx
 msgid "TanStack Router"
 msgstr "TanStack Router"
-
-#: src/view/artist/edit/comp/Membership/tenure.tsx
-msgid "Tenures"
-msgstr "Tenures"
 
 #: src/view/artist/edit/comp/TextAliases.tsx
 msgid "Text Aliases"
@@ -2481,6 +2685,14 @@ msgstr "Touhou Cloud DB is an open doujin music database"
 msgid "Touhou Cloud DB track"
 msgstr "Touhou Cloud DB track"
 
+#: src/view/error/ResponseTraceId.tsx
+msgid "Trace ID"
+msgstr "Trace ID"
+
+#: src/view/error/ResponseTraceId.tsx
+msgid "Trace ID copied"
+msgstr "Trace ID copied"
+
 #: src/view/Homepage/component/ExploreCard.tsx
 msgid "Track albums and compilations, link artists and events."
 msgstr "Track albums and compilations, link artists and events."
@@ -2535,12 +2747,7 @@ msgstr "Type: Own"
 msgid "Unfollow"
 msgstr "Unfollow"
 
-#: src/view/image_queue/detail/view.tsx
-msgid "Unfollow submission"
-msgstr "Unfollow submission"
-
-#: src/view/artist/ArtistTypeLabel.tsx
-#: src/view/artist/explore.comp.tsx
+#: src/domain/artist/constants.ts
 msgid "Unknown"
 msgstr "Unknown"
 
@@ -2573,6 +2780,10 @@ msgstr "Unread"
 msgid "Unsave"
 msgstr "Unsave"
 
+#: src/view/user/edit_profile/index.tsx
+msgid "Unsaved"
+msgstr "Unsaved"
+
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 msgid "Unspecified role"
 msgstr "Unspecified role"
@@ -2581,9 +2792,17 @@ msgstr "Unspecified role"
 msgid "Unsubscribe"
 msgstr "Unsubscribe"
 
+#: src/view/image_queue/detail/view.tsx
+msgid "Unsubscribe from this submission"
+msgstr "Unsubscribe from this submission"
+
 #: src/view/Homepage/component/EventsCard.tsx
 msgid "Upcoming Events"
 msgstr "Upcoming Events"
+
+#: src/view/correction/Detail.tsx
+msgid "Update"
+msgstr "Update"
 
 #: src/view/user/edit_profile/index.tsx
 msgid "Update avatar"
@@ -2592,6 +2811,10 @@ msgstr "Update avatar"
 #: src/view/user/edit_profile/index.tsx
 msgid "Update banner"
 msgstr "Update banner"
+
+#: src/view/admin/users.tsx
+msgid "Update roles for {name}."
+msgstr "Update roles for {name}."
 
 #: src/component/feature/entity_explore/CorrectionSortFieldSelect.tsx
 #: src/view/release/explore/filter.tsx
@@ -2620,6 +2843,7 @@ msgstr "Uploading…"
 msgid "URL"
 msgstr "URL"
 
+#: src/domain/user/constants.ts
 #: src/view/admin/users.tsx
 msgid "User"
 msgstr "User"
@@ -2667,9 +2891,17 @@ msgstr "View changes by {0}"
 msgid "View correction"
 msgstr "View correction"
 
+#: src/view/correction/CorrectionHistorySection.tsx
+msgid "View diff"
+msgstr "View diff"
+
 #: src/view/Homepage/component/NewMusic.tsx
 msgid "View more"
 msgstr "View more"
+
+#: src/view/admin/users.tsx
+msgid "View users and update system roles."
+msgstr "View users and update system roles."
 
 #: src/view/user/Profile.tsx
 msgid "Visibility"

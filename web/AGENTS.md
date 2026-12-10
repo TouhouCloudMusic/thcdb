@@ -71,9 +71,7 @@ JavaScript是动态语言，build的检查很宽松，不要使用build来进行
 
 ## UI 文案
 
-- 默认使用克制、直接、偏工具界面的文案风格
-- 优先写操作、状态、约束本身，不要补充产品价值、流程宣传或类似 SaaS landing page 的解释
-- 避免使用类似 “seamless”、“manage your”、“becoming public”、“queued for moderation” 这类偏营销或产品包装的表达
+- 翻译前必须查阅 `doc/术语表.txt`，按术语及其场景说明选择译名。新增或修改领域术语时同步更新术语表；尚未确定的译名先讨论，不自行定案。
 
 ## Effect
 

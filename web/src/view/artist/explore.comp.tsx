@@ -12,7 +12,7 @@ import {
 	ExploreFilterField,
 	OrderBySelect,
 } from "~/component/feature/entity_explore"
-import { ARTIST_TYPES } from "~/domain/artist/constants"
+import { ARTIST_TYPES, ARTIST_TYPE_LABELS } from "~/domain/artist/constants"
 import type { ArtistListItem, ArtistType, SortDirection } from "~/hey-api"
 import { palette } from "~/style/color/palette.stylex"
 import { dividerStyles } from "~/style/primitives"
@@ -99,26 +99,12 @@ type ArtistTypeOption = {
 
 export function ArtistExploreFilterBar(props: ArtistExploreFilterBarProps) {
 	const { t } = useLingui()
-	const artistTypeText = (value: ArtistType) => {
-		switch (value) {
-			case "Solo": {
-				return t`Solo Artist`
-			}
-			case "Multiple": {
-				return t`Group`
-			}
-			case "Unknown": {
-				return t`Unknown`
-			}
-		}
-	}
-
 	const artistTypeOptions = (): ArtistTypeOption[] => [
 		{ value: undefined, key: "all", label: t`All` },
 		...ARTIST_TYPES.map((value) => ({
 			value,
 			key: value,
-			label: artistTypeText(value),
+			label: t(ARTIST_TYPE_LABELS[value]),
 		})),
 	]
 

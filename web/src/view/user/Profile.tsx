@@ -28,7 +28,7 @@ import type { ToolbarSelectOption } from "~/component/atomic/form/ToolbarSelect"
 import { ToolbarSelect } from "~/component/atomic/form/ToolbarSelect"
 import { Dialog } from "~/component/dialog"
 import { Markdown } from "~/component/markdown"
-import { USER_ROLE_NAMES } from "~/domain/user/constants"
+import { USER_ROLE_LABELS, USER_ROLE_NAMES } from "~/domain/user/constants"
 import type { UserCollection } from "~/hey-api"
 import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
@@ -804,13 +804,14 @@ function ProfileActionButton(props: ProfileActionButtonProps) {
 							profileStyles.action,
 						)}
 					>
-						Edit Profile
+						{t`Edit profile`}
 					</Link>
 				</Match>
 
 				<Match when={props.userType === UserType.Unfollowed}>
 					<Button
 						disabled={props.pendingAction !== undefined}
+						aria-busy={props.pendingAction !== undefined}
 						onClick={props.onFollow}
 						appearance="outline"
 						tone="slate"
@@ -818,13 +819,14 @@ function ProfileActionButton(props: ProfileActionButtonProps) {
 						targetHeight={controlHeights.md}
 						styles={profileStyles.action}
 					>
-						{props.pendingAction === "follow" ? t`Following...` : t`Follow`}
+						{t`Follow`}
 					</Button>
 				</Match>
 
 				<Match when={props.userType === UserType.Following}>
 					<Button
 						disabled={props.pendingAction !== undefined}
+						aria-busy={props.pendingAction !== undefined}
 						onMouseEnter={onMouseEnter}
 						onMouseLeave={onMouseLeave}
 						onClick={props.onUnfollow}
@@ -834,13 +836,9 @@ function ProfileActionButton(props: ProfileActionButtonProps) {
 						targetHeight={controlHeights.md}
 						styles={profileStyles.action}
 					>
-						<Switch>
-							<Match when={props.pendingAction === "unfollow"}>
-								Unfollowing...
-							</Match>
-							<Match when={hovering()}>{t`Unfollow`}</Match>
-							<Match when={!hovering()}>{t`Following`}</Match>
-						</Switch>
+						{props.pendingAction === "unfollow" || hovering()
+							? t`Unfollow`
+							: t`Following`}
 					</Button>
 				</Match>
 			</Switch>
@@ -1106,13 +1104,14 @@ function ActivityEntity(props: { item: ActivityItem }) {
 }
 
 function RoleBadge(props: { role: UserRoleEnum }) {
+	const { t } = useLingui()
 	return (
 		<Show when={props.role !== "User"}>
 			<Badge
 				color={roleColor(props.role)}
 				styles={styles.roleBadge}
 			>
-				{props.role}
+				{t(USER_ROLE_LABELS[props.role])}
 			</Badge>
 		</Show>
 	)

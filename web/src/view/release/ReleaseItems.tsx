@@ -1,9 +1,11 @@
+import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
 import { For, Show } from "solid-js"
 
 import { Thumbnail } from "~/component/Thumbnail"
+import { RELEASE_TYPE_LABELS } from "~/domain/release/constants"
 import { DateWithPrecision } from "~/domain/shared"
 import type { ReleaseListItem } from "~/hey-api"
 import { textStyles } from "~/style"
@@ -71,12 +73,13 @@ function ReleaseMeta(props: {
 	release: ReleaseItemData
 	styles?: StyleXStyles
 }) {
+	const { t } = useLingui()
 	const releaseDate = () =>
 		DateWithPrecision.display(props.release.release_date)
 
 	return (
 		<div {...stylex.attrs(listItemStyles.metadata, props.styles)}>
-			<span>{props.release.release_type}</span>
+			<span>{t(RELEASE_TYPE_LABELS[props.release.release_type])}</span>
 			<Show when={releaseDate()}>{(date) => <span>{date()}</span>}</Show>
 			<Show when={props.release.catalog_numbers?.length}>
 				<span>#{props.release.catalog_numbers?.join(" / #")}</span>

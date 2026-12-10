@@ -14,7 +14,7 @@ import {
 	OrderBySelect,
 	StickyFilterBar,
 } from "~/component/feature/entity_explore"
-import { TAG_TYPES } from "~/domain/tag/constants"
+import { TAG_TYPES, TAG_TYPE_LABELS } from "~/domain/tag/constants"
 import type { TagType, SortDirection } from "~/hey-api"
 import { exploreTagOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { palette } from "~/style/color/palette.stylex"
@@ -97,7 +97,7 @@ function TagExploreFilterBar(props: TagExploreFilterBarProps) {
 	const { t } = useLingui()
 	const tagTypeOptions = (): TagTypeOption[] => [
 		{ value: undefined, label: t`All` },
-		...TAG_TYPES.map((value) => ({ value, label: value })),
+		...TAG_TYPES.map((value) => ({ value, label: t(TAG_TYPE_LABELS[value]) })),
 	]
 
 	const selectedTagType = () =>
@@ -115,7 +115,7 @@ function TagExploreFilterBar(props: TagExploreFilterBarProps) {
 						options={tagTypeOptions()}
 						value={selectedTagType()}
 						onChange={changeTagType}
-						optionValue="label"
+						optionValue={(option) => option.value ?? "all"}
 						optionTextValue="label"
 					>
 						<Select.Trigger aria-label={t`Type`} />

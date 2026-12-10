@@ -4,6 +4,7 @@ import { Link } from "@tanstack/solid-router"
 import type { Tag } from "@thc/api"
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 
+import { TAG_TYPE_LABELS } from "~/domain/tag/constants"
 import { palette } from "~/style/color/palette.stylex"
 import { link } from "~/style/link"
 import { radius, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
@@ -390,7 +391,7 @@ function TagTreeItem(props: TagTreeItemProps) {
 						{props.node.name}
 					</Link>
 					<div {...stylex.attrs(styles.nodeDetails)}>
-						<span>{props.node.type}</span>
+						<span>{t(TAG_TYPE_LABELS[props.node.type])}</span>
 						<Show when={props.node.short_description}>
 							<span {...stylex.attrs(styles.nodeDescription)}>
 								{props.node.short_description}

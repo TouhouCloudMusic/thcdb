@@ -4,6 +4,7 @@ import { For, createMemo, createSignal } from "solid-js"
 
 import { Tab } from "~/component/atomic/Tab"
 import { Select } from "~/component/atomic/form/select"
+import { SONG_RELATION_TYPE_LABELS } from "~/domain/song/constants"
 import type {
 	SongRelation,
 	SongRelationDirection,
@@ -160,7 +161,7 @@ export function SongInfoRelations(props: { relations: SongRelation[] }) {
 							{ value: "All", label: t`All` },
 							...vSongRelationType.options.map((value) => ({
 								value,
-								label: value,
+								label: t(SONG_RELATION_TYPE_LABELS[value]),
 							})),
 						]}
 					/>

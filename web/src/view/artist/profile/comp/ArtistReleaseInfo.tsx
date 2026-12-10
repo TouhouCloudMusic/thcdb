@@ -9,7 +9,7 @@ import { createMemo, createSignal, For, Show, Suspense } from "solid-js"
 
 import { Tab } from "~/component/atomic/Tab"
 import { Button } from "~/component/atomic/button"
-import { RELEASE_TYPES } from "~/domain/release"
+import { RELEASE_TYPES, RELEASE_TYPE_LABELS } from "~/domain/release"
 import type { ReleaseListItem } from "~/hey-api"
 import { palette } from "~/style/color/palette.stylex"
 import { radius, colors, px } from "~/style/tokens.stylex"
@@ -118,19 +118,10 @@ const TABS = [
 const TAB_LABELS = {
 	Discography: msg`Discography`,
 	Appearance: msg`Appearances`,
-	Credit: msg`Credits`,
+	Credit: msg({ message: "Credits", context: "Artist profile" }),
 	Comments: msg`Comments`,
 	Collections: msg`Collections`,
 }
-
-const RELEASE_TYPE_LABELS = {
-	Album: msg`Album`,
-	Ep: msg`EP`,
-	Single: msg`Single`,
-	Compilation: msg`Compilation`,
-	Demo: msg`Demo`,
-	Other: msg`Other`,
-} satisfies Record<ReleaseType, ReturnType<typeof msg>>
 
 type ArtistReleaseInfoViewProps = {
 	activeTab: string

@@ -5,7 +5,7 @@ import type { StyleXStyles } from "@stylexjs/stylex"
 import type { ReleaseType } from "@thc/api"
 
 import { Select } from "~/component/atomic/form/select"
-import { RELEASE_TYPES } from "~/domain/release"
+import { RELEASE_TYPES, RELEASE_TYPE_LABELS } from "~/domain/release"
 import { palette } from "~/style/color/palette.stylex"
 import { radius, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
@@ -42,7 +42,10 @@ export function ReleaseTypeField(props: {
 
 	const options = (): ReleaseTypeOption[] => [
 		{ value: undefined, label: t`-- Please select release type --` },
-		...RELEASE_TYPES.map((value) => ({ value, label: value })),
+		...RELEASE_TYPES.map((value) => ({
+			value,
+			label: t(RELEASE_TYPE_LABELS[value]),
+		})),
 	]
 
 	const selectedOption = () =>
@@ -58,7 +61,7 @@ export function ReleaseTypeField(props: {
 			fieldProps={field.props}
 			errors={field.errors}
 			options={options()}
-			optionValue="label"
+			optionValue={(option) => option.value ?? option.label}
 			optionTextValue="label"
 			placeholder={t`-- Please select release type --`}
 			styles={props.styles}

@@ -7,6 +7,7 @@ import { Match, Show, Switch } from "solid-js"
 import { AlertDialog } from "~/component/dialog/AlertDialog"
 import { Image } from "~/component/image"
 import { DateWithPrecision } from "~/domain/shared"
+import { TAG_TYPE_LABELS } from "~/domain/tag/constants"
 import type {
 	ArtistSummary,
 	EntitySummary,
@@ -395,6 +396,8 @@ function SongCard(props: { id: number; summary: SongSummary }) {
 }
 
 function TagCard(props: { id: number; summary: TagSummary }) {
+	const { t } = useLingui()
+
 	return (
 		<Link
 			to="/tag/$id"
@@ -413,7 +416,7 @@ function TagCard(props: { id: number; summary: TagSummary }) {
 					{props.summary.name}
 				</span>
 				<span {...stylex.attrs(styles.entityMetadata)}>
-					{props.summary.tag_type}
+					{t(TAG_TYPE_LABELS[props.summary.tag_type])}
 				</span>
 			</div>
 		</Link>

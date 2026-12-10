@@ -569,6 +569,7 @@ type HeaderProps = {
 }
 
 function Header(props: HeaderProps) {
+	const { t } = useLingui()
 	return (
 		<div {...stylex.attrs(styles.header)}>
 			<Dialog.Title styles={styles.title}>{props.title}</Dialog.Title>
@@ -578,7 +579,7 @@ function Header(props: HeaderProps) {
 				size="sm"
 				styles={styles.close}
 			>
-				Close
+				{t`Close`}
 			</Dialog.CloseButton>
 		</div>
 	)
@@ -605,7 +606,7 @@ function Content(props: ContentProps) {
 					fallback={
 						<FileField.Dropzone {...stylex.attrs(styles.dropzone)}>
 							<div {...stylex.attrs(styles.dropzoneTitle)}>
-								Drop an image here, or pick a file
+								{t`Drop an image here, or pick a file`}
 							</div>
 							<FileField.Trigger
 								as={Button}
@@ -614,7 +615,7 @@ function Content(props: ContentProps) {
 								size="sm"
 								styles={styles.select}
 							>
-								Select file
+								{t`Select file`}
 							</FileField.Trigger>
 						</FileField.Dropzone>
 					}
@@ -630,7 +631,7 @@ function Content(props: ContentProps) {
 										size="xs"
 										styles={styles.replace}
 									>
-										Replace
+										{t`Replace`}
 									</FileField.Trigger>
 									<FileField.ItemDeleteTrigger
 										as={Button}
@@ -642,7 +643,7 @@ function Content(props: ContentProps) {
 											context.clearLocalState()
 										}}
 									>
-										Remove
+										{t`Remove`}
 									</FileField.ItemDeleteTrigger>
 								</div>
 
