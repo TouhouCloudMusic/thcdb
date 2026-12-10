@@ -179,8 +179,8 @@ function TenureRow(props: {
 			<Button
 				type="button"
 				onClick={removeTenure}
-				aria-label={t`Remove tenure entry`}
-				title={t`Remove tenure entry`}
+				aria-label={t`Remove membership period`}
+				title={t`Remove membership period`}
 				appearance="ghost"
 				tone="gray"
 				size="sm"
@@ -225,7 +225,7 @@ export function TenureFieldArray(props: { membershipIndex: number }) {
 	return (
 		<div {...stylex.attrs(styles.tenures)}>
 			<div {...stylex.attrs(styles.header, styles.sectionSpacing)}>
-				<span {...stylex.attrs(styles.label)}>{t`Tenures`}</span>
+				<span {...stylex.attrs(styles.label)}>{t`Membership periods`}</span>
 				<Button
 					type="button"
 					onClick={addTenure}
@@ -234,7 +234,7 @@ export function TenureFieldArray(props: { membershipIndex: number }) {
 					size="sm"
 					styles={styles.addButton}
 				>
-					{t`Add Tenure`}
+					{t`Add membership period`}
 				</Button>
 			</div>
 

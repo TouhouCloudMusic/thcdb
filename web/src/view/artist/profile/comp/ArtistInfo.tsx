@@ -8,6 +8,7 @@ import { createMemo, Show } from "solid-js"
 import { DropdownMenu } from "~/component/atomic"
 import { ExternalLinks } from "~/component/data/ExternalLinks"
 import { Intersperse } from "~/component/data/Intersperse"
+import { ARTIST_START_LOCATION_LABELS } from "~/domain/artist/constants"
 import { DateWithPrecision } from "~/domain/shared"
 import { link } from "~/style/link"
 import { infoStyles } from "~/style/primitives"
@@ -43,12 +44,6 @@ const styles = stylex.create({
 		alignItems: "start",
 		minWidth: 0,
 		lineHeight: px[24],
-	},
-	infoValue: {
-		display: "grid",
-		gridTemplateColumns: "auto auto",
-		justifyContent: "start",
-		columnGap: px[32],
 	},
 	inlineList: {
 		overflowWrap: "anywhere",
@@ -102,7 +97,7 @@ export function ArtistInfo() {
 				</Show>
 				<Location
 					location={context.artist.current_location}
-					label={t`Current location`}
+					label={t`Current Location`}
 				/>
 				<Aliases />
 				<Membership />
@@ -120,48 +115,19 @@ function StartInfo() {
 	const { t } = useLingui()
 	const context = assertContext(ArtistContext)
 
-	const startLocation = () => {
-		const value = context.artist.start_location
-		return value?.country ? value : undefined
-	}
-
-	const date = createMemo(() => {
-		if (
-			context.artist.artist_type === "Unknown"
-			|| !context.artist.start_date
-		) {
-			return
-		}
-
-		return DateWithPrecision.display(context.artist.start_date)
-	})
-
-	const label = () => {
-		switch (context.artist.artist_type) {
-			case "Solo": {
-				return t`Born`
-			}
-			case "Multiple": {
-				return t`Formed`
-			}
-			case "Unknown": {
-				return t`Origin`
-			}
-		}
-	}
-
 	return (
-		<Show when={date() || startLocation()}>
-			<div {...stylex.attrs(styles.infoCell)}>
-				<span {...stylex.attrs(infoStyles.label)}>{label()}</span>
-				<div {...stylex.attrs(styles.infoValue, infoStyles.detail)}>
-					<Show when={date()}>{(value) => <span>{value()}</span>}</Show>
-					<Show when={startLocation()}>
-						{(value) => <LocationValue location={value()} />}
-					</Show>
-				</div>
-			</div>
-		</Show>
+		<>
+			<Show when={context.artist.artist_type !== "Unknown"}>
+				<DateInfo
+					value={context.artist.start_date}
+					label={context.artist.artist_type === "Solo" ? t`Born` : t`Formed`}
+				/>
+			</Show>
+			<Location
+				location={context.artist.start_location}
+				label={t(ARTIST_START_LOCATION_LABELS[context.artist.artist_type])}
+			/>
+		</>
 	)
 }
 

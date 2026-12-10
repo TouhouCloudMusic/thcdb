@@ -46,6 +46,11 @@ msgstr "[未实现]图表"
 msgid "[UNIMPLEMENTED] Recommendation"
 msgstr "[未实现]推荐"
 
+#. placeholder {0}: count()
+#: src/view/user/edit_profile/index.tsx
+msgid "{0, plural, one {# character} other {# characters}}"
+msgstr "{0, plural, other {# 个字符}}"
+
 #. placeholder {0}: status()
 #: src/view/image_queue/submission.tsx
 msgid "{0} by <0/>"
@@ -84,23 +89,23 @@ msgstr "{actor} 关注了你的收藏 {collection}。"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "{actor} replied to your comment under [deleted]."
-msgstr "{actor} 回复了你于 [已删除] 下的评论。"
+msgstr "{actor} 回复了你在 [已删除] 下的评论。"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "{actor} replied to your comment under {target}."
-msgstr "{actor} 回复了你于 {target} 下的评论。"
+msgstr "{actor} 回复了你在 {target} 下的评论。"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "{actor} requested your review on the correction to {target}."
-msgstr "{actor} 请求你审核对 {target} 的更正。"
+msgstr "{actor} 请求你审核对 {target} 的变更。"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "{actor} updated the correction to {target}."
-msgstr "{actor} 更新了对 {target} 的更正。"
+msgstr "{actor} 更新了对 {target} 的变更。"
 
 #: src/view/notification/NotificationCard.tsx
-msgid "{actor}'s list {collection} was updated."
-msgstr "{actor} 的列表 {collection} 更新了。"
+msgid "{actor}'s collection {collection} was updated."
+msgstr "{actor} 的收藏 {collection} 更新了。"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "{additionalCount, plural, one {one other} other {# others}}"
@@ -122,13 +127,17 @@ msgstr "{count} 票 · 相关度 {relevance}"
 msgid "{minutes, plural, one {Codes expire in # minute} other {Codes expire in # minutes}}"
 msgstr "{minutes, plural, other {验证码有效期为 # 分钟}}"
 
+#: src/view/correction/EntityCorrectionListPage.tsx
+msgid "{entity} correction history"
+msgstr "{entity}变更记录"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "{min}–{max} characters"
+msgstr "{min}–{max} 个字符"
+
 #: src/view/rating/EntityRating.tsx
 msgid "{rating} out of 5 stars"
 msgstr "{rating} 星（满分 5 星）"
-
-#: src/view/auth/component/PasswordField.tsx
-msgid "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} characters"
-msgstr "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} 个字符"
 
 #: src/view/image_queue/user.tsx
 msgid "{username}’s Image Queue History"
@@ -143,7 +152,6 @@ msgid "500 Internal Server Error"
 msgstr "500 内部服务器错误"
 
 #: src/route/about.tsx
-#: src/view/user/Profile.tsx
 msgid "About"
 msgstr "软件简介"
 
@@ -177,7 +185,11 @@ msgstr "添加艺术家图片"
 
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "Add disc"
-msgstr "添加光盘"
+msgstr "添加碟片"
+
+#: src/view/artist/edit/comp/Membership/tenure.tsx
+msgid "Add membership period"
+msgstr "添加时间段"
 
 #: src/view/image_queue/detail/view.tsx
 msgid "Add release cover"
@@ -191,10 +203,6 @@ msgstr "添加标签"
 msgid "Add Tag"
 msgstr "添加标签"
 
-#: src/view/artist/edit/comp/Membership/tenure.tsx
-msgid "Add Tenure"
-msgstr "添加任期"
-
 #: src/view/collection/AddToCollectionDialog.tsx
 #: src/view/collection/AddToUserCollectionButton.tsx
 msgid "Add to Collection"
@@ -205,6 +213,7 @@ msgid "Add track"
 msgstr "添加曲目"
 
 #: src/component/Header/LeftSidebar.tsx
+#: src/domain/user/constants.ts
 msgid "Admin"
 msgstr "管理员"
 
@@ -216,12 +225,7 @@ msgstr "管理设置"
 msgid "After"
 msgstr "之后"
 
-#: src/view/event/Info/index.tsx
-#: src/view/tag/Info/Overview.tsx
-msgid "AKAs"
-msgstr "AKAs"
-
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Album"
 msgstr "专辑"
 
@@ -230,7 +234,6 @@ msgstr "专辑"
 msgid "Aliases"
 msgstr "别名"
 
-#: src/view/artist/ArtistTypeLabel.tsx
 #: src/view/artist/explore.comp.tsx
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/image_queue/manage.tsx
@@ -256,7 +259,7 @@ msgstr "字母顺序"
 
 #: src/view/auth/component/PasswordField.tsx
 msgid "Allowed: A-Z, a-z, 0-9, <0>{PASSWORD_ALLOWED_SYMBOLS}</0>"
-msgstr "允许使用 A-Z、a-z、0-9 和 <0>{PASSWORD_ALLOWED_SYMBOLS}</0>"
+msgstr "可用字符：A-Z、a-z、0-9、<0>{PASSWORD_ALLOWED_SYMBOLS}</0>"
 
 #: src/view/auth/sign_up.tsx
 #: src/view/auth/verify_email/index.tsx
@@ -268,18 +271,24 @@ msgstr "已经有账号了？"
 #~ msgstr "也收录于"
 
 #: src/view/event/edit/comp/EventAlternativeNamesField.tsx
+#: src/view/event/Info/index.tsx
 #: src/view/tag/edit/comp/TagAltNames.tsx
+#: src/view/tag/Info/Overview.tsx
 msgid "Alternative Names"
-msgstr "替代名称"
+msgstr "别名"
 
 #: src/view/collection/AddToCollectionDialog.tsx
 #: src/view/collection/CollectionFormDialog.tsx
 msgid "An error occurred. Please try again."
 msgstr "发生错误，请重试。"
 
+#: src/view/user/edit_profile/index.tsx
+msgid "Appearance"
+msgstr "外观"
+
 #: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
 msgid "Appearances"
-msgstr "参与发行"
+msgstr "出现于"
 
 #: src/view/user/Profile.tsx
 msgid "Apply"
@@ -292,7 +301,7 @@ msgstr "批准"
 
 #: src/view/correction/Detail.tsx
 msgid "Approve correction?"
-msgstr "批准此更正？"
+msgstr "批准此变更？"
 
 #: src/view/image_queue/submission.tsx
 msgid "Approve image?"
@@ -307,6 +316,7 @@ msgid "approved"
 msgstr "批准"
 
 #: src/component/image_queue/statusLabels.ts
+#: src/view/correction/Detail.tsx
 msgid "Approved"
 msgstr "已批准"
 
@@ -335,10 +345,17 @@ msgstr "您确定要离开此页面吗？您的更改将丢失。"
 msgid "Are you sure you want to remove this item from the collection?"
 msgstr "确定要从收藏中移除此条目吗？"
 
+#: src/domain/song/constants.ts
+msgid "Arrangement"
+msgstr "改编"
+
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 #: src/view/image_queue/manage.tsx
+#: src/view/image_upload/EntityImageUploadPage.tsx
+#: src/view/song/Info/comp/SongInfoTitleAndCreditName.tsx
 msgid "Artist"
 msgstr "艺术家"
 
@@ -372,8 +389,9 @@ msgstr "需要登录"
 
 #: src/view/correction/CorrectionHistorySection.tsx
 #: src/view/correction/Detail.tsx
+msgctxt "Correction"
 msgid "Author"
-msgstr "作者"
+msgstr "提交者"
 
 #: src/component/form/FormActionBar.tsx
 #: src/view/correction/pendingCorrection.tsx
@@ -385,6 +403,18 @@ msgstr "返回"
 msgid "Back to"
 msgstr "返回"
 
+#: src/view/correction/EntityCorrectionListPage.tsx
+msgid "Back to {entity}"
+msgstr "返回{entity}"
+
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "Back to {name}"
+msgstr "返回 {name}"
+
+#: src/view/user/edit_profile/index.tsx
+msgid "Back to profile"
+msgstr "返回个人资料"
+
 #: src/view/song/Info/comp/SongInfoRelations.tsx
 msgid "Based on"
 msgstr "来源歌曲"
@@ -392,6 +422,14 @@ msgstr "来源歌曲"
 #: src/view/correction/Detail.tsx
 msgid "Before"
 msgstr "之前"
+
+#: src/view/user/edit_profile/index.tsx
+msgid "Bio"
+msgstr "简介"
+
+#: src/domain/artist/constants.ts
+msgid "Birthplace"
+msgstr "出生地"
 
 #: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Born"
@@ -406,11 +444,16 @@ msgstr "面包屑导航"
 msgid "Browse circles and solo creators with filters and sorting."
 msgstr "浏览社团与个人创作者，并支持筛选和排序。"
 
+#: src/view/Homepage/component/ExploreCard.tsx
+msgid "Browse songs by language."
+msgstr "按语言浏览歌曲。"
+
 #: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
 msgid "by"
 msgstr "由"
 
 #: src/component/dialog/AlertDialog.tsx
+#: src/view/admin/users.tsx
 #: src/view/collection/AddToCollectionDialog.tsx
 #: src/view/collection/CollectionFormDialog.tsx
 #: src/view/comment/CommentThread.tsx
@@ -438,8 +481,8 @@ msgid "Catalog Nums"
 msgstr "目录号"
 
 #: src/view/auth/reset_password/forgot_password.tsx
-msgid "Change"
-msgstr "更改邮箱"
+msgid "Change email"
+msgstr "更换邮箱"
 
 #: src/component/route.tsx
 msgid "Checking session…"
@@ -449,9 +492,17 @@ msgstr "正在检查会话…"
 msgid "City"
 msgstr "城市"
 
+#: src/view/admin/users.tsx
+msgid "Clear"
+msgstr "清空"
+
 #: src/view/user/Profile.tsx
 msgid "Clear visibility filter"
 msgstr "清除可见性筛选"
+
+#: src/component/ImageCropDialog/index.tsx
+msgid "Close"
+msgstr "关闭"
 
 #: src/view/tag/Info/Relations.tsx
 #: src/view/tag/TagTree.tsx
@@ -516,7 +567,7 @@ msgstr "评论"
 msgid "Compare"
 msgstr "比较"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Compilation"
 msgstr "合辑"
 
@@ -532,40 +583,48 @@ msgstr "继续"
 msgid "Contributors:"
 msgstr "贡献者："
 
+#: src/view/error/ResponseTraceId.tsx
+msgid "Copy trace ID"
+msgstr "复制 Trace ID"
+
 #: src/view/notification/InboxPage.tsx
 msgid "Correction"
-msgstr "修订"
+msgstr "变更"
 
 #: src/view/correction/Detail.tsx
 msgid "Correction approved"
-msgstr "更正已批准"
+msgstr "变更已批准"
 
 #: src/view/event/edit/comp/EventFormDesc.tsx
 #: src/view/label/edit/comp/LabelFormDesc.tsx
 #: src/view/release/edit/index.tsx
 #: src/view/tag/edit/comp/TagFormActions.tsx
 msgid "Correction Description"
-msgstr "更正说明"
+msgstr "变更说明"
 
 #. placeholder {0}: props.release.title
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "Correction history of <0>{0}</0>"
-msgstr "<0>{0}</0> 的勘误历史"
+msgstr "<0>{0}</0> 的变更记录"
 
 #. placeholder {0}: entityTypeText()
 #. placeholder {1}: props.correction.entity_name
 #: src/view/correction/Detail.tsx
 msgid "Correction of {0} <0>{1}</0>"
-msgstr "更正对象：{0} <0>{1}</0>"
+msgstr "变更对象：{0} <0>{1}</0>"
 
 #: src/view/correction/Detail.tsx
 msgid "Correction rejected"
-msgstr "更正已拒绝"
+msgstr "变更已拒绝"
 
 #. placeholder {0}: correctionHistory().length
 #: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Corrections · {0}"
-msgstr "编辑历史 · {0}"
+msgstr "变更记录 · {0}"
+
+#: src/view/error/ResponseTraceId.tsx
+msgid "Could not copy trace ID"
+msgstr "无法复制 Trace ID"
 
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 msgid "Could not load credits"
@@ -584,6 +643,11 @@ msgstr "国家 / 地区"
 msgid "Cover"
 msgstr "封面"
 
+#: src/domain/song/constants.ts
+msgctxt "Song relation type"
+msgid "Cover"
+msgstr "翻唱"
+
 #: src/route/release/$id_.image-upload.tsx
 #: src/view/Homepage/component/NewMusic.tsx
 #: src/view/notification/NotificationCard.tsx
@@ -591,6 +655,7 @@ msgid "cover art"
 msgstr "封面图"
 
 #: src/view/collection/CollectionFormDialog.tsx
+#: src/view/correction/Detail.tsx
 msgid "Create"
 msgstr "新建"
 
@@ -613,7 +678,7 @@ msgstr "创建收藏"
 
 #: src/view/event/explore.tsx
 msgid "Create event"
-msgstr "创建事件"
+msgstr "创建活动"
 
 #: src/view/label/explore.tsx
 msgid "Create label"
@@ -630,10 +695,6 @@ msgstr "创建歌曲"
 #: src/view/tag/explore.tsx
 msgid "Create tag"
 msgstr "创建标签"
-
-#: src/view/correction/Detail.tsx
-msgid "Created"
-msgstr "已创建"
 
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "Created: {text}"
@@ -661,19 +722,23 @@ msgstr "创建时间"
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
 msgid "Credit role"
-msgstr "角色"
+msgstr "署名角色"
 
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 msgid "Credit type"
 msgstr "作品范围"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
 #: src/view/release/edit/comp/ReleaseCreditsField.tsx
 #: src/view/release/Info/ReleaseInfoTabs.tsx
 #: src/view/song/edit/comp/SongCreditsField.tsx
 #: src/view/song/Info/index.tsx
 msgid "Credits"
-msgstr "制作信息"
+msgstr "署名"
+
+#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+msgctxt "Artist profile"
+msgid "Credits"
+msgstr "参与作品"
 
 #: src/component/ImageCropDialog/index.tsx
 msgid "Crop failed."
@@ -681,16 +746,29 @@ msgstr "裁剪失败。"
 
 #: src/component/ImageCropDialog/index.tsx
 msgid "Cropper is not ready yet."
-msgstr "Cropper 尚未准备就绪。"
+msgstr "图片裁剪功能尚未就绪"
 
 #: src/view/image_queue/detail/view.tsx
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "Current"
 msgstr "当前"
 
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "Current {image} for {name}"
+msgstr "{name} 的当前{image}"
+
 #: src/view/artist/edit/comp/Locations.tsx
+#: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Current Location"
 msgstr "当前位置"
+
+#: src/view/song/edit/comp/SongRelationsField.tsx
+msgid "Current song is the derived version"
+msgstr "当前歌曲是衍生版本"
+
+#: src/view/song/edit/comp/SongRelationsField.tsx
+msgid "Current song is the source"
+msgstr "当前歌曲是来源"
 
 #: src/view/Homepage/component/HomeStats.tsx
 msgid "Database statistics"
@@ -706,6 +784,7 @@ msgstr "日"
 
 #: src/view/collection/CollectionDetail.tsx
 #: src/view/comment/CommentThread.tsx
+#: src/view/correction/Detail.tsx
 msgid "Delete"
 msgstr "删除"
 
@@ -725,11 +804,11 @@ msgstr "收藏已删除"
 msgid "deleted comment"
 msgstr "评论已删除"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Demo"
-msgstr "样带"
+msgstr "Demo"
 
-#: src/view/song/edit/comp/SongRelationsField.tsx
+#: src/domain/song/constants.ts
 msgid "Derived"
 msgstr "衍生"
 
@@ -740,6 +819,10 @@ msgstr "衍生版本"
 #: src/component/feature/entity_explore/OrderBySelect.tsx
 msgid "Descending"
 msgstr "降序"
+
+#: src/domain/tag/constants.ts
+msgid "Descriptor"
+msgstr "描述词"
 
 #: src/view/artist/edit/comp/FormActions.tsx
 #: src/view/collection/CollectionFormDialog.tsx
@@ -771,7 +854,11 @@ msgstr "已解散"
 
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "Disc name"
-msgstr "光盘名称"
+msgstr "碟片名称"
+
+#: src/view/user/edit_profile/index.tsx
+msgid "Discard"
+msgstr "放弃更改"
 
 #: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
 msgid "Discography"
@@ -802,17 +889,25 @@ msgstr "完成"
 msgid "Downvote"
 msgstr "反对"
 
+#: src/component/ImageCropDialog/index.tsx
+msgid "Drop an image here, or pick a file"
+msgstr "将图片拖到此处，或选择文件"
+
 #: src/view/release/edit/comp/TrackFieldItem.tsx
 msgid "Duration (ms)"
 msgstr "时长（毫秒）"
 
 #: src/view/correction/Detail.tsx
 msgid "Edit"
-msgstr "编辑"
+msgstr "编辑信息"
 
 #: src/view/entity/EntityDetailHeading.tsx
 msgid "Edit actions"
 msgstr "编辑操作"
+
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "Edit {image}"
+msgstr "编辑{image}"
 
 #: src/view/artist/edit/index.tsx
 msgid "Edit Artist"
@@ -828,6 +923,7 @@ msgid "Edit Event"
 msgstr "编辑活动"
 
 #: src/view/artist/profile/comp/ArtistInfo.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 #: src/view/event/Info/index.tsx
 #: src/view/label/Info/index.tsx
 #: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
@@ -838,15 +934,24 @@ msgstr "编辑信息"
 
 #: src/view/collection/CollectionDetail.tsx
 msgid "Edit items"
-msgstr "编辑项目"
+msgstr "编辑条目"
 
 #: src/view/label/edit/index.tsx
 msgid "Edit Label"
 msgstr "编辑厂牌"
 
+#: src/view/user/Profile.tsx
+#: src/view/user/edit_profile/index.tsx
+msgid "Edit profile"
+msgstr "编辑个人资料"
+
 #: src/view/release/edit/index.tsx
 msgid "Edit Release"
 msgstr "编辑发行"
+
+#: src/view/admin/users.tsx
+msgid "Edit roles"
+msgstr "编辑角色"
 
 #: src/view/song/edit/index.tsx
 msgid "Edit Song"
@@ -858,7 +963,7 @@ msgstr "编辑标签"
 
 #: src/view/user/Profile.tsx
 msgid "Edits"
-msgstr "编辑"
+msgstr "变更"
 
 #: src/view/auth/component/EmailField.tsx
 #: src/view/auth/reset_password/forgot_password.tsx
@@ -893,13 +998,14 @@ msgstr "请输入发送到 {0} 的 6 位验证码，未收到请点击“重新�
 msgid "Enter your username or email"
 msgstr "输入你的用户名或邮箱"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "EP"
 msgstr "EP"
 
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Event"
 msgstr "活动"
 
@@ -915,7 +1021,7 @@ msgstr "展开"
 
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "Explain the change or cite the image source."
-msgstr "说明更换原因或提供图片来源。"
+msgstr "说明改动原因或注明图片来源。"
 
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/Homepage/component/ExploreCard.tsx
@@ -982,7 +1088,7 @@ msgstr "图片队列加载失败。"
 
 #: src/view/collection/CollectionDetail.tsx
 msgid "Failed to load items."
-msgstr "加载项目失败。"
+msgstr "加载条目失败。"
 
 #: src/view/image_queue/list.tsx
 msgid "Failed to load more entries."
@@ -995,6 +1101,10 @@ msgstr "加载更多通知失败。"
 #: src/view/notification/InboxPage.tsx
 msgid "Failed to load notifications."
 msgstr "通知加载失败。"
+
+#: src/view/tag/Info/results.tsx
+msgid "Failed to load results"
+msgstr "加载结果失败"
 
 #: src/view/image_queue/user.tsx
 msgid "Failed to load user image queue."
@@ -1066,20 +1176,12 @@ msgid "Filter by category"
 msgstr "按分类筛选"
 
 #: src/view/user/Profile.tsx
-msgid "Filter collections"
-msgstr "筛选收藏"
-
-#: src/view/user/Profile.tsx
 msgid "Filter collections by visibility"
 msgstr "按可见性筛选收藏"
 
 #: src/view/user/Profile.tsx
 msgid "Filters"
 msgstr "筛选"
-
-#: src/view/Homepage/component/ExploreCard.tsx
-msgid "Find tracks by title language, credits, and corrections."
-msgstr "按标题语言、参与信息和更正记录查找曲目。"
 
 #: src/component/Pagination.tsx
 msgid "First page"
@@ -1095,13 +1197,9 @@ msgstr "关注"
 msgid "Follow count"
 msgstr "关注数"
 
-#: src/view/image_queue/detail/view.tsx
-msgid "Follow submission"
-msgstr "关注这次提交"
-
 #: src/view/user/Profile.tsx
 msgid "Followed"
-msgstr "关注"
+msgstr "已关注"
 
 #: src/view/user/Profile.tsx
 msgid "Followed time"
@@ -1110,10 +1208,6 @@ msgstr "关注时间"
 #: src/view/user/Profile.tsx
 msgid "Following"
 msgstr "已关注"
-
-#: src/view/user/Profile.tsx
-msgid "Following..."
-msgstr "关注中..."
 
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Forgot password"
@@ -1148,11 +1242,15 @@ msgstr "创始人"
 msgid "From"
 msgstr "从"
 
+#: src/domain/tag/constants.ts
+msgid "Genre"
+msgstr "流派"
+
 #: src/component/feature/entity_explore/GridListViewPicker.tsx
 msgid "Grid view"
 msgstr "网格视图"
 
-#: src/view/artist/ArtistTypeLabel.tsx
+#: src/domain/artist/constants.ts
 msgid "Group"
 msgstr "团体"
 
@@ -1208,6 +1306,10 @@ msgstr "图片队列导航"
 msgid "Inbox"
 msgstr "收件箱"
 
+#: src/domain/song/constants.ts
+msgid "Instrumental"
+msgstr "去人声版"
+
 #: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Invalid email"
@@ -1250,11 +1352,11 @@ msgstr "加入年份"
 
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Join year cannot be earlier than previous leave year"
-msgstr "入职年份不能早于上一休假年份"
+msgstr "加入年份不能早于上一时间段的离开年份"
 
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Join year cannot be the same as previous leave year"
-msgstr "入职年份不能与上一休假年份相同"
+msgstr "加入年份不能与上一时间段的离开年份相同"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "Just now"
@@ -1267,6 +1369,7 @@ msgstr "类型"
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Label"
 msgstr "厂牌"
 
@@ -1295,11 +1398,11 @@ msgstr "离开年份"
 
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Leave year cannot be earlier than join year"
-msgstr "请假年份不能早于加入年份"
+msgstr "离开年份不能早于同一时间段的加入年份"
 
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Leave year cannot be the same as join year"
-msgstr "请假年份不能与加入年份相同"
+msgstr "离开年份不能与同一时间段的加入年份相同"
 
 #: src/component/data/ExternalLinks/__internal.tsx
 #: src/component/form/ExternalLinksField.tsx
@@ -1309,6 +1412,10 @@ msgstr "链接"
 #: src/component/feature/entity_explore/GridListViewPicker.tsx
 msgid "List view"
 msgstr "列表视图"
+
+#: src/domain/song/constants.ts
+msgid "Live"
+msgstr "现场版"
 
 #: src/view/collection/CollectionLoadMore.tsx
 #: src/view/comment/CommentThread.tsx
@@ -1333,7 +1440,7 @@ msgstr "加载贡献者…"
 
 #: src/view/correction/Detail.tsx
 msgid "Loading diff..."
-msgstr "加载"
+msgstr "正在加载差异…"
 
 #: src/view/collection/CollectionDetail.tsx
 msgid "Loading items..."
@@ -1342,6 +1449,10 @@ msgstr "正在加载条目..."
 #: src/view/rating/EntityRating.tsx
 msgid "Loading ratings…"
 msgstr "正在加载评分…"
+
+#: src/view/admin/users.tsx
+msgid "Loading role options…"
+msgstr "正在加载角色选项…"
 
 #: src/route/collection/$id.tsx
 #: src/view/artist/edit/index.tsx
@@ -1361,7 +1472,7 @@ msgstr "正在加载评分…"
 #: src/view/tag/Info/index.tsx
 #: src/view/tag/Info/results.tsx
 msgid "Loading..."
-msgstr "正在載入..."
+msgstr "加载中…"
 
 #: src/component/image/__internal.tsx
 #: src/view/auth/component/Guard.tsx
@@ -1420,9 +1531,13 @@ msgstr "标为未读"
 msgid "Medium"
 msgstr "中"
 
+#: src/domain/song/constants.ts
+msgid "Medley"
+msgstr "串烧"
+
 #: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Member Of"
-msgstr "成员 "
+msgstr "所属团体"
 
 #: src/view/artist/profile/comp/ArtistInfo.tsx
 msgid "Members"
@@ -1432,11 +1547,19 @@ msgstr "成员"
 msgid "Membership"
 msgstr "成员关系"
 
+#: src/view/artist/edit/comp/Membership/tenure.tsx
+msgid "Membership periods"
+msgstr "起止年份"
+
 #: src/view/image_queue/detail/view.tsx
 #: src/view/image_queue/manage.tsx
 #: src/view/moderation/index.tsx
 msgid "Moderation"
 msgstr "审核"
+
+#: src/domain/user/constants.ts
+msgid "Moderator"
+msgstr "审核员"
 
 #: src/component/form/DateWithPrecision/index.tsx
 msgid "Month"
@@ -1444,11 +1567,15 @@ msgstr "月"
 
 #: src/view/collection/CollectionItemCard.tsx
 msgid "Move item down"
-msgstr "下移项目"
+msgstr "下移条目"
 
 #: src/view/collection/CollectionItemCard.tsx
 msgid "Move item up"
-msgstr "上移项目"
+msgstr "上移条目"
+
+#: src/domain/tag/constants.ts
+msgid "Movement"
+msgstr "运动"
 
 #: src/view/event/Info/index.tsx
 msgid "N/A"
@@ -1479,10 +1606,9 @@ msgstr "负向："
 msgid "New"
 msgstr "新图"
 
-#: src/view/user/Profile.tsx
-msgctxt "Collection action"
-msgid "New"
-msgstr "新建"
+#: src/view/image_upload/EntityImageUploadPage.tsx
+msgid "New {image} for {name}"
+msgstr "{name} 的新{image}"
 
 #: src/view/collection/AddToCollectionDialog.tsx
 #: src/view/user/Profile.tsx
@@ -1504,7 +1630,7 @@ msgstr "下一条"
 
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "Next disc"
-msgstr "下一张光盘"
+msgstr "下一张碟片"
 
 #: src/view/image_queue/detail/view.tsx
 msgid "Next image queue entry"
@@ -1532,7 +1658,7 @@ msgstr "暂无个人简介。"
 
 #: src/view/correction/Detail.tsx
 msgid "No changes detected."
-msgstr "未检测到任何更改"
+msgstr "未检测到变更"
 
 #: src/view/collection/EntityCollectionsTab.tsx
 #: src/view/tag/Info/index.tsx
@@ -1567,9 +1693,10 @@ msgstr "暂无评论"
 msgid "No comments yet."
 msgstr "暂无评论。"
 
+#: src/view/correction/CorrectionHistorySection.tsx
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "No corrections yet."
-msgstr "暂无勘误。"
+msgstr "暂无变更记录。"
 
 #: src/component/display/release/ReleaseCoverWall.tsx
 #: src/view/release/Info/comp/ReleaseInfoCoverImage.tsx
@@ -1606,13 +1733,17 @@ msgstr "未找到活动。"
 msgid "No image"
 msgstr "暂无图片"
 
+#: src/view/release/edit/comp/ReleaseCatalogNumbersField.tsx
+msgid "No label selected"
+msgstr "未选择厂牌"
+
 #: src/view/label/explore.comp.tsx
 msgid "No labels found"
 msgstr "未找到厂牌。"
 
 #: src/view/search/index.tsx
 msgid "No labels found."
-msgstr "未找到标签。"
+msgstr "未找到厂牌。"
 
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 msgid "No matching credits"
@@ -1646,6 +1777,10 @@ msgstr "未找到发行"
 msgid "No releases found."
 msgstr "未找到发行。"
 
+#: src/view/tag/Info/index.tsx
+msgid "No releases use this tag"
+msgstr "暂无使用此标签的发行"
+
 #: src/view/search/index.tsx
 msgid "No results found."
 msgstr "未找到结果。"
@@ -1661,6 +1796,10 @@ msgstr "未找到歌曲。"
 #: src/view/search/index.tsx
 msgid "No songs found."
 msgstr "未找到歌曲。"
+
+#: src/view/tag/Info/index.tsx
+msgid "No songs use this tag"
+msgstr "暂无使用此标签的歌曲"
 
 #: src/view/auth/component/PasswordField.tsx
 msgid "No spaces or control characters"
@@ -1680,7 +1819,7 @@ msgstr "暂无标签"
 
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "No tracks under this disc."
-msgstr "此光盘下没有曲目。"
+msgstr "此碟片暂无曲目。"
 
 #: src/view/release/Info/comp/ReleaseInfoTracks.tsx
 msgid "No tracks yet"
@@ -1725,6 +1864,10 @@ msgstr "关联曲目"
 msgid "Only PNG/JPEG images are supported."
 msgstr "仅支持PNG/JPEG图像。"
 
+#: src/component/Header/LeftSidebar.tsx
+msgid "Open Grafana"
+msgstr "打开 Grafana"
+
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "Open image queue"
 msgstr "打开图片队列"
@@ -1745,7 +1888,7 @@ msgstr "或"
 msgid "Order"
 msgstr "顺序"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Other"
 msgstr "其他"
 
@@ -1784,29 +1927,38 @@ msgstr "密码至少需要 {USER_PASSWORD_MIN_LENGTH} 个字符"
 msgid "Password must be at most {USER_PASSWORD_MAX_LENGTH} characters"
 msgstr "密码最多允许 {USER_PASSWORD_MAX_LENGTH} 个字符"
 
+#: src/view/auth/component/PasswordField.tsx
+msgid "Password requirements"
+msgstr "密码要求"
+
 #: src/view/auth/reset_password/success.tsx
 msgid "Password reset complete"
 msgstr "密码重置完成"
-
-#: src/view/auth/component/PasswordField.tsx
-msgid "PASSWORD REQUIREMENTS"
-msgstr "密码要求"
 
 #: src/domain/auth/schema.ts
 msgid "Password too weak"
 msgstr "密码强度不足"
 
 #: src/component/image_queue/statusLabels.ts
+#: src/view/correction/Detail.tsx
 msgid "Pending"
 msgstr "待审核"
 
 #: src/view/correction/pendingCorrection.tsx
 msgid "Pending correction exists"
-msgstr "存在待处理更正"
+msgstr "已有待审核的变更"
+
+#: src/domain/artist/constants.ts
+msgid "Place formed"
+msgstr "成立地点"
 
 #: src/view/Homepage/component/NewMusic.tsx
 msgid "Play track"
 msgstr "播放曲目"
+
+#: src/view/tag/Info/index.tsx
+msgid "Popular"
+msgstr "热度"
 
 #: src/view/Homepage/component/ArtistsCard.tsx
 msgid "Popular Artists"
@@ -1830,7 +1982,7 @@ msgstr "先前批准的基线"
 
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "Previous disc"
-msgstr "上一张光盘"
+msgstr "上一张碟片"
 
 #: src/view/image_queue/detail/view.tsx
 msgid "Previous image queue entry"
@@ -1857,7 +2009,7 @@ msgstr "个人资料横幅"
 #: src/route/artist/$id_.image-upload.tsx
 #: src/view/notification/NotificationCard.tsx
 msgid "profile image"
-msgstr "头像图"
+msgstr "艺术家图片"
 
 #: src/view/image_queue/detail/view.tsx
 msgid "Proposed"
@@ -1899,7 +2051,7 @@ msgstr "拒绝"
 
 #: src/view/correction/Detail.tsx
 msgid "Reject correction?"
-msgstr "拒绝此更正？"
+msgstr "拒绝此变更？"
 
 #: src/view/image_queue/submission.tsx
 msgid "Reject image?"
@@ -1910,8 +2062,13 @@ msgid "rejected"
 msgstr "拒绝"
 
 #: src/component/image_queue/statusLabels.ts
+#: src/view/correction/Detail.tsx
 msgid "Rejected"
 msgstr "已拒绝"
+
+#: src/view/tag/edit/comp/TagRelationsField.tsx
+msgid "Relation type"
+msgstr "关系类型"
 
 #: src/view/song/edit/comp/SongRelationsField.tsx
 #: src/view/song/Info/comp/SongInfoRelations.tsx
@@ -1925,7 +2082,9 @@ msgstr "关系"
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 #: src/view/image_queue/manage.tsx
+#: src/view/image_upload/EntityImageUploadPage.tsx
 #: src/view/song/Info/index.tsx
 msgid "Release"
 msgstr "发行"
@@ -1936,6 +2095,7 @@ msgstr "更新发行封面"
 
 #: src/view/release/edit/index.tsx
 #: src/view/release/explore/filter.tsx
+#: src/view/release/Info/comp/ReleaseInfoDetails.tsx
 #: src/view/song/Info/comp/SongInfoRelations.tsx
 #: src/view/tag/Info/index.tsx
 msgid "Release date"
@@ -1945,10 +2105,6 @@ msgstr "发行日期"
 msgid "Release Type"
 msgstr "发行类型"
 
-#: src/view/release/Info/comp/ReleaseInfoDetails.tsx
-msgid "Released"
-msgstr "已发行"
-
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/Homepage/component/ExploreCard.tsx
 #: src/view/Homepage/component/HomeStats.tsx
@@ -1957,6 +2113,11 @@ msgstr "已发行"
 msgid "Releases"
 msgstr "发行"
 
+#: src/domain/song/constants.ts
+msgid "Remix"
+msgstr "重混音"
+
+#: src/component/ImageCropDialog/index.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/entity_tags/EntityTags.tsx
 msgid "Remove"
@@ -1966,21 +2127,21 @@ msgstr "移除"
 msgid "Remove from collection"
 msgstr "从收藏中移除"
 
+#: src/view/artist/edit/comp/Membership/tenure.tsx
+msgid "Remove membership period"
+msgstr "删除时间段"
+
 #: src/view/artist/edit/comp/Membership/role.tsx
 msgid "Remove role"
 msgstr "删除角色"
 
-#: src/view/artist/edit/comp/Membership/tenure.tsx
-msgid "Remove tenure entry"
-msgstr "删除任期条目"
-
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "Rename disc"
-msgstr "重命名光盘"
+msgstr "重命名碟片"
 
 #: src/view/release/edit/comp/ReleaseTracksField.tsx
 msgid "Rename Disc"
-msgstr "重命名光盘"
+msgstr "重命名碟片"
 
 #: src/view/auth/reset_password/index.tsx
 msgid "Repeat new password"
@@ -1989,6 +2150,10 @@ msgstr "重复新密码"
 #: src/view/auth/sign_up.tsx
 msgid "Repeat password"
 msgstr "重复密码"
+
+#: src/component/ImageCropDialog/index.tsx
+msgid "Replace"
+msgstr "更换"
 
 #: src/view/comment/CommentThread.tsx
 msgid "Reply"
@@ -2012,11 +2177,11 @@ msgstr "重新发送"
 #: src/view/auth/reset_password/forgot_password.tsx
 #: src/view/auth/verify_email/index.tsx
 msgid "Resend ({0}s)"
-msgstr "重新发送（{0} 秒）"
+msgstr "重发（{0} 秒）"
 
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Resend code"
-msgstr "重新发送代码"
+msgstr "重新发送验证码"
 
 #: src/component/dialog/ResetFieldDialog.tsx
 msgid "Reset field?"
@@ -2073,9 +2238,19 @@ msgid "Saved"
 msgstr "已保存"
 
 #: src/view/user/edit_profile/index.tsx
+msgid "Saved {time}"
+msgstr "已保存于 {time}"
+
+#: src/view/admin/users.tsx
+#: src/view/user/edit_profile/index.tsx
 msgid "Saving…"
 msgstr "正在保存…"
 
+#: src/domain/tag/constants.ts
+msgid "Scene"
+msgstr "场景"
+
+#: src/view/admin/users.tsx
 #: src/view/user/Profile.tsx
 msgid "Search"
 msgstr "搜索"
@@ -2102,7 +2277,7 @@ msgstr "搜索收藏"
 
 #: src/view/artist/edit/comp/Membership/role.tsx
 msgid "Search credit role"
-msgstr "搜索角色"
+msgstr "搜索署名角色"
 
 #: src/component/form/SearchDialog/EventSearchDialog.tsx
 msgid "Search Event"
@@ -2161,6 +2336,10 @@ msgstr "选择另一张图片"
 msgid "Select artist"
 msgstr "选择艺术家"
 
+#: src/component/ImageCropDialog/index.tsx
+msgid "Select file"
+msgstr "选择文件"
+
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "Select image"
 msgstr "选择图片"
@@ -2180,7 +2359,7 @@ msgstr "选择标签"
 
 #: src/component/ImageCropDialog/index.tsx
 msgid "Selected crop cannot satisfy the required dimensions. Adjust the crop area."
-msgstr "所选裁剪无法满足所需的尺寸。调整裁剪区域。"
+msgstr "所选区域无法裁出要求的尺寸，请调整裁剪区域。"
 
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Sending..."
@@ -2197,16 +2376,20 @@ msgstr "设置"
 #: src/view/event/edit/comp/EventShortDescriptionField.tsx
 #: src/view/tag/edit/comp/TagShortDescription.tsx
 msgid "Short Description"
-msgstr "简要说明"
+msgstr "简介"
 
 #: src/view/event/Info/index.tsx
 msgid "Short description is not provided"
-msgstr "暂无短描述"
+msgstr "暂无简介"
 
 #: src/view/auth/reset_password/forgot_password.tsx
 #: src/view/auth/reset_password/success.tsx
 msgid "sign in"
 msgstr "登录"
+
+#: src/view/tag/Info/Relations.tsx
+msgid "Show {0} more"
+msgstr "展开其余 {0} 项"
 
 #: src/component/route.tsx
 #: src/view/auth/sign_in.tsx
@@ -2228,7 +2411,7 @@ msgstr "登录后继续"
 
 #: src/component/Header/RightSidebar.tsx
 msgid "Sign Out"
-msgstr "注销"
+msgstr "退出登录"
 
 #: src/component/Header/index.tsx
 #: src/view/auth/sign_in.tsx
@@ -2236,7 +2419,7 @@ msgstr "注销"
 msgid "Sign Up"
 msgstr "注册"
 
-#: src/view/artist/profile/comp/ArtistReleaseInfo.tsx
+#: src/domain/release/constants.ts
 msgid "Single"
 msgstr "单曲"
 
@@ -2244,9 +2427,9 @@ msgstr "单曲"
 msgid "Social"
 msgstr "社交"
 
-#: src/view/artist/ArtistTypeLabel.tsx
+#: src/domain/artist/constants.ts
 msgid "Solo Artist"
-msgstr "独奏艺术家"
+msgstr "个人艺术家"
 
 #: src/view/comment/CommentThread.tsx
 msgid "Something went wrong"
@@ -2256,6 +2439,7 @@ msgstr "出了点问题"
 #: src/route/song-lyrics/$id.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Song"
 msgstr "歌曲"
 
@@ -2298,6 +2482,14 @@ msgstr "排序收藏"
 msgid "Sort credits"
 msgstr "参与作品排序"
 
+#: src/view/tag/Info/index.tsx
+msgid "Sort releases"
+msgstr "发行排序"
+
+#: src/view/tag/Info/index.tsx
+msgid "Sort songs"
+msgstr "歌曲排序"
+
 #: src/view/user/Profile.tsx
 msgid "Sort: Alphabetical"
 msgstr "排序：字母顺序"
@@ -2324,7 +2516,14 @@ msgstr "排序：关注时间"
 msgid "Sort: Item count"
 msgstr "排序：条目数"
 
-#: src/view/song/edit/comp/SongRelationsField.tsx
+#: src/view/tag/Info/index.tsx
+msgid "Sort: Popular"
+msgstr "排序：热度"
+
+#: src/view/tag/Info/index.tsx
+msgid "Sort: Release date"
+msgstr "排序：发行日期"
+
 #: src/view/user/Profile.tsx
 msgid "Source"
 msgstr "来源"
@@ -2334,7 +2533,7 @@ msgstr "来源"
 msgid "Start date"
 msgstr "起始日期"
 
-#: src/view/artist/edit/comp/Locations.tsx
+#: src/domain/artist/constants.ts
 msgid "Start Location"
 msgstr "起始地点"
 
@@ -2366,6 +2565,10 @@ msgstr "提交"
 msgid "Submit failed."
 msgstr "提交失败。"
 
+#: src/view/correction/Detail.tsx
+msgid "Submitted at"
+msgstr "提交时间"
+
 #: src/component/form/FormActionBar.tsx
 msgid "Submitting"
 msgstr "正在提交"
@@ -2378,9 +2581,14 @@ msgstr "正在提交..."
 msgid "Subscribe"
 msgstr "订阅"
 
+#: src/view/image_queue/detail/view.tsx
+msgid "Subscribe to this submission"
+msgstr "订阅此提交"
+
 #: src/component/Header/LeftSidebar.tsx
 #: src/view/collection/CollectionItemCard.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/EntityCorrectionListPage.tsx
 msgid "Tag"
 msgstr "标签"
 
@@ -2403,17 +2611,13 @@ msgstr "TanStack Query"
 msgid "TanStack Router"
 msgstr "TanStack Router"
 
-#: src/view/artist/edit/comp/Membership/tenure.tsx
-msgid "Tenures"
-msgstr "任期"
-
 #: src/view/artist/edit/comp/TextAliases.tsx
 msgid "Text Aliases"
 msgstr "文本别名"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "The {imageTypeText} change to {target} was {actionText}."
-msgstr "{target} 的{imageTypeText}更改已被{actionText}。"
+msgstr "{target} 的{imageTypeText}变更已被{actionText}。"
 
 #: src/view/NotFound.tsx
 msgid "The page you are looking for does not exist."
@@ -2433,7 +2637,7 @@ msgstr "此收藏为空"
 
 #: src/view/correction/pendingCorrection.tsx
 msgid "This entity already has a pending correction. You can review that correction or go back."
-msgstr "此实体已有待处理更正。你可以查看该更正或返回。"
+msgstr "此实体已有待审核的变更。你可以查看该变更或返回。"
 
 #: src/component/route.tsx
 msgid "This page requires an authenticated account."
@@ -2445,11 +2649,11 @@ msgstr "该用户暂无图片提交记录。"
 
 #: src/view/correction/Detail.tsx
 msgid "This will apply the correction to the target entity."
-msgstr "这会将更正应用到目标实体。"
+msgstr "这会将变更应用到目标实体。"
 
 #: src/view/correction/Detail.tsx
 msgid "This will mark the correction as rejected."
-msgstr "这会将更正标记为已拒绝。"
+msgstr "这会将变更标记为已拒绝。"
 
 #: src/view/release/edit/comp/LocalizedTitlesField.tsx
 #: src/view/release/edit/comp/TitleField.tsx
@@ -2480,6 +2684,14 @@ msgstr "Touhou Cloud DB 是一个开放的东方同人音乐数据库"
 #: src/view/Homepage/component/NewMusic.tsx
 msgid "Touhou Cloud DB track"
 msgstr "Touhou Cloud DB 曲目"
+
+#: src/view/error/ResponseTraceId.tsx
+msgid "Trace ID"
+msgstr "Trace ID"
+
+#: src/view/error/ResponseTraceId.tsx
+msgid "Trace ID copied"
+msgstr "已复制 Trace ID"
 
 #: src/view/Homepage/component/ExploreCard.tsx
 msgid "Track albums and compilations, link artists and events."
@@ -2524,7 +2736,7 @@ msgstr "输入关键字搜索。"
 
 #: src/view/user/Profile.tsx
 msgid "Type: Followed"
-msgstr "类型：关注"
+msgstr "类型：已关注"
 
 #: src/view/user/Profile.tsx
 msgid "Type: Own"
@@ -2535,12 +2747,7 @@ msgstr "类型：我的"
 msgid "Unfollow"
 msgstr "取消关注"
 
-#: src/view/image_queue/detail/view.tsx
-msgid "Unfollow submission"
-msgstr "取消关注这次提交"
-
-#: src/view/artist/ArtistTypeLabel.tsx
-#: src/view/artist/explore.comp.tsx
+#: src/domain/artist/constants.ts
 msgid "Unknown"
 msgstr "未知"
 
@@ -2573,6 +2780,10 @@ msgstr "未读"
 msgid "Unsave"
 msgstr "取消保存"
 
+#: src/view/user/edit_profile/index.tsx
+msgid "Unsaved"
+msgstr "未保存"
+
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 msgid "Unspecified role"
 msgstr "未注明角色"
@@ -2581,9 +2792,17 @@ msgstr "未注明角色"
 msgid "Unsubscribe"
 msgstr "取消订阅"
 
+#: src/view/image_queue/detail/view.tsx
+msgid "Unsubscribe from this submission"
+msgstr "取消订阅此提交"
+
 #: src/view/Homepage/component/EventsCard.tsx
 msgid "Upcoming Events"
 msgstr "即将举行的活动"
+
+#: src/view/correction/Detail.tsx
+msgid "Update"
+msgstr "更新"
 
 #: src/view/user/edit_profile/index.tsx
 msgid "Update avatar"
@@ -2593,6 +2812,10 @@ msgstr "更新头像"
 msgid "Update banner"
 msgstr "更新横幅"
 
+#: src/view/admin/users.tsx
+msgid "Update roles for {name}."
+msgstr "更新 {name} 的角色。"
+
 #: src/component/feature/entity_explore/CorrectionSortFieldSelect.tsx
 #: src/view/release/explore/filter.tsx
 msgid "Updated At"
@@ -2600,7 +2823,7 @@ msgstr "更新时间"
 
 #: src/view/release/Info/comp/ReleaseInfoTitleAndArtist.tsx
 msgid "Upload cover art"
-msgstr "更新封面"
+msgstr "上传封面图"
 
 #: src/component/ImageCropDialog/index.tsx
 #: src/route/(user)/profile_.edit.tsx
@@ -2620,6 +2843,7 @@ msgstr "上传中…"
 msgid "URL"
 msgstr "网址"
 
+#: src/domain/user/constants.ts
 #: src/view/admin/users.tsx
 msgid "User"
 msgstr "用户"
@@ -2661,15 +2885,23 @@ msgstr "查看"
 #. placeholder {0}: props.item.author.name
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "View changes by {0}"
-msgstr "查看 {0} 的修改"
+msgstr "查看 {0} 的变更"
 
 #: src/view/correction/pendingCorrection.tsx
 msgid "View correction"
-msgstr "查看更正"
+msgstr "查看变更"
+
+#: src/view/correction/CorrectionHistorySection.tsx
+msgid "View diff"
+msgstr "查看差异"
 
 #: src/view/Homepage/component/NewMusic.tsx
 msgid "View more"
 msgstr "查看更多"
+
+#: src/view/admin/users.tsx
+msgid "View users and update system roles."
+msgstr "查看用户并更新系统角色。"
 
 #: src/view/user/Profile.tsx
 msgid "Visibility"
@@ -2713,7 +2945,7 @@ msgstr "你还没有关注任何收藏"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "Your correction to {target} was {actionText}."
-msgstr "你对 {target} 的更正已被{actionText}。"
+msgstr "你对 {target} 的变更已被{actionText}。"
 
 #: src/view/auth/reset_password/success.tsx
 msgid "Your password has been updated successfully. You can now sign in with your new password"

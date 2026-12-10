@@ -4,6 +4,7 @@ import { Show } from "solid-js"
 
 import { ExternalLinks } from "~/component/data/ExternalLinks"
 import { Intersperse } from "~/component/data/Intersperse"
+import { RELEASE_TYPE_LABELS } from "~/domain/release/constants"
 import { DateWithPrecision } from "~/domain/shared"
 import { palette } from "~/style/color/palette.stylex"
 import { radius, colors, lineHeights, fontSizes } from "~/style/tokens.stylex"
@@ -37,9 +38,9 @@ export function ReleaseInfoDetails() {
 	return (
 		<div {...stylex.attrs(styles.details)}>
 			<div {...stylex.attrs(styles.detailLabel)}>{t`Type`}</div>
-			<div>{ctx.release.release_type}</div>
+			<div>{t(RELEASE_TYPE_LABELS[ctx.release.release_type])}</div>
 			<Show when={ctx.release.release_date}>
-				<span {...stylex.attrs(styles.detailLabel)}>{t`Released`}</span>
+				<span {...stylex.attrs(styles.detailLabel)}>{t`Release date`}</span>
 				<span {...stylex.attrs(styles.releaseDate)}>
 					{DateWithPrecision.display(ctx.release.release_date)}
 				</span>

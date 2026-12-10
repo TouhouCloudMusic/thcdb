@@ -396,11 +396,13 @@ describe("image queue detail", () => {
 			draft,
 		)
 		await userEvent.click(
-			await screen.findByRole("button", { name: "Follow submission" }),
+			await screen.findByRole("button", {
+				name: "Subscribe to this submission",
+			}),
 		)
 		await expect(
 			screen.findByRole("button", {
-				name: "Unfollow submission",
+				name: "Unsubscribe from this submission",
 				pressed: true,
 			}),
 		).resolves.toBeEnabled()
@@ -413,7 +415,7 @@ describe("image queue detail", () => {
 		expect.hasAssertions()
 		const { detail } = openDetail()
 		const follow = await screen.findByRole("button", {
-			name: "Follow submission",
+			name: "Subscribe to this submission",
 		})
 		await waitFor(() => expect(follow).toBeEnabled())
 		const oldRequestStarted = Promise.withResolvers<undefined>()
@@ -445,7 +447,7 @@ describe("image queue detail", () => {
 			await oldRequest
 			await expect(
 				screen.findByRole("button", {
-					name: "Unfollow submission",
+					name: "Unsubscribe from this submission",
 					pressed: true,
 				}),
 			).resolves.toBeEnabled()
@@ -628,7 +630,7 @@ describe("image queue detail", () => {
 			expect(current).toBeVisible()
 
 			await userEvent.click(
-				screen.getByRole("button", { name: "Follow submission" }),
+				screen.getByRole("button", { name: "Subscribe to this submission" }),
 			)
 			await followRefreshStarted.promise
 			expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled()

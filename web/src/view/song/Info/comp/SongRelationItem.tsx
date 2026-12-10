@@ -8,6 +8,7 @@ import { Badge } from "~/component/atomic/Badge"
 import { Intersperse } from "~/component/data/Intersperse"
 import { formatTrackPosition } from "~/domain/release/formatTrackPosition"
 import { DateWithPrecision } from "~/domain/shared"
+import { SONG_RELATION_TYPE_LABELS } from "~/domain/song/constants"
 import type { ReleaseTrackPosition, SongRelation } from "~/hey-api"
 import { copyStyles, textStyles } from "~/style"
 import { palette } from "~/style/color/palette.stylex"
@@ -150,6 +151,8 @@ function RelationRelease(props: {
 }
 
 export function SongRelationItem(props: { relation: SongRelation }) {
+	const { t } = useLingui()
+
 	return (
 		<li {...stylex.attrs(itemStyles.root)}>
 			<Thumbnail
@@ -177,7 +180,9 @@ export function SongRelationItem(props: { relation: SongRelation }) {
 					artists={props.relation.song.artists}
 				/>
 			</div>
-			<Badge styles={itemStyles.kind}>{props.relation.type}</Badge>
+			<Badge styles={itemStyles.kind}>
+				{t(SONG_RELATION_TYPE_LABELS[props.relation.type])}
+			</Badge>
 			<Show when={props.relation.description}>
 				<p {...stylex.attrs(copyStyles.sm, itemStyles.description)}>
 					{props.relation.description}

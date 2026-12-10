@@ -1,4 +1,4 @@
-import { useLingui } from "@lingui/solid/macro"
+import { Plural, useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
 import type { UserProfile } from "@thc/api"
@@ -343,17 +343,18 @@ export function EditProfileView(props: EditProfileViewProps) {
 }
 
 function EditProfileHeader(props: { isBioDirty: boolean }) {
+	const { t } = useLingui()
 	return (
 		<header {...stylex.attrs(styles.header)}>
 			<div {...stylex.attrs(styles.headerPattern)}></div>
 			<div {...stylex.attrs(styles.headerContent)}>
-				<h1 {...stylex.attrs(styles.title)}>Edit profile</h1>
+				<h1 {...stylex.attrs(styles.title)}>{t`Edit profile`}</h1>
 				<Show when={props.isBioDirty}>
 					<Badge
 						color="Marisa"
 						styles={styles.role}
 					>
-						Unsaved
+						{t`Unsaved`}
 					</Badge>
 				</Show>
 
@@ -364,7 +365,7 @@ function EditProfileHeader(props: { isBioDirty: boolean }) {
 							.class
 					}
 				>
-					Back to profile
+					{t`Back to profile`}
 				</Link>
 			</div>
 		</header>
@@ -390,7 +391,7 @@ function AppearanceCard(props: {
 	return (
 		<div {...stylex.attrs(surfaceStyles.card, styles.appearanceCard)}>
 			<div {...stylex.attrs(styles.appearanceHeading)}>
-				<div {...stylex.attrs(styles.appearanceTitle)}>APPEARANCE</div>
+				<div {...stylex.attrs(styles.appearanceTitle)}>{t`Appearance`}</div>
 				<Button
 					disabled={props.banner.isUploading}
 					onClick={handleEditBanner}
@@ -470,14 +471,20 @@ function BioEditorCard(props: { bio: EditProfileBioStore }) {
 	return (
 		<div {...stylex.attrs(surfaceStyles.card, styles.bioCard)}>
 			<div {...stylex.attrs(styles.bioHeading)}>
-				<div {...stylex.attrs(styles.bioTitle)}>BIO</div>
+				<div {...stylex.attrs(styles.bioTitle)}>{t`Bio`}</div>
 
 				<div {...stylex.attrs(styles.bioCounters)}>
-					<div {...stylex.attrs(styles.characterCount)}>{count()} chars</div>
+					<div {...stylex.attrs(styles.characterCount)}>
+						<Plural
+							value={count()}
+							one="# character"
+							other="# characters"
+						/>
+					</div>
 					<Show when={savedAt()}>
 						{(label) => (
 							<div {...stylex.attrs(styles.remainingCount)}>
-								saved {label()}
+								{t`Saved ${{ time: label() }}`}
 							</div>
 						)}
 					</Show>
@@ -510,7 +517,7 @@ function BioEditorCard(props: { bio: EditProfileBioStore }) {
 						size="sm"
 						styles={styles.cancel}
 					>
-						Discard
+						{t`Discard`}
 					</Button>
 					<Button
 						disabled={isDisabled()}

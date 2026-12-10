@@ -5,7 +5,7 @@ import * as stylex from "@stylexjs/stylex"
 import type { ArtistType } from "@thc/api"
 
 import { Select } from "~/component/atomic/form/select"
-import { ARTIST_TYPES } from "~/domain/artist/constants"
+import { ARTIST_TYPES, ARTIST_TYPE_LABELS } from "~/domain/artist/constants"
 import { palette } from "~/style/color/palette.stylex"
 import { radius, px } from "~/style/tokens.stylex"
 
@@ -57,7 +57,10 @@ export function ArtistFormArtistTypeField(props: { styles?: StyleXStyles }) {
 
 	const options = (): ArtistTypeOption[] => [
 		{ value: undefined, label: t`-- Please select artist type --` },
-		...ARTIST_TYPES.map((value) => ({ value, label: value })),
+		...ARTIST_TYPES.map((value) => ({
+			value,
+			label: t(ARTIST_TYPE_LABELS[value]),
+		})),
 	]
 
 	const selectedOption = () =>
@@ -73,7 +76,7 @@ export function ArtistFormArtistTypeField(props: { styles?: StyleXStyles }) {
 			fieldProps={field.props}
 			errors={field.errors}
 			options={options()}
-			optionValue="label"
+			optionValue={(option) => option.value ?? option.label}
 			optionTextValue="label"
 			placeholder={t`-- Please select artist type --`}
 			styles={props.styles}

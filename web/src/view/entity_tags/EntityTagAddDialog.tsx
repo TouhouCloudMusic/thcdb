@@ -7,6 +7,7 @@ import { For, Show, Suspense, createSignal } from "solid-js"
 import { Button } from "~/component/atomic/button"
 import * as SearchDialog from "~/component/form/SearchDialog/__internal"
 import { useTagSearch } from "~/component/form/SearchDialog/useTagSearch"
+import { TAG_TYPE_LABELS } from "~/domain/tag/constants"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 import type { EntityTagVoteValue } from "./model"
@@ -138,7 +139,9 @@ export function EntityTagAddDialog(
 											<div {...stylex.attrs(styles.summary)}>
 												<div {...stylex.attrs(styles.heading)}>
 													<span {...stylex.attrs(styles.name)}>{tag.name}</span>
-													<span {...stylex.attrs(styles.type)}>{tag.type}</span>
+													<span {...stylex.attrs(styles.type)}>
+														{t(TAG_TYPE_LABELS[tag.type])}
+													</span>
 												</div>
 												<Show when={tag.short_description}>
 													<div {...stylex.attrs(styles.description)}>

@@ -186,9 +186,11 @@ describe("artist memberships", () => {
 		const thirdRow = within(rowFor(third.artist.name))
 		await userEvent.click(thirdRow.getByRole("button", { name: "Remove role" }))
 		await addRole(rowFor(third.artist.name), selectedRoles.second)
-		await userEvent.click(thirdRow.getByRole("button", { name: "Add Tenure" }))
+		await userEvent.click(
+			thirdRow.getByRole("button", { name: "Add membership period" }),
+		)
 		const addedTenure = thirdRow
-			.getAllByRole("button", { name: "Remove tenure entry" })[2]
+			.getAllByRole("button", { name: "Remove membership period" })[2]
 			?.closest("li")
 		assert(addedTenure)
 		await userEvent.fill(
@@ -200,7 +202,7 @@ describe("artist memberships", () => {
 			"2025",
 		)
 		const [, removeSecondTenure] = thirdRow.getAllByRole("button", {
-			name: "Remove tenure entry",
+			name: "Remove membership period",
 		})
 		assert(removeSecondTenure)
 		await userEvent.click(removeSecondTenure)

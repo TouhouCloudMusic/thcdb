@@ -8,7 +8,7 @@ import {
 	OrderBySelect,
 } from "~/component/feature/entity_explore"
 import type { ViewMode } from "~/component/feature/entity_explore"
-import { RELEASE_TYPES } from "~/domain/release/constants"
+import { RELEASE_TYPES, RELEASE_TYPE_LABELS } from "~/domain/release/constants"
 import type { SortDirection } from "~/hey-api"
 
 export type ReleaseSortField = "release_date" | "created_at" | "updated_at"
@@ -79,7 +79,7 @@ function ReleaseTypeSelect(props: { store: ReleaseExploreFilterStore }) {
 		{ value: undefined, label: t`All` },
 		...RELEASE_TYPES.map((value) => ({
 			value,
-			label: value,
+			label: t(RELEASE_TYPE_LABELS[value]),
 		})),
 	]
 

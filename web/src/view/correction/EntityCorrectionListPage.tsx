@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { useQuery } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
@@ -8,7 +9,7 @@ import { link } from "~/style/link"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 import { CorrectionHistorySection } from "./CorrectionHistorySection"
-import { ENTITY_LABEL_MAP, ENTITY_PAGE_ROUTE_MAP } from "./entityMap"
+import { ENTITY_PAGE_ROUTE_MAP } from "./entityMap"
 import type { EntityDetailType } from "./entityMap"
 
 const styles = stylex.create({
@@ -54,9 +55,20 @@ type EntityCorrectionListPageProps = {
 }
 
 export function EntityCorrectionListPage(props: EntityCorrectionListPageProps) {
+	const { t } = useLingui()
 	const detailRoute = () => ENTITY_PAGE_ROUTE_MAP[props.entityType].detail
 	const editRoute = () => ENTITY_PAGE_ROUTE_MAP[props.entityType].edit
-	const entityLabel = () => ENTITY_LABEL_MAP[props.entityType]
+	const entityLabel = () =>
+		(
+			{
+				artist: t`Artist`,
+				label: t`Label`,
+				release: t`Release`,
+				song: t`Song`,
+				tag: t`Tag`,
+				event: t`Event`,
+			} satisfies Record<EntityDetailType, string>
+		)[props.entityType]
 	const historyQuery = useQuery(() =>
 		CorrectionQueryOption.history(props.entityType, props.entityId),
 	)
@@ -66,7 +78,7 @@ export function EntityCorrectionListPage(props: EntityCorrectionListPageProps) {
 			<div {...stylex.attrs(styles.root)}>
 				<header {...stylex.attrs(styles.header)}>
 					<p {...stylex.attrs(styles.description)}>
-						{entityLabel()} correction history
+						{t`${{ entity: entityLabel() }} correction history`}
 					</p>
 					<h1 {...stylex.attrs(styles.title)}>{props.entityName}</h1>
 					<div {...stylex.attrs(styles.actions)}>
@@ -75,14 +87,14 @@ export function EntityCorrectionListPage(props: EntityCorrectionListPageProps) {
 							to={detailRoute()}
 							params={{ id: props.entityId.toString() }}
 						>
-							Back to {entityLabel()}
+							{t`Back to ${{ entity: entityLabel() }}`}
 						</Link>
 						<Link
 							class={stylex.attrs(link.base, link.withUnderline).class}
 							to={editRoute()}
 							params={{ id: props.entityId.toString() }}
 						>
-							Update
+							{t`Edit information`}
 						</Link>
 					</div>
 				</header>

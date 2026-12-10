@@ -206,7 +206,7 @@ export function ExploreCard(props: ExploreCardProps) {
 				return t`Track albums and compilations, link artists and events.`
 			}
 			case "/song/explore": {
-				return t`Find tracks by title language, credits, and corrections.`
+				return t`Browse songs by language.`
 			}
 			case "/tag/explore": {
 				return t`Navigate genres, themes and metadata through tag types.`

@@ -144,7 +144,7 @@ function CorrectionHistoryItemEntry(props: CorrectionHistoryItemProps) {
 						).class
 					}
 				>
-					View diff
+					{t`View diff`}
 				</Link>
 			</div>
 			{/* Table content */}
@@ -152,7 +152,7 @@ function CorrectionHistoryItemEntry(props: CorrectionHistoryItemProps) {
 				<For
 					each={[
 						[
-							t`Author`,
+							t({ message: "Author", context: "Correction" }),
 							<Link
 								to={"/profile/$username"}
 								params={{
@@ -199,7 +199,7 @@ export function CorrectionHistorySection(props: CorrectionHistorySectionProps) {
 						each={props.items}
 						fallback={
 							<li {...stylex.attrs(styles.listChild, styles.empty)}>
-								No corrections yet.
+								{t`No corrections yet.`}
 							</li>
 						}
 					>

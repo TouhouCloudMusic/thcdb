@@ -158,7 +158,7 @@ function VerifyStepHeader(props: {
 						size="xs"
 						targetHeight={controlHeights.sm}
 					>
-						{t`Change`}
+						{t`Change email`}
 					</Button>
 				</Show>
 			</dd>

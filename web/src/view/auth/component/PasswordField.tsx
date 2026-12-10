@@ -246,11 +246,13 @@ export function PasswordField(props: PasswordFieldProps) {
 				<Show when={showRequirementCard()}>
 					<div {...stylex.attrs(styles.requirementsPopover)}>
 						<div {...stylex.attrs(styles.requirementsHeading)}>
-							{t`PASSWORD REQUIREMENTS`}
+							{t`Password requirements`}
 						</div>
 						<ul {...stylex.attrs(styles.requirementsList)}>
 							<RequirementRow ok={lengthOk()}>
-								<span>{t`${USER_PASSWORD_MIN_LENGTH}-${USER_PASSWORD_MAX_LENGTH} characters`}</span>
+								<span>
+									{t`${{ min: USER_PASSWORD_MIN_LENGTH }}–${{ max: USER_PASSWORD_MAX_LENGTH }} characters`}
+								</span>
 							</RequirementRow>
 							<RequirementRow ok={noWhitespaceOk()}>
 								<span>{t`No spaces or control characters`}</span>

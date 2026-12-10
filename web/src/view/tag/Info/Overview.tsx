@@ -4,6 +4,7 @@ import { Show } from "solid-js"
 
 import { DropdownMenu } from "~/component/atomic"
 import { Intersperse } from "~/component/data/Intersperse"
+import { TAG_TYPE_LABELS } from "~/domain/tag/constants"
 import { colors, fontSizes, px } from "~/style/tokens.stylex"
 import { assertContext } from "~/utils/solid/assertContext"
 import { AddToUserCollectionButton } from "~/view/collection/AddToUserCollectionButton"
@@ -149,9 +150,13 @@ function TagInfoDetails() {
 	return (
 		<div {...stylex.attrs(detailsStyles.metadata)}>
 			<div {...stylex.attrs(detailsStyles.label)}>{t`Type`}</div>
-			<div {...stylex.attrs(detailsStyles.secondary)}>{ctx.tag.type}</div>
+			<div {...stylex.attrs(detailsStyles.secondary)}>
+				{t(TAG_TYPE_LABELS[ctx.tag.type])}
+			</div>
 			<Show when={ctx.tag.alt_names && ctx.tag.alt_names.length > 0}>
-				<span {...stylex.attrs(detailsStyles.label)}>{t`AKAs`}</span>
+				<span
+					{...stylex.attrs(detailsStyles.label)}
+				>{t`Alternative Names`}</span>
 				<ul {...stylex.attrs(detailsStyles.alternativeNames)}>
 					<Intersperse
 						of={ctx.tag.alt_names}

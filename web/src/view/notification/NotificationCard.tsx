@@ -404,7 +404,7 @@ function collectionItemAddedContent(
 
 	return (
 		<Trans>
-			{actor}&apos;s list {collection} was updated.
+			{actor}&apos;s collection {collection} was updated.
 		</Trans>
 	)
 }

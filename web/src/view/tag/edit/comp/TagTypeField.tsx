@@ -4,7 +4,7 @@ import type { StyleXStyles } from "@stylexjs/stylex"
 import type { TagType } from "@thc/api"
 
 import { Select } from "~/component/atomic/form/select"
-import { TAG_TYPES } from "~/domain/tag/constants"
+import { TAG_TYPES, TAG_TYPE_LABELS } from "~/domain/tag/constants"
 
 import { useTagForm } from "../context"
 
@@ -25,7 +25,7 @@ export function TagFormTypeField(props: Props) {
 
 	const options = (): TagTypeOption[] => [
 		{ value: undefined, label: t`-- Please Select Type --` },
-		...TAG_TYPES.map((value) => ({ value, label: value })),
+		...TAG_TYPES.map((value) => ({ value, label: t(TAG_TYPE_LABELS[value]) })),
 	]
 
 	const selectedOption = () =>
@@ -41,7 +41,7 @@ export function TagFormTypeField(props: Props) {
 			fieldProps={field.props}
 			errors={field.errors}
 			options={options()}
-			optionValue="label"
+			optionValue={(option) => option.value ?? "none"}
 			optionTextValue="label"
 			placeholder={t`-- Please Select Type --`}
 			styles={props.styles}

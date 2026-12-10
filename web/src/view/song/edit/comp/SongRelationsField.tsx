@@ -12,6 +12,7 @@ import { Button } from "~/component/atomic/button"
 import { FieldArrayFallback } from "~/component/form"
 import { SongSearchDialog } from "~/component/form/SearchDialog"
 import type { FieldBinding } from "~/component/form/types"
+import { SONG_RELATION_TYPE_LABELS } from "~/domain/song/constants"
 import type { SongRef } from "~/hey-api"
 import { vSongRelationType } from "~/hey-api/valibot.gen"
 import { textStyles } from "~/style"
@@ -89,6 +90,15 @@ const rowStyles = stylex.create({
 	typeColumn: { gridArea: "type" },
 	descriptionColumn: { gridArea: "description" },
 	control: { display: "grid" },
+	directionTrigger: {
+		height: "auto",
+		minHeight: px[32],
+		paddingBlock: px[4],
+	},
+	directionValue: {
+		whiteSpace: "normal",
+		overflowWrap: "break-word",
+	},
 	removeButton: {
 		padding: px[8],
 	},
@@ -147,7 +157,10 @@ function SongRelationRow(props: {
 					options={RELATION_DIRECTION_OPTIONS}
 					optionTextValue={props.relationDirectionLabel}
 				>
-					<Select.Trigger />
+					<Select.Trigger styles={rowStyles.directionTrigger}>
+						<Select.Value styles={rowStyles.directionValue} />
+						<Select.Icon />
+					</Select.Trigger>
 					<Select.Content />
 					<Select.ErrorList />
 				</Select.Root>
@@ -161,6 +174,7 @@ function SongRelationRow(props: {
 					onChange={props.relationType.onInput}
 					placeholder={t`-- Select relation type --`}
 					options={vSongRelationType.options}
+					optionTextValue={(value) => t(SONG_RELATION_TYPE_LABELS[value])}
 				>
 					<Select.Trigger />
 					<Select.Content />
@@ -207,7 +221,9 @@ export function SongRelationsField(props: Props) {
 		candidate.id !== props.currentSongId
 
 	const relationDirectionLabel = (value: SongRelationDirection) =>
-		value === "Source" ? t`Source` : t`Derived`
+		value === "Source"
+			? t`Current song is the source`
+			: t`Current song is the derived version`
 
 	const addRelation = (selected: Song) => {
 		if (!canSelectSong(selected)) return

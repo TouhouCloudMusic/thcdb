@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
 import { For, Show } from "solid-js"
 
+import { RELEASE_TYPE_LABELS } from "~/domain/release/constants"
 import type { ReleaseListItem } from "~/hey-api"
 import { palette } from "~/style/color/palette.stylex"
 import { link } from "~/style/link"
@@ -285,7 +286,7 @@ export function ReleaseCard(props: ReleaseCardProps) {
 						</Show>
 					</div>
 					<span {...stylex.attrs(styles.type)}>
-						{props.release.release_type}
+						{t(RELEASE_TYPE_LABELS[props.release.release_type])}
 					</span>
 				</div>
 			</div>

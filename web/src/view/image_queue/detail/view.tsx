@@ -513,6 +513,11 @@ function ComparisonImage(props: { title: string; src?: string }) {
 function ImageQueueComparison(props: { detail: ImageQueueDetail }) {
 	const { t } = useLingui()
 	const submissionSrc = createMemo(() => imgUrl(props.detail.image?.url))
+	const submissionTitle = () => {
+		const status = props.detail.status
+		if (status === "Pending") return t`Proposed`
+		return t(IMAGE_QUEUE_STATUS_LABELS[status])
+	}
 	const currentSrc = () => {
 		const src = imgUrl(props.detail.target.current_image_url)
 		if (props.detail.status !== "Approved" || src !== submissionSrc())
@@ -530,11 +535,7 @@ function ImageQueueComparison(props: { detail: ImageQueueDetail }) {
 				)}
 			</Show>
 			<ComparisonImage
-				title={
-					props.detail.status === "Pending"
-						? t`Proposed`
-						: t(IMAGE_QUEUE_STATUS_LABELS[props.detail.status])
-				}
+				title={submissionTitle()}
 				src={submissionSrc()}
 			/>
 		</div>
@@ -587,7 +588,9 @@ function ImageQueueDiscussion(props: {
 function ImageQueueSubscribeButton(props: ImageQueueSubscription) {
 	const { t } = useLingui()
 	const label = () =>
-		props.isSubscribed ? t`Unfollow submission` : t`Follow submission`
+		props.isSubscribed
+			? t`Unsubscribe from this submission`
+			: t`Subscribe to this submission`
 
 	return (
 		<Button

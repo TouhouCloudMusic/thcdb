@@ -148,7 +148,9 @@ function EventInfoHeader() {
 					{(value) => <span>{value()}</span>}
 				</Show>
 				<Show when={hasAlternativeNames()}>
-					<span {...stylex.attrs(infoStyles.label)}>{t`AKAs`}</span>
+					<span
+						{...stylex.attrs(infoStyles.label)}
+					>{t`Alternative Names`}</span>
 					<ul {...stylex.attrs(styles.alternativeNames, infoStyles.detail)}>
 						<Intersperse
 							of={alternativeNames()}

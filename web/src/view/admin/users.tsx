@@ -11,6 +11,7 @@ import { Button } from "~/component/atomic/button"
 import { Dialog } from "~/component/dialog"
 import { RoleBadge } from "~/component/features/user/RoleBadge"
 import { hasAdminRole } from "~/domain/user/authorization"
+import { USER_ROLE_LABELS } from "~/domain/user/constants"
 import { setUserRoles } from "~/hey-api"
 import type { EditableUserRole, PageResponseUserSummary } from "~/hey-api"
 import {
@@ -633,7 +634,7 @@ export function AdminUsersPage() {
 					<p {...stylex.attrs(styles.muted)}>{t`Admin Settings`}</p>
 					<h1 {...stylex.attrs(typography.heading.md)}>{t`Users`}</h1>
 					<p {...stylex.attrs(styles.muted)}>
-						View users and update system roles.
+						{t`View users and update system roles.`}
 					</p>
 				</header>
 
@@ -663,7 +664,7 @@ export function AdminUsersPage() {
 							type="button"
 							onClick={searchState.submit}
 						>
-							Search
+							{t`Search`}
 						</Button>
 						<Button
 							appearance="ghost"
@@ -673,7 +674,7 @@ export function AdminUsersPage() {
 							disabled={!searchState.keyword}
 							onClick={searchState.clear}
 						>
-							Clear
+							{t`Clear`}
 						</Button>
 					</form>
 
@@ -766,6 +767,7 @@ function AdminUsersRow(props: {
 	user: AdminUserItem
 	onEditRoles: (user: AdminUserItem) => void
 }) {
+	const { t } = useLingui()
 	return (
 		<div {...stylex.attrs(styles.userRow)}>
 			<div {...stylex.attrs(styles.userId)}>#{props.user.id}</div>
@@ -784,7 +786,7 @@ function AdminUsersRow(props: {
 					size="sm"
 					onClick={() => props.onEditRoles(props.user)}
 				>
-					Edit roles
+					{t`Edit roles`}
 				</Button>
 			</div>
 		</div>
@@ -829,11 +831,11 @@ function RoleEditorDialog(props: RoleEditorDialogProps) {
 							<Dialog.Title
 								styles={[styles.dialogTitle, styles.dialogHeaderChild]}
 							>
-								Edit roles
+								{t`Edit roles`}
 							</Dialog.Title>
 							<Dialog.Description styles={styles.dialogHeaderChild}>
 								<Show when={props.dialog.user}>
-									{(user) => `Update roles for ${user().name}.`}
+									{(user) => t`Update roles for ${{ name: user().name }}.`}
 								</Show>
 							</Dialog.Description>
 						</div>
@@ -841,7 +843,7 @@ function RoleEditorDialog(props: RoleEditorDialogProps) {
 						<Switch
 							fallback={
 								<div {...stylex.attrs(styles.loadingNotice)}>
-									Loading role options…
+									{t`Loading role options…`}
 								</div>
 							}
 						>
@@ -869,7 +871,7 @@ function RoleEditorDialog(props: RoleEditorDialogProps) {
 												>
 													<input
 														type="checkbox"
-														aria-label={role}
+														aria-label={t(USER_ROLE_LABELS[role])}
 														{...stylex.attrs(styles.checkbox)}
 														checked={selected()}
 														disabled={props.dialog.isSaving}
@@ -913,7 +915,7 @@ function RoleEditorDialog(props: RoleEditorDialogProps) {
 								styles={styles.dialogButton}
 								disabled={props.dialog.isSaving}
 							>
-								Cancel
+								{t`Cancel`}
 							</Dialog.CloseButton>
 							<Button
 								appearance="solid"
@@ -928,7 +930,7 @@ function RoleEditorDialog(props: RoleEditorDialogProps) {
 									when={props.dialog.isSaving}
 									fallback={t`Save roles`}
 								>
-									Saving…
+									{t`Saving…`}
 								</Show>
 							</Button>
 						</div>
