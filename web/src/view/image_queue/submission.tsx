@@ -172,27 +172,8 @@ function ImageQueueAuditRecord(props: {
 
 type AuditFields = Pick<
 	ImageQueueDetail,
-	"status" | "handled_by" | "handled_at" | "reverted_by" | "reverted_at"
+	"status" | "handled_by" | "handled_at"
 >
-
-function ImageQueueAudit(props: { detail: AuditFields }) {
-	return (
-		<>
-			<ImageQueueAuditRecord
-				status={
-					props.detail.status === "Reverted" ? "Approved" : props.detail.status
-				}
-				name={props.detail.handled_by?.name}
-				date={props.detail.handled_at}
-			/>
-			<ImageQueueAuditRecord
-				status="Reverted"
-				name={props.detail.reverted_by?.name}
-				date={props.detail.reverted_at}
-			/>
-		</>
-	)
-}
 
 const ACTION_TONES = {
 	Approve: "green",
@@ -321,14 +302,9 @@ export function ImageQueueSubmissionInfo(props: {
 	review?: ReviewActionsProps
 }) {
 	const { t } = useLingui()
-	const hasCopy = () =>
-		Boolean(
-			props.detail.description
-			|| props.detail.handled_by
-			|| props.detail.handled_at
-			|| props.detail.reverted_by
-			|| props.detail.reverted_at,
-		)
+	const hasAudit = () =>
+		props.detail.handled_by != null || Boolean(props.detail.handled_at)
+	const hasCopy = () => Boolean(props.detail.description) || hasAudit()
 	const review = () =>
 		props.detail.status === "Pending" ? props.review : undefined
 
@@ -349,7 +325,13 @@ export function ImageQueueSubmissionInfo(props: {
 								</div>
 							)}
 						</Show>
-						<ImageQueueAudit detail={props.detail} />
+						<Show when={hasAudit()}>
+							<ImageQueueAuditRecord
+								status={props.detail.status}
+								name={props.detail.handled_by?.name}
+								date={props.detail.handled_at}
+							/>
+						</Show>
 					</div>
 				</Show>
 				<Show when={review()}>

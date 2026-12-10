@@ -16,8 +16,6 @@ pub struct Model {
     pub status: ImageQueueStatus,
     pub handled_at: Option<DateTimeWithTimeZone>,
     pub handled_by: Option<i32>,
-    pub reverted_at: Option<DateTimeWithTimeZone>,
-    pub reverted_by: Option<i32>,
     pub created_at: DateTimeWithTimeZone,
     pub created_by: i32,
     #[sea_orm(column_type = "Text", nullable)]
@@ -74,14 +72,6 @@ pub enum Relation {
         on_delete = "NoAction"
     )]
     User2,
-    #[sea_orm(
-        belongs_to = "super::user::Entity",
-        from = "Column::RevertedBy",
-        to = "super::user::Column::Id",
-        on_update = "NoAction",
-        on_delete = "NoAction"
-    )]
-    User1,
 }
 
 impl Related<super::artist::Entity> for Entity {

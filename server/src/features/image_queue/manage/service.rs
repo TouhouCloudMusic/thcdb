@@ -164,7 +164,6 @@ impl Service {
         let user_ids = [
             Some(queue.created_by),
             queue.handled_by,
-            queue.reverted_by,
             image.as_ref().map(|model| model.uploaded_by),
         ]
         .into_iter()
@@ -188,12 +187,6 @@ impl Service {
             .cloned()
             .unwrap_or_else(|| UserSummary::unknown(queue.created_by));
         let handled_by = queue.handled_by.map(|user_id| {
-            users
-                .get(&user_id)
-                .cloned()
-                .unwrap_or_else(|| UserSummary::unknown(user_id))
-        });
-        let reverted_by = queue.reverted_by.map(|user_id| {
             users
                 .get(&user_id)
                 .cloned()
@@ -223,8 +216,6 @@ impl Service {
             description: queue.description,
             handled_at: queue.handled_at,
             handled_by,
-            reverted_at: queue.reverted_at,
-            reverted_by,
             image,
             target,
             is_subscribed,

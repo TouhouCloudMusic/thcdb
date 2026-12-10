@@ -2038,18 +2038,6 @@ msgstr "收藏不可访问"
 msgid "Retry"
 msgstr "重试"
 
-#: src/view/notification/NotificationCard.tsx
-msgid "reverted"
-msgstr "还原"
-
-#: src/component/image_queue/statusLabels.ts
-msgid "Reverted"
-msgstr "已撤回"
-
-#: src/view/image_queue/user.tsx
-msgid "Reverted by {reviewer}"
-msgstr "撤回：{reviewer}"
-
 #: src/view/image_queue/submission.tsx
 msgid "Review failed: {message}"
 msgstr "审核操作失败：{message}"

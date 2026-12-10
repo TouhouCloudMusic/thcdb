@@ -114,8 +114,6 @@ pub(crate) struct ImageQueueDetail {
     pub(crate) description: Option<String>,
     pub(crate) handled_at: Option<chrono::DateTime<chrono::FixedOffset>>,
     pub(crate) handled_by: Option<UserSummary>,
-    pub(crate) reverted_at: Option<chrono::DateTime<chrono::FixedOffset>>,
-    pub(crate) reverted_by: Option<UserSummary>,
     pub(crate) image: Option<ImageSummary>,
     pub(crate) target: ImageQueueTarget,
     pub(crate) is_subscribed: bool,

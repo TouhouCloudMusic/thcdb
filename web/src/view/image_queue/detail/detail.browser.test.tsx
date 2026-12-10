@@ -522,9 +522,6 @@ describe("image queue detail", () => {
 			retryApproval.getByRole("button", { name: "Approve" }),
 		)
 		await screen.findByText("Approved", { selector: "output" })
-		expect(
-			screen.queryByRole("button", { name: "Revert" }),
-		).not.toBeInTheDocument()
 		expect(commentAttempts).toHaveLength(0)
 		expect(reviewAttempts).toStrictEqual(["Approve", "Approve"])
 

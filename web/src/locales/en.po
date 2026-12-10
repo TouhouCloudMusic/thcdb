@@ -2038,18 +2038,6 @@ msgstr "restricted collection"
 msgid "Retry"
 msgstr "Retry"
 
-#: src/view/notification/NotificationCard.tsx
-msgid "reverted"
-msgstr "reverted"
-
-#: src/component/image_queue/statusLabels.ts
-msgid "Reverted"
-msgstr "Reverted"
-
-#: src/view/image_queue/user.tsx
-msgid "Reverted by {reviewer}"
-msgstr "Reverted by {reviewer}"
-
 #: src/view/image_queue/submission.tsx
 msgid "Review failed: {message}"
 msgstr "Review failed: {message}"

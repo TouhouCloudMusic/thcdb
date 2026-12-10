@@ -2100,9 +2100,6 @@ export type components = {
                 /** Format: int32 */
                 image_id?: number | null;
                 image_url?: string | null;
-                /** Format: date-time */
-                reverted_at?: string | null;
-                reverted_by?: null | components["schemas"]["UserSummary"];
                 status: components["schemas"]["ImageQueueStatus"];
                 target?: null | components["schemas"]["ImageQueueListTarget"];
             }[];
@@ -2580,9 +2577,6 @@ export type components = {
             next_id?: number | null;
             /** Format: int32 */
             previous_id?: number | null;
-            /** Format: date-time */
-            reverted_at?: string | null;
-            reverted_by?: null | components["schemas"]["UserSummary"];
             status: components["schemas"]["ImageQueueStatus"];
             target: components["schemas"]["ImageQueueTarget"];
         };
@@ -2591,9 +2585,9 @@ export type components = {
             type: components["schemas"]["ImageQueueType"];
         };
         /** @enum {string} */
-        ImageQueueModerationAction: "Approved" | "Rejected" | "Reverted";
+        ImageQueueModerationAction: "Approved" | "Rejected";
         /** @enum {string} */
-        ImageQueueStatus: "Pending" | "Approved" | "Rejected" | "Cancelled" | "Reverted";
+        ImageQueueStatus: "Pending" | "Approved" | "Rejected" | "Cancelled";
         ImageQueueTarget: {
             current_image_url: string | null;
             /** Format: int32 */

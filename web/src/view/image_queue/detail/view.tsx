@@ -100,7 +100,6 @@ const STATUS_TONE = {
 	Approved: "Green",
 	Rejected: "Reimu",
 	Cancelled: "Slate",
-	Reverted: "Blue",
 } satisfies Record<ImageQueueStatus, ComponentProps<typeof Badge>["color"]>
 
 export function ImageQueueDetailView(props: ImageQueueDetailViewProps) {

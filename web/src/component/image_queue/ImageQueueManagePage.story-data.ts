@@ -69,14 +69,6 @@ export const STORY_ENTRIES: StoryEntry[] = [
 		createdAt: "2026-02-21T09:19:00.000Z",
 	}),
 	createStoryEntry({
-		id: 23,
-		type: "release",
-		status: "Reverted",
-		name: "Patty Reilly IV",
-		imageId: 836,
-		createdAt: "2026-02-23T06:11:00.000Z",
-	}),
-	createStoryEntry({
 		id: 21,
 		type: "artist",
 		status: "Pending",
@@ -85,14 +77,6 @@ export const STORY_ENTRIES: StoryEntry[] = [
 		createdAt: "2026-02-15T10:24:00.000Z",
 		targetName: "Yuyuko Saigyouji",
 		imageUrl: "/avatar.png",
-	}),
-	createStoryEntry({
-		id: 20,
-		type: "release",
-		status: "Reverted",
-		name: "Aoi Haruna",
-		imageId: 1894,
-		createdAt: "2026-03-11T06:16:00.000Z",
 	}),
 	createStoryEntry({
 		id: 18,

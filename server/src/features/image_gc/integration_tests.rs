@@ -133,8 +133,6 @@ async fn insert_rejected_queue(
         status: Set(ImageQueueStatus::Rejected),
         handled_at: Set(Some(Utc::now().fixed_offset())),
         handled_by: Set(Some(user_id)),
-        reverted_at: Set(None),
-        reverted_by: Set(None),
         created_at: NotSet,
         created_by: Set(user_id),
         description: NotSet,

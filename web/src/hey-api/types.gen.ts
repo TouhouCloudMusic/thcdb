@@ -402,8 +402,6 @@ export type CursorResponseUserImageQueueItem = {
 		created_at: string
 		handled_at?: string | null
 		handled_by?: null | UserSummary
-		reverted_at?: string | null
-		reverted_by?: null | UserSummary
 	}>
 	next_cursor?: number | null
 }
@@ -942,8 +940,6 @@ export type ImageQueueDetail = {
 	description?: string | null
 	handled_at?: string | null
 	handled_by?: null | UserSummary
-	reverted_at?: string | null
-	reverted_by?: null | UserSummary
 	image?: null | ImageSummary
 	target: ImageQueueTarget
 	is_subscribed: boolean
@@ -954,14 +950,9 @@ export type ImageQueueListTarget = {
 	type: ImageQueueType
 }
 
-export type ImageQueueModerationAction = "Approved" | "Rejected" | "Reverted"
+export type ImageQueueModerationAction = "Approved" | "Rejected"
 
-export type ImageQueueStatus =
-	| "Pending"
-	| "Approved"
-	| "Rejected"
-	| "Cancelled"
-	| "Reverted"
+export type ImageQueueStatus = "Pending" | "Approved" | "Rejected" | "Cancelled"
 
 export type ImageQueueTarget =
 	| {

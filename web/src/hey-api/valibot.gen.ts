@@ -743,18 +743,13 @@ export const vHttpUrl = v.pipe(v.string(), v.url())
 
 export const vImageQueueAction = v.picklist(["Approve", "Reject"])
 
-export const vImageQueueModerationAction = v.picklist([
-	"Approved",
-	"Rejected",
-	"Reverted",
-])
+export const vImageQueueModerationAction = v.picklist(["Approved", "Rejected"])
 
 export const vImageQueueStatus = v.picklist([
 	"Pending",
 	"Approved",
 	"Rejected",
 	"Cancelled",
-	"Reverted",
 ])
 
 export const vImageQueueTarget = v.union([
@@ -3984,8 +3979,6 @@ export const vCursorResponseUserImageQueueItem = v.object({
 			created_at: v.pipe(v.string(), v.isoTimestamp()),
 			handled_at: v.nullish(v.pipe(v.string(), v.isoTimestamp())),
 			handled_by: v.nullish(vUserSummary),
-			reverted_at: v.nullish(v.pipe(v.string(), v.isoTimestamp())),
-			reverted_by: v.nullish(vUserSummary),
 		}),
 	),
 	next_cursor: v.nullish(
@@ -4149,8 +4142,6 @@ export const vImageQueueDetail = v.object({
 	description: v.nullish(v.string()),
 	handled_at: v.nullish(v.pipe(v.string(), v.isoTimestamp())),
 	handled_by: v.nullish(vUserSummary),
-	reverted_at: v.nullish(v.pipe(v.string(), v.isoTimestamp())),
-	reverted_by: v.nullish(vUserSummary),
 	image: v.nullish(vImageSummary),
 	target: vImageQueueTarget,
 	is_subscribed: v.boolean(),
