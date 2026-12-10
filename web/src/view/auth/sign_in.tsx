@@ -13,33 +13,27 @@ import { SignIn as FormSchema } from "~/domain/auth/schema"
 import { useCurrentUser } from "~/state/user"
 import { link } from "~/style/link"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
 
+import { AuthPage } from "./component/AuthPage"
 import { SignInIdentifierField } from "./component/SignInIdentifierField"
 import { authStyles } from "./styles"
 import { setVerificationSession } from "./verify_email/session"
 
 const styles = stylex.create({
-	passwordField: { marginTop: px[16] },
-	passwordHeading: {
+	accountLinks: {
 		display: "flex",
-		alignItems: "baseline",
-		justifyContent: "space-between",
-		gap: px[16],
-	},
-	forgotPassword: {
-		color: colors.textSecondary,
-		fontSize: fontSizes.sm,
-		lineHeight: lineHeights.sm,
-	},
-	submit: { marginTop: px[24], height: px[36], width: "100%" },
-	signupPrompt: {
-		marginTop: px[16],
+		alignItems: "flex-end",
+		gap: px[8],
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
 		color: colors.textSecondary,
 	},
 	signupLink: { textDecorationLine: "underline" },
+	forgotPassword: {
+		flexShrink: 0,
+		marginInlineStart: "auto",
+		color: colors.textSecondary,
+	},
 })
 
 export function SignInPage() {
@@ -63,78 +57,77 @@ export function SignInPage() {
 	}
 
 	return (
-		<>
-			<header {...stylex.attrs(authStyles.header)}>
-				<h1
-					{...stylex.attrs(typography.heading.md, authStyles.title)}
-				>{t`Sign in`}</h1>
-			</header>
+		<AuthPage title={t`Sign in`}>
 			<Form
 				of={form}
 				onSubmit={handleSubmit}
 				{...stylex.attrs(authStyles.form)}
 			>
-				<Field
-					of={form}
-					path={["identifier"]}
-				>
-					{(field) => <SignInIdentifierField field={field} />}
-				</Field>
-
-				<Field
-					of={form}
-					path={["password"]}
-				>
-					{(field) => (
-						<InputField.Root styles={styles.passwordField}>
-							<div {...stylex.attrs(styles.passwordHeading)}>
-								<InputField.Label
-									styles={authStyles.fieldLabel}
-								>{t`Password`}</InputField.Label>
-								<Link
-									to="/auth/forgot-password"
-									class={
-										stylex.attrs(
-											link.base,
-											link.withUnderline,
-											styles.forgotPassword,
-										).class
-									}
-								>{t`Forgot password?`}</Link>
-							</div>
-							<InputField.Input
-								{...field.props}
-								id={field.path.join(".")}
-								type="password"
-								value={field.input ?? ""}
-								styles={authStyles.input}
-							/>
-							<InputField.Error>{field.errors?.[0]}</InputField.Error>
-						</InputField.Root>
-					)}
-				</Field>
-
-				<FormComp.ErrorMessage>{submitError()}</FormComp.ErrorMessage>
-				<Button
-					type="submit"
-					disabled={form.isSubmitting}
-					appearance="solid"
-					tone="reimu"
-					size="sm"
-					styles={styles.submit}
-				>
-					{t`Sign In`}
-				</Button>
+				<div {...stylex.attrs(authStyles.formContent)}>
+					<div {...stylex.attrs(authStyles.fields)}>
+						<Field
+							of={form}
+							path={["identifier"]}
+						>
+							{(field) => <SignInIdentifierField field={field} />}
+						</Field>
+						<Field
+							of={form}
+							path={["password"]}
+						>
+							{(field) => (
+								<InputField.Root>
+									<InputField.Label
+										styles={authStyles.fieldLabel}
+									>{t`Password`}</InputField.Label>
+									<InputField.Input
+										{...field.props}
+										id={field.path.join(".")}
+										type="password"
+										value={field.input ?? ""}
+										styles={authStyles.input}
+									/>
+									<InputField.Error>{field.errors?.[0]}</InputField.Error>
+								</InputField.Root>
+							)}
+						</Field>
+					</div>
+					<FormComp.ErrorMessage styles={authStyles.formError}>
+						{submitError()}
+					</FormComp.ErrorMessage>
+				</div>
+				<div {...stylex.attrs(authStyles.actions)}>
+					<Button
+						type="submit"
+						disabled={form.isSubmitting}
+						appearance="solid"
+						tone="reimu"
+						size="sm"
+						styles={authStyles.submitButton}
+					>
+						{t`Sign In`}
+					</Button>
+				</div>
 			</Form>
-			<p {...stylex.attrs(styles.signupPrompt)}>
-				{t`Don't have an account?`}{" "}
+			<p {...stylex.attrs(styles.accountLinks)}>
+				<span>
+					{t`Don't have an account?`}{" "}
+					<Link
+						to="/auth/sign-up"
+						class={
+							stylex.attrs(link.base, link.withUnderline, styles.signupLink)
+								.class
+						}
+					>{t`Sign Up`}</Link>
+				</span>
 				<Link
-					to="/auth/sign-up"
+					to="/auth/forgot-password"
 					class={
-						stylex.attrs(link.base, link.withUnderline, styles.signupLink).class
+						stylex.attrs(link.base, link.withUnderline, styles.forgotPassword)
+							.class
 					}
-				>{t`Sign Up`}</Link>
+				>{t`Forgot password?`}</Link>
 			</p>
-		</>
+		</AuthPage>
 	)
 }

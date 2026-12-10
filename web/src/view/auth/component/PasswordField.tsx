@@ -1,5 +1,5 @@
 import type { FieldElementProps } from "@formisch/solid"
-import { useLingui } from "@lingui/solid/macro"
+import { Trans, useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
 import { CheckIcon, Cross1Icon } from "@thc/icons/radix"
@@ -246,24 +246,23 @@ export function PasswordField(props: PasswordFieldProps) {
 				<Show when={showRequirementCard()}>
 					<div {...stylex.attrs(styles.requirementsPopover)}>
 						<div {...stylex.attrs(styles.requirementsHeading)}>
-							PASSWORD REQUIREMENTS
+							{t`PASSWORD REQUIREMENTS`}
 						</div>
 						<ul {...stylex.attrs(styles.requirementsList)}>
 							<RequirementRow ok={lengthOk()}>
-								<span>
-									{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH}
-									characters
-								</span>
+								<span>{t`${USER_PASSWORD_MIN_LENGTH}-${USER_PASSWORD_MAX_LENGTH} characters`}</span>
 							</RequirementRow>
 							<RequirementRow ok={noWhitespaceOk()}>
 								<span>{t`No spaces or control characters`}</span>
 							</RequirementRow>
 							<RequirementRow ok={allowedCharsOk()}>
 								<span>
-									Allowed: A-Z, a-z, 0-9,{" "}
-									<code {...stylex.attrs(styles.allowedSymbols)}>
-										{PASSWORD_ALLOWED_SYMBOLS}
-									</code>
+									<Trans>
+										Allowed: A-Z, a-z, 0-9,{" "}
+										<code {...stylex.attrs(styles.allowedSymbols)}>
+											{PASSWORD_ALLOWED_SYMBOLS}
+										</code>
+									</Trans>
 								</span>
 							</RequirementRow>
 							<RequirementRow ok={strengthOk()}>

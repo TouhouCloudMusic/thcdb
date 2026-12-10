@@ -6,18 +6,11 @@ import {
 	setErrors,
 	setInput,
 } from "@formisch/solid"
+import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { Link, useNavigate } from "@tanstack/solid-router"
-import {
-	createSignal,
-	Match,
-	onCleanup,
-	onMount,
-	Show,
-	Switch,
-	untrack,
-} from "solid-js"
+import { Match, onCleanup, onMount, Show, Switch, untrack } from "solid-js"
 import type * as v from "valibot"
 import {
 	email as emailSchema,
@@ -32,10 +25,16 @@ import {
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { VerifyResetCode as VerifyResetCodeSchema } from "~/domain/auth/schema"
-import { palette } from "~/style/color/palette.stylex"
-import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
+import { infoStyles } from "~/style/primitives"
+import {
+	colors,
+	controlHeights,
+	lineHeights,
+	fontSizes,
+	px,
+} from "~/style/tokens.stylex"
 
+import { AuthPage } from "../component/AuthPage"
 import { EmailField } from "../component/EmailField"
 import { VerificationCodeField } from "../component/VerificationCodeField"
 import { authStyles } from "../styles"
@@ -54,55 +53,25 @@ import { createResetPasswordUiStore } from "./store"
 import { verifyResetCode } from "./verify_reset_code"
 
 const styles = stylex.create({
-	recipient: {
-		marginBottom: px[16],
-		display: "flex",
+	recipientValue: {
+		display: "grid",
+		gridTemplateColumns: "minmax(0,1fr) auto",
 		alignItems: "center",
-		justifyContent: "space-between",
-		gap: px[12],
-		borderBottomWidth: "1px",
-		borderBottomStyle: "solid",
-		borderColor: palette.slate[300],
-		paddingBottom: px[12],
+		columnGap: px[8],
 	},
-	recipientContent: { minWidth: "0rem", flex: "1 1 0%" },
-	recipientAddress: {
-		overflowWrap: "break-word",
-		fontSize: fontSizes.sm,
-		lineHeight: lineHeights.sm,
-		fontWeight: 500,
-		color: colors.textPrimary,
-	},
-	changeRecipient: {
-		height: px[28],
-		flexShrink: 0,
-		alignSelf: "center",
-		paddingInline: px[8],
-	},
-	form: { width: "100%" },
+	recipientAddress: { overflowWrap: "anywhere" },
 	instructions: {
-		marginBottom: px[16],
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
 		color: colors.textTertiary,
 	},
-	codeRow: {
-		marginTop: px[16],
-		display: "flex",
-		alignItems: "flex-start",
-		gap: px[8],
-	},
-	codeField: { flexGrow: 1 },
-	resend: { height: px[36], alignSelf: "flex-end" },
+	resend: { blockSize: controlHeights.sm, flexShrink: 0 },
 	resendStatus: {
-		marginBlock: px[8],
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
 		color: colors.textTertiary,
 	},
-	submit: { marginTop: px[16], height: px[36], width: "100%" },
 	signinPrompt: {
-		marginTop: px[16],
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
 		color: colors.textTertiary,
@@ -171,24 +140,29 @@ function VerifyStepHeader(props: {
 	isSendingCode: boolean
 	onChangeEmail: () => void
 }) {
+	const { t } = useLingui()
+
 	return (
-		<div {...stylex.attrs(styles.recipient)}>
-			<div {...stylex.attrs(styles.recipientContent)}>
-				<div {...stylex.attrs(styles.recipientAddress)}>{props.email}</div>
-			</div>
-			<Show when={!props.isSendingCode}>
-				<Button
-					type="button"
-					onClick={props.onChangeEmail}
-					appearance="ghost"
-					tone="gray"
-					size="xs"
-					styles={styles.changeRecipient}
-				>
-					Change
-				</Button>
-			</Show>
-		</div>
+		<dl>
+			<dt {...stylex.attrs(infoStyles.label)}>{t`Email`}</dt>
+			<dd {...stylex.attrs(styles.recipientValue)}>
+				<span {...stylex.attrs(infoStyles.detail, styles.recipientAddress)}>
+					{props.email}
+				</span>
+				<Show when={!props.isSendingCode}>
+					<Button
+						type="button"
+						onClick={props.onChangeEmail}
+						appearance="ghost"
+						tone="gray"
+						size="xs"
+						targetHeight={controlHeights.sm}
+					>
+						{t`Change`}
+					</Button>
+				</Show>
+			</dd>
+		</dl>
 	)
 }
 
@@ -197,7 +171,6 @@ export function ForgotPasswordPage() {
 	const nav = useNavigate()
 	const uiStore = createResetPasswordUiStore()
 	const shouldShowSessionWarning = hasResetPasswordSessionWarning()
-	const [isCodeEditing, setIsCodeEditing] = createSignal(false)
 	const form = createForm({
 		schema: VerifyResetCodeSchema,
 		validate: "submit",
@@ -238,6 +211,17 @@ export function ForgotPasswordPage() {
 		|| (!isVerifyStep() && !isEmailValid())
 		|| (isVerifyStep() && !isCodeValid())
 	const continueButtonType = () => (isVerifyStep() ? "submit" : "button")
+	const codeExpiryStatus = () => {
+		const minutes = uiStore.state.verificationCodeExpiresMinutes
+		if (minutes === undefined) return
+
+		return t({
+			message: plural(minutes, {
+				one: "Codes expire in # minute",
+				other: "Codes expire in # minutes",
+			}),
+		})
+	}
 
 	const handleEmailChange = () => {
 		setErrors(form, {
@@ -343,135 +327,119 @@ export function ForgotPasswordPage() {
 	}
 
 	return (
-		<>
-			<header {...stylex.attrs(authStyles.header)}>
-				<h1
-					{...stylex.attrs(typography.heading.md, authStyles.title)}
-				>{t`Forgot password`}</h1>
-			</header>
+		<AuthPage title={t`Forgot password`}>
 			<Form
 				of={form}
 				onSubmit={handleSubmit}
-				{...stylex.attrs(styles.form)}
+				{...stylex.attrs(authStyles.form)}
 			>
-				<Show when={shouldShowSessionWarning}>
-					<div {...stylex.attrs(styles.instructions)}>
-						{t`Your reset session is no longer valid. Verify a new code to continue.`}
-					</div>
-				</Show>
+				<div {...stylex.attrs(authStyles.formContent)}>
+					<div {...stylex.attrs(authStyles.fields)}>
+						<Show when={shouldShowSessionWarning}>
+							<div {...stylex.attrs(styles.instructions)}>
+								{t`Your reset session is no longer valid. Verify a new code to continue`}
+							</div>
+						</Show>
 
-				<Switch>
-					<Match when={isVerifyStep() && isEmailValid()}>
-						<>
-							<VerifyStepHeader
-								email={trimmedEmailValue()}
-								isSendingCode={uiStore.state.isSendingCode}
-								onChangeEmail={resetSendCodeFlow}
-							/>
-							<Field
-								of={form}
-								path={["code"]}
-							>
-								{(field) => (
-									<>
-										<div {...stylex.attrs(styles.codeRow)}>
-											<div {...stylex.attrs(styles.codeField)}>
-												<VerificationCodeField
-													field={field}
-													onInput={handleCodeInput}
-													onFocus={() => {
-														setIsCodeEditing(true)
-													}}
-													onBlur={() => {
-														setIsCodeEditing(false)
-													}}
-													hideError
-												/>
-											</div>
-											<Button
-												type="button"
-												disabled={
-													form.isSubmitting
-													|| uiStore.state.isSendingCode
-													|| uiStore.isCoolingDown()
+						<Switch>
+							<Match when={isVerifyStep() && isEmailValid()}>
+								<>
+									<VerifyStepHeader
+										email={trimmedEmailValue()}
+										isSendingCode={uiStore.state.isSendingCode}
+										onChangeEmail={resetSendCodeFlow}
+									/>
+									<Field
+										of={form}
+										path={["code"]}
+									>
+										{(field) => (
+											<VerificationCodeField
+												field={field}
+												onInput={handleCodeInput}
+												action={
+													<Button
+														type="button"
+														disabled={
+															form.isSubmitting
+															|| uiStore.state.isSendingCode
+															|| uiStore.isCoolingDown()
+														}
+														onClick={() => void handleSendCode()}
+														appearance="outline"
+														tone="gray"
+														size="sm"
+														targetHeight={controlHeights.sm}
+														styles={styles.resend}
+													>
+														{uiStore.state.isSendingCode
+															? t`Sending...`
+															: uiStore.isCoolingDown()
+																? t`Resend (${uiStore.state.cooldownSeconds}s)`
+																: t`Resend code`}
+													</Button>
 												}
-												onClick={() => void handleSendCode()}
-												appearance="outline"
-												tone="gray"
-												size="sm"
-												styles={styles.resend}
-											>
-												{uiStore.state.isSendingCode
-													? t`Sending...`
-													: uiStore.isCoolingDown()
-														? `Resend (${uiStore.state.cooldownSeconds}s)`
-														: t`Resend code`}
-											</Button>
-										</div>
-										<FormComp.ErrorMessage>
-											{isCodeEditing() ? undefined : field.errors?.[0]}
-										</FormComp.ErrorMessage>
-									</>
-								)}
-							</Field>
-						</>
-					</Match>
-					<Match when={true}>
-						<Field
-							of={form}
-							path={["email"]}
-						>
-							{(field) => (
-								<EmailField
-									field={field}
-									disabled={uiStore.state.isSendingCode}
-									onChange={handleEmailChange}
-									onKeyDown={handleEmailKeyDown}
-								/>
-							)}
-						</Field>
-					</Match>
-				</Switch>
-
-				<Show when={uiStore.state.verificationCodeExpiresMinutes !== undefined}>
-					<div {...stylex.attrs(styles.resendStatus)}>
-						Codes expire in {uiStore.state.verificationCodeExpiresMinutes}{" "}
-						minutes.
+											/>
+										)}
+									</Field>
+								</>
+							</Match>
+							<Match when={true}>
+								<Field
+									of={form}
+									path={["email"]}
+								>
+									{(field) => (
+										<EmailField
+											field={field}
+											disabled={uiStore.state.isSendingCode}
+											onChange={handleEmailChange}
+											onKeyDown={handleEmailKeyDown}
+										/>
+									)}
+								</Field>
+							</Match>
+						</Switch>
 					</div>
-				</Show>
+					<Show when={codeExpiryStatus()}>
+						{(status) => (
+							<div {...stylex.attrs(styles.resendStatus)}>{status()}</div>
+						)}
+					</Show>
 
-				<FormComp.ErrorMessage>
-					{uiStore.state.sendCodeError}
-				</FormComp.ErrorMessage>
-				<FormComp.ErrorMessage>
-					{uiStore.state.verifyCodeError}
-				</FormComp.ErrorMessage>
+					<FormComp.ErrorMessage styles={authStyles.formError}>
+						{uiStore.state.sendCodeError}
+					</FormComp.ErrorMessage>
+					<FormComp.ErrorMessage styles={authStyles.formError}>
+						{uiStore.state.verifyCodeError}
+					</FormComp.ErrorMessage>
+				</div>
 
-				<Button
-					type={continueButtonType()}
-					disabled={isSubmitDisabled()}
-					onClick={() => {
-						if (!isVerifyStep()) void handleSendCode()
-					}}
-					appearance="solid"
-					tone="reimu"
-					size="sm"
-					styles={styles.submit}
-				>
-					{t`Continue`}
-				</Button>
-
-				<div {...stylex.attrs(styles.signinPrompt)}>
-					{t`Back to`}{" "}
-					<Link
-						to="/auth/sign-in"
-						{...stylex.attrs(styles.signinLink)}
+				<div {...stylex.attrs(authStyles.actions)}>
+					<Button
+						type={continueButtonType()}
+						disabled={isSubmitDisabled()}
+						onClick={() => {
+							if (!isVerifyStep()) void handleSendCode()
+						}}
+						appearance="solid"
+						tone="reimu"
+						size="sm"
+						styles={authStyles.submitButton}
 					>
-						{t`sign in`}
-					</Link>
-					.
+						{t`Continue`}
+					</Button>
 				</div>
 			</Form>
-		</>
+			<div {...stylex.attrs(styles.signinPrompt)}>
+				{t`Back to`}{" "}
+				<Link
+					to="/auth/sign-in"
+					{...stylex.attrs(styles.signinLink)}
+				>
+					{t`sign in`}
+				</Link>
+			</div>
+		</AuthPage>
 	)
 }

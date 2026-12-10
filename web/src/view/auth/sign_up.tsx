@@ -10,9 +10,9 @@ import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { SignUp as FormSchema } from "~/domain/auth/schema"
 import { link } from "~/style/link"
-import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
+import { colors, lineHeights, fontSizes } from "~/style/tokens.stylex"
 
+import { AuthPage } from "./component/AuthPage"
 import { EmailField } from "./component/EmailField"
 import { PasswordField } from "./component/PasswordField"
 import { UsernameField } from "./component/UsernameField"
@@ -20,12 +20,7 @@ import { authStyles } from "./styles"
 import { setVerificationSession } from "./verify_email/session"
 
 const styles = stylex.create({
-	email: { marginTop: px[16] },
-	password: { marginTop: px[16] },
-	confirmation: { marginTop: px[16] },
-	submit: { marginTop: px[24], height: px[36], width: "100%" },
 	signinPrompt: {
-		marginTop: px[16],
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
 		color: colors.textSecondary,
@@ -60,74 +55,66 @@ export function SignUpPage() {
 	}
 
 	return (
-		<>
-			<header {...stylex.attrs(authStyles.header)}>
-				<h1
-					{...stylex.attrs(typography.heading.md, authStyles.title)}
-				>{t`Create account`}</h1>
-			</header>
+		<AuthPage title={t`Create account`}>
 			<Form
 				of={form}
 				onSubmit={handleSubmit}
 				{...stylex.attrs(authStyles.form)}
 			>
-				<Field
-					of={form}
-					path={["username"]}
-				>
-					{(field) => <UsernameField field={field} />}
-				</Field>
-
-				<Field
-					of={form}
-					path={["email"]}
-				>
-					{(field) => (
-						<EmailField
-							field={field}
-							styles={styles.email}
-						/>
-					)}
-				</Field>
-
-				<Field
-					of={form}
-					path={["password"]}
-				>
-					{(field) => (
-						<PasswordField
-							label={t`Password`}
-							field={field}
-							showRequirementHint
-							styles={styles.password}
-						/>
-					)}
-				</Field>
-
-				<Field
-					of={form}
-					path={["repeated_password"]}
-				>
-					{(field) => (
-						<PasswordField
-							label={t`Repeat password`}
-							field={field}
-							styles={styles.confirmation}
-						/>
-					)}
-				</Field>
-
-				<FormComp.ErrorMessage>{submitError()}</FormComp.ErrorMessage>
-				<Button
-					type="submit"
-					disabled={form.isSubmitting}
-					appearance="solid"
-					tone="reimu"
-					size="sm"
-					styles={styles.submit}
-				>
-					{t`Sign Up`}
-				</Button>
+				<div {...stylex.attrs(authStyles.formContent)}>
+					<div {...stylex.attrs(authStyles.fields)}>
+						<Field
+							of={form}
+							path={["username"]}
+						>
+							{(field) => <UsernameField field={field} />}
+						</Field>
+						<Field
+							of={form}
+							path={["email"]}
+						>
+							{(field) => <EmailField field={field} />}
+						</Field>
+						<Field
+							of={form}
+							path={["password"]}
+						>
+							{(field) => (
+								<PasswordField
+									label={t`Password`}
+									field={field}
+									showRequirementHint
+								/>
+							)}
+						</Field>
+						<Field
+							of={form}
+							path={["repeated_password"]}
+						>
+							{(field) => (
+								<PasswordField
+									label={t`Repeat password`}
+									field={field}
+								/>
+							)}
+						</Field>
+					</div>
+					<FormComp.ErrorMessage styles={authStyles.formError}>
+						{submitError()}
+					</FormComp.ErrorMessage>
+				</div>
+				<div {...stylex.attrs(authStyles.actions)}>
+					<Button
+						type="submit"
+						disabled={form.isSubmitting}
+						appearance="solid"
+						tone="reimu"
+						size="sm"
+						styles={authStyles.submitButton}
+					>
+						{t`Sign Up`}
+					</Button>
+				</div>
 			</Form>
 			<p {...stylex.attrs(styles.signinPrompt)}>
 				{t`Already have an account?`}{" "}
@@ -138,6 +125,6 @@ export function SignUpPage() {
 					}
 				>{t`Sign in`}</Link>
 			</p>
-		</>
+		</AuthPage>
 	)
 }

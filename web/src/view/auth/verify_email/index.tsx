@@ -11,33 +11,20 @@ import { FormComp } from "~/component/atomic/form"
 import { VerifyEmail as FormSchema } from "~/domain/auth/schema"
 import { useCurrentUser } from "~/state/user"
 import { link } from "~/style/link"
-import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
-import * as typography from "~/style/typography"
+import { colors, lineHeights, fontSizes } from "~/style/tokens.stylex"
 
+import { AuthPage } from "../component/AuthPage"
 import { VerificationCodeField } from "../component/VerificationCodeField"
 import { authStyles } from "../styles"
 import { getVerificationSession, setVerificationSession } from "./session"
 import type { VerificationSession } from "./session"
 
 const styles = stylex.create({
-	formChild: {
-		marginBlockEnd: { default: px[24], ":last-child": 0 },
-	},
-	form: { width: "100%" },
-	recipient: {
-		fontSize: fontSizes.sm,
-		lineHeight: lineHeights.sm,
-		color: colors.textSecondary,
-	},
 	submitInfo: {
-		marginTop: px[8],
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
 		color: colors.textSecondary,
 	},
-	actions: { display: "flex", gap: px[8] },
-	verify: { height: px[36], width: "100%" },
-	resend: { height: px[36] },
 	signinPrompt: {
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
@@ -108,64 +95,44 @@ function VerifyEmailForm(props: { session: VerificationSession }) {
 				resendAvailableAt:
 					receivedAt + result.right.resend_cooldown_seconds * 1000,
 			})
-			setSubmitInfo(t`If eligible, a verification code has been sent.`)
+			setSubmitInfo(t`If eligible, a verification code has been sent`)
 		} finally {
 			if (getVerificationSession() === pending)
 				setVerificationSession({ ...pending, requestStatus: "idle" })
 		}
 	}
 	return (
-		<>
-			<header {...stylex.attrs(authStyles.header)}>
-				<h1
-					{...stylex.attrs(typography.heading.md, authStyles.title)}
-				>{t`Verify email`}</h1>
-				<p
-					{...stylex.attrs(authStyles.description)}
-				>{t`Enter the 6-digit code sent to your email.`}</p>
-			</header>
+		<AuthPage
+			title={t`Verify email`}
+			description={t`Enter the 6-digit code sent to ${props.session.email}, or click Resend if you haven't received it`}
+		>
 			<Form
 				of={form}
 				onSubmit={handleSubmit}
-				{...stylex.attrs(styles.form)}
+				{...stylex.attrs(authStyles.form)}
 			>
-				<Show when={props.session.email}>
-					{(email) => (
-						<div {...stylex.attrs(styles.formChild, styles.recipient)}>
-							{t`Enter the code for ${email()}. If you did not receive one, use Resend.`}
-						</div>
-					)}
-				</Show>
-
-				<Field
-					of={form}
-					path={["code"]}
-				>
-					{(field) => (
-						<VerificationCodeField
-							field={field}
-							styles={styles.formChild}
-						/>
-					)}
-				</Field>
-
-				<FormComp.ErrorMessage styles={styles.formChild}>
-					{submitError()}
-				</FormComp.ErrorMessage>
-				<Show when={submitInfo()}>
-					<div {...stylex.attrs(styles.formChild, styles.submitInfo)}>
-						{submitInfo()}
-					</div>
-				</Show>
-
-				<div {...stylex.attrs(styles.formChild, styles.actions)}>
+				<div {...stylex.attrs(authStyles.formContent)}>
+					<Field
+						of={form}
+						path={["code"]}
+					>
+						{(field) => <VerificationCodeField field={field} />}
+					</Field>
+					<FormComp.ErrorMessage styles={authStyles.formError}>
+						{submitError()}
+					</FormComp.ErrorMessage>
+					<Show when={submitInfo()}>
+						<div {...stylex.attrs(styles.submitInfo)}>{submitInfo()}</div>
+					</Show>
+				</div>
+				<div {...stylex.attrs(authStyles.actions)}>
 					<Button
 						type="submit"
 						disabled={form.isSubmitting}
 						appearance="solid"
 						tone="reimu"
 						size="sm"
-						styles={styles.verify}
+						styles={authStyles.submitButton}
 					>
 						{t`Verify Email`}
 					</Button>
@@ -182,28 +149,25 @@ function VerifyEmailForm(props: { session: VerificationSession }) {
 						appearance="soft"
 						tone="gray"
 						size="sm"
-						styles={styles.resend}
 					>
 						{resendCooldownSeconds() > 0
-							? `Resend (${resendCooldownSeconds()}s)`
+							? t`Resend (${resendCooldownSeconds()}s)`
 							: t`Resend`}
 					</Button>
 				</div>
-
-				<div {...stylex.attrs(styles.formChild, styles.signinPrompt)}>
-					{t`Already have an account?`}{" "}
-					<Link
-						to="/auth/sign-in"
-						class={
-							stylex.attrs(link.base, link.withUnderline, styles.signinLink)
-								.class
-						}
-					>
-						{t`Sign in`}
-					</Link>
-				</div>
 			</Form>
-		</>
+			<div {...stylex.attrs(styles.signinPrompt)}>
+				{t`Already have an account?`}{" "}
+				<Link
+					to="/auth/sign-in"
+					class={
+						stylex.attrs(link.base, link.withUnderline, styles.signinLink).class
+					}
+				>
+					{t`Sign in`}
+				</Link>
+			</div>
+		</AuthPage>
 	)
 }
 

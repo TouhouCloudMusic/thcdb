@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro"
 import * as v from "valibot"
 
 import {
@@ -15,39 +16,48 @@ export type SignIn = v.InferInput<typeof SignIn>
 
 const Email = v.pipe(
 	v.string(),
-	v.minLength(1, "Email is required"),
-	v.email("Invalid email"),
+	v.minLength(1, () => t`Email is required`),
+	v.email(() => t`Invalid email`),
 )
 
 const VerificationCode = v.pipe(
 	v.string(),
-	v.minLength(6, "Verification code must be 6 digits"),
-	v.maxLength(6, "Verification code must be 6 digits"),
-	v.regex(/^\d{6}$/u, "Invalid verification code"),
+	v.minLength(6, () => t`Verification code must be 6 digits`),
+	v.maxLength(6, () => t`Verification code must be 6 digits`),
+	v.regex(/^\d{6}$/u, () => t`Invalid verification code`),
 )
 
 const PASSWORD_REGEX = new RegExp(USER_PASSWORD_REGEX_STR, "u")
 const PASSWORD_WHITESPACE_REGEX = /[\s\u0000-\u001F\u007F]/u
+
+function invalidPasswordCharacters() {
+	return t`Password contains invalid or whitespace characters`
+}
+
+function passwordMismatch() {
+	return t`Password mismatch`
+}
+
 const Password = v.pipe(
 	v.string(),
 	v.minLength(
 		USER_PASSWORD_MIN_LENGTH,
-		`Password must be at least ${USER_PASSWORD_MIN_LENGTH} characters`,
+		() => t`Password must be at least ${USER_PASSWORD_MIN_LENGTH} characters`,
 	),
 	v.maxLength(
 		USER_PASSWORD_MAX_LENGTH,
-		`Password must be at most ${USER_PASSWORD_MAX_LENGTH} characters`,
+		() => t`Password must be at most ${USER_PASSWORD_MAX_LENGTH} characters`,
 	),
 	v.check(
 		(input) => !PASSWORD_WHITESPACE_REGEX.test(input),
-		"Password contains invalid or whitespace characters",
+		invalidPasswordCharacters,
 	),
-	v.regex(PASSWORD_REGEX, "Password contains invalid or whitespace characters"),
+	v.regex(PASSWORD_REGEX, invalidPasswordCharacters),
 	v.rawCheck((context) => {
 		if (!context.dataset.typed) return
 		if (isPasswordStrongEnough(context.dataset.value)) return
 		context.addIssue({
-			message: "Password too weak",
+			message: t`Password too weak`,
 		})
 	}),
 )
@@ -63,7 +73,7 @@ export const SignUp = v.pipe(
 		v.partialCheck(
 			[["password"], ["repeated_password"]],
 			(input) => input.password === input.repeated_password,
-			"Password mismatch",
+			passwordMismatch,
 		),
 		["repeated_password"],
 	),
@@ -95,7 +105,7 @@ export const ResetPassword = v.pipe(
 		v.partialCheck(
 			[["password"], ["repeated_password"]],
 			(input) => input.password === input.repeated_password,
-			"Password mismatch",
+			passwordMismatch,
 		),
 		["repeated_password"],
 	),

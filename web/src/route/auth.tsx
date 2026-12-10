@@ -1,16 +1,11 @@
 import * as stylex from "@stylexjs/stylex"
-import { createFileRoute, Outlet, useLocation } from "@tanstack/solid-router"
-import { createMemo } from "solid-js"
+import { createFileRoute, Outlet } from "@tanstack/solid-router"
 
 import { PageLayout } from "~/layout/PageLayout"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 import { NotSignedIn } from "~/view/auth/component/Guard"
 
 const styles = stylex.create({
-	signUpContent: { minHeight: px[464] },
-	successContent: { minHeight: px[176] },
-	forgotPasswordContent: { minHeight: px[272] },
-	defaultContent: { minHeight: px[304] },
 	page: {
 		paddingInline: { default: px[16], "@media (min-width: 40rem)": px[24] },
 		paddingBottom: { default: px[32], "@media (min-width: 40rem)": px[64] },
@@ -20,9 +15,15 @@ const styles = stylex.create({
 			"@media (max-height:40rem)": px[32],
 		},
 	},
-	content: { marginInline: "auto", width: "100%", maxWidth: px[400] },
+	content: {
+		display: "flex",
+		flexDirection: "column",
+		gap: px[16],
+		marginInline: "auto",
+		width: "100%",
+		maxWidth: px[400],
+	},
 	brand: {
-		marginBottom: px[24],
 		display: "flex",
 		alignItems: "center",
 		gap: px[12],
@@ -40,23 +41,6 @@ export const Route = createFileRoute("/auth")({
 })
 
 function RouteComponent() {
-	const location = useLocation()
-	const contentHeight = createMemo(() => {
-		switch (location().pathname) {
-			case "/auth/sign-up": {
-				return styles.signUpContent
-			}
-			case "/auth/reset-password/success": {
-				return styles.successContent
-			}
-			case "/auth/forgot-password": {
-				return styles.forgotPasswordContent
-			}
-			default: {
-				return styles.defaultContent
-			}
-		}
-	})
 	return (
 		<PageLayout styles={styles.page}>
 			<div {...stylex.attrs(styles.content)}>
@@ -68,11 +52,9 @@ function RouteComponent() {
 					/>
 					<span {...stylex.attrs(styles.brandName)}>Touhou Cloud DB</span>
 				</div>
-				<div {...stylex.attrs(contentHeight())}>
-					<NotSignedIn>
-						<Outlet />
-					</NotSignedIn>
-				</div>
+				<NotSignedIn>
+					<Outlet />
+				</NotSignedIn>
 			</div>
 		</PageLayout>
 	)
