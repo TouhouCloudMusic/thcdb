@@ -73,6 +73,11 @@ msgstr "{actor} 更改了你的角色。"
 msgid "{actor} followed you."
 msgstr "{actor} 关注了你。"
 
+#. placeholder {0}: props.resetSession.keyExpiresMinutes
+#: src/view/auth/reset_password/index.tsx
+msgid "{0, plural, one {This password reset is valid for # minute} other {This password reset is valid for # minutes}}"
+msgstr "{0, plural, other {重置有效期为 # 分钟}}"
+
 #: src/view/notification/NotificationCard.tsx
 msgid "{actor} followed your collection {collection}."
 msgstr "{actor} 关注了你的收藏 {collection}。"
@@ -113,9 +118,17 @@ msgstr "{commenters} 回复了 [已删除]。"
 msgid "{count} votes · relevance {relevance}"
 msgstr "{count} 票 · 相关度 {relevance}"
 
+#: src/view/auth/reset_password/forgot_password.tsx
+msgid "{minutes, plural, one {Codes expire in # minute} other {Codes expire in # minutes}}"
+msgstr "{minutes, plural, other {验证码有效期为 # 分钟}}"
+
 #: src/view/rating/EntityRating.tsx
 msgid "{rating} out of 5 stars"
 msgstr "{rating} 星（满分 5 星）"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} characters"
+msgstr "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} 个字符"
 
 #: src/view/image_queue/user.tsx
 msgid "{username}’s Image Queue History"
@@ -240,6 +253,10 @@ msgstr "全部角色"
 #: src/view/user/Profile.tsx
 msgid "Alphabetical"
 msgstr "字母顺序"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "Allowed: A-Z, a-z, 0-9, <0>{PASSWORD_ALLOWED_SYMBOLS}</0>"
+msgstr "允许使用 A-Z、a-z、0-9 和 <0>{PASSWORD_ALLOWED_SYMBOLS}</0>"
 
 #: src/view/auth/sign_up.tsx
 #: src/view/auth/verify_email/index.tsx
@@ -419,6 +436,10 @@ msgstr "目录号"
 #: src/view/release/Info/comp/ReleaseInfoDetails.tsx
 msgid "Catalog Nums"
 msgstr "目录号"
+
+#: src/view/auth/reset_password/forgot_password.tsx
+msgid "Change"
+msgstr "更改邮箱"
 
 #: src/component/route.tsx
 msgid "Checking session…"
@@ -840,9 +861,11 @@ msgid "Edits"
 msgstr "编辑"
 
 #: src/view/auth/component/EmailField.tsx
+#: src/view/auth/reset_password/forgot_password.tsx
 msgid "Email"
 msgstr "电子邮箱"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Email is required"
 msgstr "邮箱为必填项"
@@ -861,14 +884,10 @@ msgstr "放大查看：{0}"
 msgid "Enlarged image"
 msgstr "图片预览"
 
+#. placeholder {0}: props.session.email
 #: src/view/auth/verify_email/index.tsx
-msgid "Enter the 6-digit code sent to your email."
-msgstr "输入发送到你邮箱的 6 位验证码。"
-
-#. placeholder {0}: email()
-#: src/view/auth/verify_email/index.tsx
-msgid "Enter the code for {0}. If you did not receive one, use Resend."
-msgstr "输入发送到 {0} 的验证码。如果没有收到，请使用“重新发送”。"
+msgid "Enter the 6-digit code sent to {0}, or click Resend if you haven't received it"
+msgstr "请输入发送到 {0} 的 6 位验证码，未收到请点击“重新发送”"
 
 #: src/view/auth/component/SignInIdentifierField.tsx
 msgid "Enter your username or email"
@@ -1159,8 +1178,8 @@ msgid "ID"
 msgstr "编号"
 
 #: src/view/auth/verify_email/index.tsx
-msgid "If eligible, a verification code has been sent."
-msgstr "如果条件满足，验证码已发送。"
+msgid "If eligible, a verification code has been sent"
+msgstr "如果条件满足，验证码已发送"
 
 #: src/component/form/ImageCropper.tsx
 msgid "Image Cropper Placeholder"
@@ -1189,6 +1208,7 @@ msgstr "图片队列导航"
 msgid "Inbox"
 msgstr "收件箱"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Invalid email"
 msgstr "邮箱格式无效"
@@ -1197,6 +1217,7 @@ msgstr "邮箱格式无效"
 msgid "Invalid or expired reset key"
 msgstr "重置密钥无效或已过期"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Invalid verification code"
 msgstr "验证码无效"
@@ -1747,9 +1768,33 @@ msgstr "分页"
 msgid "Password"
 msgstr "密码"
 
+#: src/domain/auth/schema.ts
+msgid "Password contains invalid or whitespace characters"
+msgstr "密码包含无效字符或空白字符"
+
+#: src/domain/auth/schema.ts
+msgid "Password mismatch"
+msgstr "两次输入的密码不一致"
+
+#: src/domain/auth/schema.ts
+msgid "Password must be at least {USER_PASSWORD_MIN_LENGTH} characters"
+msgstr "密码至少需要 {USER_PASSWORD_MIN_LENGTH} 个字符"
+
+#: src/domain/auth/schema.ts
+msgid "Password must be at most {USER_PASSWORD_MAX_LENGTH} characters"
+msgstr "密码最多允许 {USER_PASSWORD_MAX_LENGTH} 个字符"
+
 #: src/view/auth/reset_password/success.tsx
 msgid "Password reset complete"
 msgstr "密码重置完成"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "PASSWORD REQUIREMENTS"
+msgstr "密码要求"
+
+#: src/domain/auth/schema.ts
+msgid "Password too weak"
+msgstr "密码强度不足"
 
 #: src/component/image_queue/statusLabels.ts
 msgid "Pending"
@@ -1962,6 +2007,12 @@ msgstr "请求失败。"
 #: src/view/auth/verify_email/index.tsx
 msgid "Resend"
 msgstr "重新发送"
+
+#. placeholder {0}: uiStore.state.cooldownSeconds, resendCooldownSeconds()
+#: src/view/auth/reset_password/forgot_password.tsx
+#: src/view/auth/verify_email/index.tsx
+msgid "Resend ({0}s)"
+msgstr "重新发送（{0} 秒）"
 
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Resend code"
@@ -2396,11 +2447,6 @@ msgstr "此收藏为空"
 msgid "This entity already has a pending correction. You can review that correction or go back."
 msgstr "此实体已有待处理更正。你可以查看该更正或返回。"
 
-#. placeholder {0}: formatMinuteCount(props.resetSession.keyExpiresMinutes)
-#: src/view/auth/reset_password/index.tsx
-msgid "This is valid for {0}."
-msgstr "有效期为 {0}。"
-
 #: src/component/route.tsx
 msgid "This page requires an authenticated account."
 msgstr "此页面需要已登录账号。"
@@ -2607,6 +2653,7 @@ msgstr "用户"
 msgid "Verification code"
 msgstr "验证码"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Verification code must be 6 digits"
 msgstr "验证码必须为 6 位数字"
@@ -2668,10 +2715,6 @@ msgstr "介绍一下自己吧！"
 msgid "Year"
 msgstr "年"
 
-#: src/view/auth/reset_password/success.tsx
-msgid "You can now sign in with your new password."
-msgstr "现在你可以使用新密码登录。"
-
 #: src/view/user/Profile.tsx
 msgid "You haven't created any collections yet"
 msgstr "你还没有创建任何收藏"
@@ -2685,12 +2728,12 @@ msgid "Your correction to {target} was {actionText}."
 msgstr "你对 {target} 的更正已被{actionText}。"
 
 #: src/view/auth/reset_password/success.tsx
-msgid "Your password has been updated successfully."
-msgstr "您的密码已成功更新"
+msgid "Your password has been updated successfully. You can now sign in with your new password"
+msgstr "您的密码已成功更新，现在可以使用新密码登录"
 
 #: src/view/auth/reset_password/forgot_password.tsx
-msgid "Your reset session is no longer valid. Verify a new code to continue."
-msgstr "当前重置会话已失效，请重新验证验证码后继续。"
+msgid "Your reset session is no longer valid. Verify a new code to continue"
+msgstr "当前重置会话已失效，请重新验证验证码后继续"
 
 #: src/component/Footer/index.tsx
 msgid "Zulip"

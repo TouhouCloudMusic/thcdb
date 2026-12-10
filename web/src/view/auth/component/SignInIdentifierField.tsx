@@ -32,7 +32,6 @@ export function SignInIdentifierField(props: SignInIdentifierFieldProps) {
 				type="text"
 				id="identifier"
 				value={props.field.input ?? ""}
-				placeholder={t`Enter your username or email`}
 			/>
 		</FieldLayout>
 	)

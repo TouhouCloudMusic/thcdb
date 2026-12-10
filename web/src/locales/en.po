@@ -73,6 +73,11 @@ msgstr "{actor} changed your roles."
 msgid "{actor} followed you."
 msgstr "{actor} followed you."
 
+#. placeholder {0}: props.resetSession.keyExpiresMinutes
+#: src/view/auth/reset_password/index.tsx
+msgid "{0, plural, one {This password reset is valid for # minute} other {This password reset is valid for # minutes}}"
+msgstr "{0, plural, one {This password reset is valid for # minute} other {This password reset is valid for # minutes}}"
+
 #: src/view/notification/NotificationCard.tsx
 msgid "{actor} followed your collection {collection}."
 msgstr "{actor} followed your collection {collection}."
@@ -113,9 +118,17 @@ msgstr "{commenters} replied to [deleted]."
 msgid "{count} votes · relevance {relevance}"
 msgstr "{count} votes · relevance {relevance}"
 
+#: src/view/auth/reset_password/forgot_password.tsx
+msgid "{minutes, plural, one {Codes expire in # minute} other {Codes expire in # minutes}}"
+msgstr "{minutes, plural, one {Codes expire in # minute} other {Codes expire in # minutes}}"
+
 #: src/view/rating/EntityRating.tsx
 msgid "{rating} out of 5 stars"
 msgstr "{rating} out of 5 stars"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} characters"
+msgstr "{USER_PASSWORD_MIN_LENGTH}-{USER_PASSWORD_MAX_LENGTH} characters"
 
 #: src/view/image_queue/user.tsx
 msgid "{username}’s Image Queue History"
@@ -240,6 +253,10 @@ msgstr "All roles"
 #: src/view/user/Profile.tsx
 msgid "Alphabetical"
 msgstr "Alphabetical"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "Allowed: A-Z, a-z, 0-9, <0>{PASSWORD_ALLOWED_SYMBOLS}</0>"
+msgstr "Allowed: A-Z, a-z, 0-9, <0>{PASSWORD_ALLOWED_SYMBOLS}</0>"
 
 #: src/view/auth/sign_up.tsx
 #: src/view/auth/verify_email/index.tsx
@@ -419,6 +436,10 @@ msgstr "Catalog Numbers"
 #: src/view/release/Info/comp/ReleaseInfoDetails.tsx
 msgid "Catalog Nums"
 msgstr "Catalog Nums"
+
+#: src/view/auth/reset_password/forgot_password.tsx
+msgid "Change"
+msgstr "Change"
 
 #: src/component/route.tsx
 msgid "Checking session…"
@@ -840,9 +861,11 @@ msgid "Edits"
 msgstr "Edits"
 
 #: src/view/auth/component/EmailField.tsx
+#: src/view/auth/reset_password/forgot_password.tsx
 msgid "Email"
 msgstr "Email"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Email is required"
 msgstr "Email is required"
@@ -861,14 +884,10 @@ msgstr "Enlarge image: {0}"
 msgid "Enlarged image"
 msgstr "Enlarged image"
 
+#. placeholder {0}: props.session.email
 #: src/view/auth/verify_email/index.tsx
-msgid "Enter the 6-digit code sent to your email."
-msgstr "Enter the 6-digit code sent to your email."
-
-#. placeholder {0}: email()
-#: src/view/auth/verify_email/index.tsx
-msgid "Enter the code for {0}. If you did not receive one, use Resend."
-msgstr "Enter the code for {0}. If you did not receive one, use Resend."
+msgid "Enter the 6-digit code sent to {0}, or click Resend if you haven't received it"
+msgstr "Enter the 6-digit code sent to {0}, or click Resend if you haven't received it"
 
 #: src/view/auth/component/SignInIdentifierField.tsx
 msgid "Enter your username or email"
@@ -1159,8 +1178,8 @@ msgid "ID"
 msgstr "ID"
 
 #: src/view/auth/verify_email/index.tsx
-msgid "If eligible, a verification code has been sent."
-msgstr "If eligible, a verification code has been sent."
+msgid "If eligible, a verification code has been sent"
+msgstr "If eligible, a verification code has been sent"
 
 #: src/component/form/ImageCropper.tsx
 msgid "Image Cropper Placeholder"
@@ -1189,6 +1208,7 @@ msgstr "Image queue navigation"
 msgid "Inbox"
 msgstr "Inbox"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Invalid email"
 msgstr "Invalid email"
@@ -1197,6 +1217,7 @@ msgstr "Invalid email"
 msgid "Invalid or expired reset key"
 msgstr "Invalid or expired reset key"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Invalid verification code"
 msgstr "Invalid verification code"
@@ -1747,9 +1768,33 @@ msgstr "Pagination"
 msgid "Password"
 msgstr "Password"
 
+#: src/domain/auth/schema.ts
+msgid "Password contains invalid or whitespace characters"
+msgstr "Password contains invalid or whitespace characters"
+
+#: src/domain/auth/schema.ts
+msgid "Password mismatch"
+msgstr "Password mismatch"
+
+#: src/domain/auth/schema.ts
+msgid "Password must be at least {USER_PASSWORD_MIN_LENGTH} characters"
+msgstr "Password must be at least {USER_PASSWORD_MIN_LENGTH} characters"
+
+#: src/domain/auth/schema.ts
+msgid "Password must be at most {USER_PASSWORD_MAX_LENGTH} characters"
+msgstr "Password must be at most {USER_PASSWORD_MAX_LENGTH} characters"
+
 #: src/view/auth/reset_password/success.tsx
 msgid "Password reset complete"
 msgstr "Password reset complete"
+
+#: src/view/auth/component/PasswordField.tsx
+msgid "PASSWORD REQUIREMENTS"
+msgstr "PASSWORD REQUIREMENTS"
+
+#: src/domain/auth/schema.ts
+msgid "Password too weak"
+msgstr "Password too weak"
 
 #: src/component/image_queue/statusLabels.ts
 msgid "Pending"
@@ -1962,6 +2007,12 @@ msgstr "Request failed."
 #: src/view/auth/verify_email/index.tsx
 msgid "Resend"
 msgstr "Resend"
+
+#. placeholder {0}: uiStore.state.cooldownSeconds, resendCooldownSeconds()
+#: src/view/auth/reset_password/forgot_password.tsx
+#: src/view/auth/verify_email/index.tsx
+msgid "Resend ({0}s)"
+msgstr "Resend ({0}s)"
 
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Resend code"
@@ -2396,11 +2447,6 @@ msgstr "This collection is empty"
 msgid "This entity already has a pending correction. You can review that correction or go back."
 msgstr "This entity already has a pending correction. You can review that correction or go back."
 
-#. placeholder {0}: formatMinuteCount(props.resetSession.keyExpiresMinutes)
-#: src/view/auth/reset_password/index.tsx
-msgid "This is valid for {0}."
-msgstr "This is valid for {0}."
-
 #: src/component/route.tsx
 msgid "This page requires an authenticated account."
 msgstr "This page requires an authenticated account."
@@ -2607,6 +2653,7 @@ msgstr "Users"
 msgid "Verification code"
 msgstr "Verification code"
 
+#: src/domain/auth/schema.ts
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Verification code must be 6 digits"
 msgstr "Verification code must be 6 digits"
@@ -2668,10 +2715,6 @@ msgstr "Write something about you."
 msgid "Year"
 msgstr "Year"
 
-#: src/view/auth/reset_password/success.tsx
-msgid "You can now sign in with your new password."
-msgstr "You can now sign in with your new password."
-
 #: src/view/user/Profile.tsx
 msgid "You haven't created any collections yet"
 msgstr "You haven't created any collections yet"
@@ -2685,12 +2728,12 @@ msgid "Your correction to {target} was {actionText}."
 msgstr "Your correction to {target} was {actionText}."
 
 #: src/view/auth/reset_password/success.tsx
-msgid "Your password has been updated successfully."
-msgstr "Your password has been updated successfully."
+msgid "Your password has been updated successfully. You can now sign in with your new password"
+msgstr "Your password has been updated successfully. You can now sign in with your new password"
 
 #: src/view/auth/reset_password/forgot_password.tsx
-msgid "Your reset session is no longer valid. Verify a new code to continue."
-msgstr "Your reset session is no longer valid. Verify a new code to continue."
+msgid "Your reset session is no longer valid. Verify a new code to continue"
+msgstr "Your reset session is no longer valid. Verify a new code to continue"
 
 #: src/component/Footer/index.tsx
 msgid "Zulip"
