@@ -256,8 +256,6 @@ pub enum ImageQueueStatus {
     Rejected,
     #[sea_orm(string_value = "Cancelled")]
     Cancelled,
-    #[sea_orm(string_value = "Reverted")]
-    Reverted,
 }
 #[derive(
     Debug,
@@ -342,8 +340,6 @@ pub enum NotificationEventType {
     ImageQueueApproved,
     #[sea_orm(string_value = "ImageQueueRejected")]
     ImageQueueRejected,
-    #[sea_orm(string_value = "ImageQueueReverted")]
-    ImageQueueReverted,
     #[sea_orm(string_value = "AccountRoleChanged")]
     AccountRoleChanged,
 }

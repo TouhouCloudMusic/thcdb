@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro"
 import { Plural, Trans, useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
@@ -17,6 +18,7 @@ import { Intersperse } from "~/component/data/Intersperse"
 import type {
 	CollectionReference,
 	EntityMeta,
+	ImageQueueModerationAction,
 	NotificationItem,
 	UserSummary,
 } from "~/hey-api"
@@ -407,6 +409,11 @@ function collectionItemAddedContent(
 	)
 }
 
+const IMAGE_QUEUE_MODERATION_ACTION_LABELS = {
+	Approved: msg`approved`,
+	Rejected: msg`rejected`,
+} satisfies Record<ImageQueueModerationAction, ReturnType<typeof msg>>
+
 function imageQueueModeratedContent(
 	body: NotificationBodyOfKind<"ImageQueueModerated">,
 	onOpen: () => void,
@@ -420,12 +427,7 @@ function imageQueueModeratedContent(
 	)
 	const imageTypeText =
 		body.image_type === "Profile" ? t`profile image` : t`cover art`
-	const actionText =
-		body.action === "Approved"
-			? t`approved`
-			: body.action === "Rejected"
-				? t`rejected`
-				: t`reverted`
+	const actionText = t(IMAGE_QUEUE_MODERATION_ACTION_LABELS[body.action])
 
 	return (
 		<Trans>

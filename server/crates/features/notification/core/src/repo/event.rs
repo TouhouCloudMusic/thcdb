@@ -64,9 +64,6 @@ impl CreateNotificationsCommand {
                 ImageQueueModerationAction::Rejected => {
                     NotificationEventType::ImageQueueRejected
                 }
-                ImageQueueModerationAction::Reverted => {
-                    NotificationEventType::ImageQueueReverted
-                }
             },
             Self::AccountRoleChanged { .. } => {
                 NotificationEventType::AccountRoleChanged
@@ -151,7 +148,6 @@ impl CreateNotificationsCommand {
                 let action = match action {
                     ImageQueueModerationAction::Approved => "approved",
                     ImageQueueModerationAction::Rejected => "rejected",
-                    ImageQueueModerationAction::Reverted => "reverted",
                 };
                 Some(format!(
                     "notification:v1:kind=image_queue_moderated:queue={image_queue_id}:action={action}"

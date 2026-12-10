@@ -58,7 +58,6 @@ const statusColors = {
 	Approved: statusStyles.approved,
 	Rejected: statusStyles.rejected,
 	Cancelled: statusStyles.inactive,
-	Reverted: statusStyles.inactive,
 }
 
 function StatusDot(props: { status: ImageQueueStatus }) {

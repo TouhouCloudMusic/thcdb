@@ -262,7 +262,7 @@ const MOCK_NOTIFICATIONS = [
 				name: "Touhou 17",
 			},
 			image_type: "Cover",
-			action: "Reverted",
+			action: "Rejected",
 		},
 
 		is_unread: false,

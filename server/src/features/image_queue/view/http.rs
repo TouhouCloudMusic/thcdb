@@ -34,8 +34,6 @@ struct UserImageQueueItem {
     created_at: chrono::DateTime<chrono::FixedOffset>,
     handled_at: Option<chrono::DateTime<chrono::FixedOffset>>,
     handled_by: Option<UserSummary>,
-    reverted_at: Option<chrono::DateTime<chrono::FixedOffset>>,
-    reverted_by: Option<UserSummary>,
 }
 
 impl UserImageQueueItem {
@@ -44,7 +42,6 @@ impl UserImageQueueItem {
         image_url: Option<String>,
         target: Option<ImageQueueListTarget>,
         handled_by: Option<UserSummary>,
-        reverted_by: Option<UserSummary>,
     ) -> Self {
         Self {
             id: model.id,
@@ -55,8 +52,6 @@ impl UserImageQueueItem {
             created_at: model.created_at,
             handled_at: model.handled_at,
             handled_by,
-            reverted_at: model.reverted_at,
-            reverted_by,
         }
     }
 }
@@ -115,8 +110,7 @@ async fn load_user_image_queue(
     let user_ids = paginated
         .items
         .iter()
-        .flat_map(|model| [model.handled_by, model.reverted_by])
-        .flatten()
+        .filter_map(|model| model.handled_by)
         .collect::<Vec<_>>();
     let users = load_users(&repo.conn, user_ids)
         .await
@@ -126,23 +120,15 @@ async fn load_user_image_queue(
         .items
         .into_iter()
         .map(|model| {
-            let resolve_user = |user_id| {
+            let handled_by = model.handled_by.map(|user_id| {
                 users
                     .get(&user_id)
                     .cloned()
                     .unwrap_or_else(|| UserSummary::unknown(user_id))
-            };
-            let handled_by = model.handled_by.map(resolve_user);
-            let reverted_by = model.reverted_by.map(resolve_user);
+            });
             let (image_url, target) = metadata.take(&model);
 
-            UserImageQueueItem::new(
-                &model,
-                image_url,
-                target,
-                handled_by,
-                reverted_by,
-            )
+            UserImageQueueItem::new(&model, image_url, target, handled_by)
         })
         .collect();
 

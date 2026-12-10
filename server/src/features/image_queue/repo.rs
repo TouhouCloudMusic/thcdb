@@ -47,8 +47,6 @@ impl IntoActiveModel<db::ActiveModel> for NewImageQueue {
             status: NotSet,
             handled_at: NotSet,
             handled_by: NotSet,
-            reverted_at: NotSet,
-            reverted_by: NotSet,
             created_at: NotSet,
             created_by: Set(self.created_by),
             description: Set(Some(self.description.into())),

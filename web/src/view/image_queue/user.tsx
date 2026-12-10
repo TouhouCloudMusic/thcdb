@@ -42,13 +42,9 @@ type UserImageQueueItem = CursorResponseUserImageQueueItem["items"][number]
 
 function HistoryQueueRow(props: { item: UserImageQueueItem }) {
 	const { t } = useLingui()
-	const reverted = () => props.item.status === "Reverted"
 	const reviewerLabel = () => {
-		const reviewer = reverted()
-			? props.item.reverted_by?.name
-			: props.item.handled_by?.name
-		if (!reviewer) return
-		return reverted() ? t`Reverted by ${reviewer}` : t`Handled by ${reviewer}`
+		const reviewer = props.item.handled_by?.name
+		if (reviewer) return t`Handled by ${reviewer}`
 	}
 
 	return (
@@ -72,7 +68,7 @@ function HistoryQueueRow(props: { item: UserImageQueueItem }) {
 					</span>
 				)}
 			</Show>
-			<Show when={reverted() ? props.item.reverted_at : props.item.handled_at}>
+			<Show when={props.item.handled_at}>
 				{(date) => (
 					<ImageQueueDate
 						value={date()}

@@ -18,7 +18,6 @@ const statusSearchValues = {
 	Approved: "approved",
 	Rejected: "rejected",
 	Cancelled: "cancelled",
-	Reverted: "reverted",
 } as const
 
 const searchSchema = v.object({

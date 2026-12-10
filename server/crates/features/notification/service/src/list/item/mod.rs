@@ -270,13 +270,6 @@ impl ParsedBody {
                     action: ImageQueueModerationAction::Rejected,
                 }
             }
-            (Aggregate::ImageQueueModerated, Event::ImageQueueReverted) => {
-                Self::ImageQueueModerated {
-                    actor_id,
-                    image_queue_id: queue_id.expect(IMAGE_QUEUE_REF),
-                    action: ImageQueueModerationAction::Reverted,
-                }
-            }
             (Aggregate::AccountRoleChanged, Event::AccountRoleChanged) => {
                 require_recipient_reference(target_user_id, recipient_id)?;
                 Self::AccountRoleChanged {

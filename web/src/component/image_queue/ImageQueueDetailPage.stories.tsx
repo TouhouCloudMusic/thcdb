@@ -31,7 +31,7 @@ const COMMENTS = createMockEntityComments()
 const STORY_ENTRIES = [
 	createStoryEntry({
 		id: 205,
-		nextId: 204,
+		nextId: 203,
 		status: "Pending",
 		createdAt: "2026-03-16T09:15:00.000Z",
 		description: "The scan includes the complete front cover.",
@@ -56,38 +56,8 @@ const STORY_ENTRIES = [
 		},
 	}),
 	createStoryEntry({
-		id: 204,
-		previousId: 205,
-		nextId: 203,
-		status: "Reverted",
-		createdAt: "2026-03-14T02:10:00.000Z",
-		createdBy: {
-			id: 120,
-			name: "Maribel Hearn",
-		},
-		handledAt: "2026-03-14T08:25:00.000Z",
-		handledBy: STORY_REVIEWER,
-		revertedAt: "2026-03-15T03:45:00.000Z",
-		revertedBy: STORY_REVIEWER,
-		image: {
-			id: 804,
-			url: "/img/logo.png",
-			uploaded_at: "2026-03-14T02:10:00.000Z",
-			uploaded_by: {
-				id: 120,
-				name: "Maribel Hearn",
-			},
-		},
-		target: {
-			kind: "artist",
-			id: 44,
-			name: "Maribel Hearn",
-			current_image_url: "/avatar.png",
-		},
-	}),
-	createStoryEntry({
 		id: 203,
-		previousId: 204,
+		previousId: 205,
 		nextId: 202,
 		status: "Pending",
 		createdAt: "2026-03-15T12:20:00.000Z",
@@ -161,7 +131,7 @@ const STORY_ENTRIES = [
 	}),
 ] satisfies StoryEntry[]
 
-const STATUS_OPTIONS = ["Pending", "Approved", "Rejected", "Reverted"] as const
+const STATUS_OPTIONS = ["Pending", "Approved", "Rejected"] as const
 
 type StoryStatus = (typeof STATUS_OPTIONS)[number]
 
@@ -179,8 +149,6 @@ type StoryEntrySeed = {
 	createdBy: UserSummary
 	handledAt?: string | null
 	handledBy?: UserSummary | null
-	revertedAt?: string | null
-	revertedBy?: UserSummary | null
 	image: ImageQueueDetail["image"]
 	target: ImageQueueDetail["target"]
 }
@@ -203,8 +171,6 @@ function createStoryEntry(seed: StoryEntrySeed): StoryEntry {
 			created_by: seed.createdBy,
 			handled_at: seed.handledAt ?? null,
 			handled_by: seed.handledBy ?? null,
-			reverted_at: seed.revertedAt ?? null,
-			reverted_by: seed.revertedBy ?? null,
 			image: seed.image,
 			target: seed.target,
 			is_subscribed: false,
@@ -226,9 +192,6 @@ function getInitialEntryId(status: StoryStatus) {
 		}
 		case "Rejected": {
 			return 201
-		}
-		case "Reverted": {
-			return 204
 		}
 	}
 }

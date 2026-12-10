@@ -19,7 +19,6 @@ pub enum NotificationEventType {
     CollectionItemAdded,
     ImageQueueApproved,
     ImageQueueRejected,
-    ImageQueueReverted,
     AccountRoleChanged,
 }
 
@@ -37,7 +36,6 @@ pub enum CorrectionModerationAction {
 pub enum ImageQueueModerationAction {
     Approved,
     Rejected,
-    Reverted,
 }
 
 impl From<NotificationEventType> for DbNotificationEventType {
@@ -66,9 +64,6 @@ impl From<NotificationEventType> for DbNotificationEventType {
             }
             NotificationEventType::ImageQueueRejected => {
                 Self::ImageQueueRejected
-            }
-            NotificationEventType::ImageQueueReverted => {
-                Self::ImageQueueReverted
             }
             NotificationEventType::AccountRoleChanged => {
                 Self::AccountRoleChanged
@@ -105,9 +100,6 @@ impl From<DbNotificationEventType> for NotificationEventType {
             }
             DbNotificationEventType::ImageQueueRejected => {
                 Self::ImageQueueRejected
-            }
-            DbNotificationEventType::ImageQueueReverted => {
-                Self::ImageQueueReverted
             }
             DbNotificationEventType::AccountRoleChanged => {
                 Self::AccountRoleChanged

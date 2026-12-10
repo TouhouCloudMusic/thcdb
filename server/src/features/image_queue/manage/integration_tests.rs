@@ -38,8 +38,6 @@ async fn insert_pending_queue(
         status: Set(ImageQueueStatus::Pending),
         handled_at: Set(None),
         handled_by: Set(None),
-        reverted_at: Set(None),
-        reverted_by: Set(None),
         created_at: NotSet,
         created_by: Set(user_id),
         description: NotSet,
