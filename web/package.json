@@ -13,7 +13,7 @@
 	},
 	"dependencies": {
 		"@formisch/solid": "^1.1.0",
-		"@kobalte/core": "^0.13.14",
+		"@kobalte/core": "^0.13.15",
 		"@lingui/core": "6.12.0",
 		"@lingui/solid": "6.12.0",
 		"@shikijs/transformers": "^3.21.0",
