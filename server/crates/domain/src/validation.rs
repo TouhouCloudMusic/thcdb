@@ -32,7 +32,7 @@ where
 
     fn len_check(self) -> Result<Self, InvalidLen<Self>> {
         let len = self.len();
-        if Self::MIN <= len || len <= Self::MAX {
+        if Self::MIN <= len && len <= Self::MAX {
             Ok(self)
         } else {
             Err(InvalidLen { received: len })

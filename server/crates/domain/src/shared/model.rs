@@ -64,15 +64,20 @@ impl From<(NaiveDate, DatePrecision)> for DateWithPrecision {
 }
 
 #[derive(Debug, Clone, Display, Into, Deserialize, ToSchema)]
+#[serde(try_from = "String")]
 pub struct EntityIdent(String);
 
 impl EntityIdent {
     pub fn try_new(val: impl Into<String>) -> Result<Self, InvalidLen<Self>> {
-        fn inner(val: String) -> Result<EntityIdent, InvalidLen<EntityIdent>> {
-            EntityIdent(val).len_check()
-        }
+        Self::try_from(val.into())
+    }
+}
 
-        inner(val.into())
+impl TryFrom<String> for EntityIdent {
+    type Error = InvalidLen<Self>;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self(value).len_check()
     }
 }
 
@@ -80,7 +85,7 @@ impl Len for EntityIdent {
     type Unit = usize;
 
     fn len(&self) -> Self::Unit {
-        self.0.len()
+        self.0.encode_utf16().count()
     }
 }
 
@@ -203,5 +208,26 @@ impl Location {
                 city: None,
             }
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::Deserialize;
+    use serde::de::value::{Error, StrDeserializer};
+
+    use super::EntityIdent;
+
+    #[test]
+    fn entity_names_and_titles_must_contain_1_to_128_utf16_code_units() {
+        for (value, valid) in [
+            (String::new(), false),
+            ("曲".to_owned(), true),
+            ("🎵".repeat(64), true),
+            (format!("{}曲", "🎵".repeat(64)), false),
+        ] {
+            let input = StrDeserializer::<Error>::new(&value);
+            assert_eq!(EntityIdent::deserialize(input).is_ok(), valid);
+        }
     }
 }
