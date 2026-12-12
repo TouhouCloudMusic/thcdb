@@ -40,6 +40,8 @@ pub struct NewSongCredit {
 
 #[derive(Debug, Display, derive_more::Error)]
 pub enum ValidationError {
+    #[display("Song artist IDs must be unique")]
+    DuplicateArtist,
     #[display("Song relation cannot target the same song")]
     SelfRelation,
     #[display("Song relation cannot be duplicated")]
@@ -63,6 +65,15 @@ impl NewSong {
         &self,
         song_id: Option<i32>,
     ) -> Result<(), ValidationError> {
+        if let Some(artists) = &self.artists {
+            let mut artists_seen = BTreeSet::new();
+            for &artist_id in artists {
+                if !artists_seen.insert(artist_id) {
+                    return Err(DuplicateArtist);
+                }
+            }
+        }
+
         let Some(relations) = self.relations.as_ref() else {
             return Ok(());
         };
@@ -109,6 +120,21 @@ mod tests {
                 relations,
                 links: None,
             })
+        }
+
+        #[test]
+        fn artist_ids_must_be_unique_even_without_relations() -> Result<()> {
+            let mut song = new_song(None)?;
+            song.artists = Some(vec![7, 8]);
+            song.validate(None)?;
+            song.validate(Some(10))?;
+
+            song.artists = Some(vec![7, 8, 7]);
+            for song_id in [None, Some(10)] {
+                assert!(matches!(song.validate(song_id), Err(DuplicateArtist)));
+            }
+
+            Ok(())
         }
 
         #[test]
