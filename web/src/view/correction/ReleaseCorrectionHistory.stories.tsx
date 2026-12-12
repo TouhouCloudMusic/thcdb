@@ -132,48 +132,41 @@ const groupedTracks = CRADLE_RELEASE.tracks.map((track) => ({
 const releaseChanges: Record<number, CorrectionDiff["changes"]> = {
 	104: [17, 18, 19].map((index) => ({
 		path: `credits[${index}]`,
-		before: null,
-		after: JSON.stringify(CRADLE_RELEASE.credits[index], null, 2),
+		after: CRADLE_RELEASE.credits[index],
 	})),
 	98: [
 		{
 			path: "catalog_nums",
-			before: "[]",
-			after: JSON.stringify(CRADLE_RELEASE.catalog_nums, null, 2),
+			before: [],
+			after: CRADLE_RELEASE.catalog_nums,
 		},
 		{
 			path: "links",
-			before: JSON.stringify(CRADLE_RELEASE.links.slice(1), null, 2),
-			after: JSON.stringify(CRADLE_RELEASE.links, null, 2),
+			before: CRADLE_RELEASE.links.slice(1),
+			after: CRADLE_RELEASE.links,
 		},
 	],
 	90: [
 		{
 			path: "discs",
-			before: "[]",
-			after: JSON.stringify(
-				CRADLE_RELEASE.discs.map(({ id, name }) => ({ id, name })),
-				null,
-				2,
-			),
+			before: [],
+			after: CRADLE_RELEASE.discs.map(({ id, name }) => ({ id, name })),
 		},
 		{
 			path: "tracks",
-			before: JSON.stringify(originalTracks, null, 2),
-			after: JSON.stringify(groupedTracks, null, 2),
+			before: originalTracks,
+			after: groupedTracks,
 		},
 	],
 	82: [
-		{ path: "title", before: null, after: CRADLE_RELEASE.title },
+		{ path: "title", after: CRADLE_RELEASE.title },
 		{
 			path: "tracks",
-			before: null,
-			after: JSON.stringify(originalTracks, null, 2),
+			after: originalTracks,
 		},
 		{
 			path: "events",
-			before: null,
-			after: JSON.stringify(CRADLE_RELEASE.events, null, 2),
+			after: CRADLE_RELEASE.events,
 		},
 	],
 }

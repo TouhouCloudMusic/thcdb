@@ -3,6 +3,7 @@
 use chrono::{DateTime, FixedOffset};
 use entity::enums::{CorrectionStatus, CorrectionType, EntityType};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::features::user::User;
@@ -105,8 +106,10 @@ where
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct CorrectionDiffEntry {
     pub path: String,
-    pub before: Option<String>,
-    pub after: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<Value>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]

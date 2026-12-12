@@ -396,7 +396,7 @@ const DIFF_TONE = {
 
 type DiffValueProps = {
 	label: string
-	value?: string | null
+	value: CorrectionDiffEntry["before" | "after"]
 	variant: "before" | "after"
 }
 
@@ -415,7 +415,9 @@ function DiffValue(props: DiffValueProps) {
 					styles.fieldChild,
 				)}
 			>
-				{props.value ?? t`None`}
+				{props.value === undefined
+					? t`None`
+					: JSON.stringify(props.value, null, 2)}
 			</pre>
 		</div>
 	)

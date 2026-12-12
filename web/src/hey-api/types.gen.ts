@@ -187,8 +187,8 @@ export type CorrectionDiff = {
 
 export type CorrectionDiffEntry = {
 	path: string
-	before?: string | null
-	after?: string | null
+	before?: unknown
+	after?: unknown
 }
 
 export type CorrectionHistoryItem = {

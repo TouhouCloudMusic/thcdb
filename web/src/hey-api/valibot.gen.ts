@@ -182,8 +182,8 @@ export const vCorrectionDecision = v.picklist(["Approve", "Reject"])
 
 export const vCorrectionDiffEntry = v.object({
 	path: v.string(),
-	before: v.nullish(v.string()),
-	after: v.nullish(v.string()),
+	before: v.optional(v.unknown()),
+	after: v.optional(v.unknown()),
 })
 
 export const vCorrectionModerationAction = v.picklist(["Approved", "Rejected"])
