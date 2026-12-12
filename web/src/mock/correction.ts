@@ -42,8 +42,8 @@ function createMockHistoryItem(
 
 function createDiffEntry(
 	path: string,
-	before: string | null,
-	after: string | null,
+	before: CorrectionDiffEntry["before"],
+	after: CorrectionDiffEntry["after"],
 ): CorrectionDiffEntry {
 	return {
 		path,
@@ -130,8 +130,8 @@ export const MOCK_CORRECTION_DIFF: CorrectionDiff = {
 		createDiffEntry("localized_names[ja]", "ZUN", "上海アリス幻樂団"),
 		createDiffEntry(
 			"links",
-			'["https://example.com"]',
-			'["https://example.com", "https://twitter.com/placeholder"]',
+			["https://example.com"],
+			["https://example.com", "https://twitter.com/placeholder"],
 		),
 		createDiffEntry("profile_image_url", "/avatar.png", "/artist/zun.png"),
 	],
@@ -158,13 +158,12 @@ const MOCK_COMPARE_DIFF_90: CorrectionDiff = {
 	target_correction_id: MOCK_CORRECTION_ID,
 	target_history_id: 5012,
 	changes: [
-		createDiffEntry("name", null, "ZUN (Team Shanghai Alice)"),
+		{ path: "name", after: "ZUN (Team Shanghai Alice)" },
 		createDiffEntry("profile_image_url", null, "/artist/zun.png"),
-		createDiffEntry(
-			"links",
-			null,
-			'["https://example.com", "https://twitter.com/placeholder"]',
-		),
+		{
+			path: "links",
+			after: ["https://example.com", "https://twitter.com/placeholder"],
+		},
 	],
 }
 

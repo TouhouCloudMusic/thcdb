@@ -231,18 +231,15 @@ const APPROVED_CREATE: MockScenarioData = {
 		changes: [
 			{
 				path: "name",
-				before: null,
 				after: "ZUN (Team Shanghai Alice)",
 			},
 			{
 				path: "localized_names[ja]",
-				before: null,
 				after: "上海アリス幻樂団",
 			},
 			{
 				path: "links",
-				before: null,
-				after: '["https://example.com", "https://twitter.com/placeholder"]',
+				after: ["https://example.com", "https://twitter.com/placeholder"],
 			},
 		],
 	},
@@ -276,17 +273,14 @@ const REJECTED_DELETE: MockScenarioData = {
 			{
 				path: "name",
 				before: "ZUN (Team Shanghai Alice)",
-				after: null,
 			},
 			{
 				path: "profile_image_url",
 				before: "/artist/zun.png",
-				after: null,
 			},
 			{
 				path: "links",
-				before: '["https://example.com", "https://twitter.com/placeholder"]',
-				after: null,
+				before: ["https://example.com", "https://twitter.com/placeholder"],
 			},
 		],
 	},

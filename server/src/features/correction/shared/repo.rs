@@ -188,43 +188,12 @@ fn diff_walk(
                 diff_walk(&next, before_map.get(key), after_map.get(key), out);
             }
         }
-        (Some(Value::Array(before_arr)), Some(Value::Array(after_arr))) => {
-            if before_arr != after_arr {
-                out.push(CorrectionDiffEntry {
-                    path: format_path(path),
-                    before: Some(value_to_string(&Value::Array(
-                        before_arr.clone(),
-                    ))),
-                    after: Some(value_to_string(&Value::Array(
-                        after_arr.clone(),
-                    ))),
-                });
-            }
-        }
-        (Some(before_val), Some(after_val)) => {
-            if before_val != after_val {
-                out.push(CorrectionDiffEntry {
-                    path: format_path(path),
-                    before: Some(value_to_string(before_val)),
-                    after: Some(value_to_string(after_val)),
-                });
-            }
-        }
-        (Some(before_val), None) => {
-            out.push(CorrectionDiffEntry {
-                path: format_path(path),
-                before: Some(value_to_string(before_val)),
-                after: None,
-            });
-        }
-        (None, Some(after_val)) => {
-            out.push(CorrectionDiffEntry {
-                path: format_path(path),
-                before: None,
-                after: Some(value_to_string(after_val)),
-            });
-        }
-        (None, None) => {}
+        _ if before != after => out.push(CorrectionDiffEntry {
+            path: format_path(path),
+            before: before.cloned(),
+            after: after.cloned(),
+        }),
+        _ => {}
     }
 }
 
@@ -236,11 +205,27 @@ fn format_path(path: &str) -> String {
     }
 }
 
-fn value_to_string(value: &Value) -> String {
-    match value {
-        Value::String(val) => val.clone(),
-        _ => serde_json::to_string_pretty(value)
-            .unwrap_or_else(|_| value.to_string()),
+#[cfg(test)]
+mod diff_tests {
+    use serde_json::json;
+
+    use super::diff_snapshots;
+
+    #[test]
+    fn serialized_changes_distinguish_missing_fields_from_null_and_the_string_null()
+    -> anyhow::Result<()> {
+        let before = json!({"changed": null, "removed": null});
+        let after = json!({"added": null, "changed": "null"});
+
+        assert_eq!(
+            serde_json::to_value(diff_snapshots(&before, &after))?,
+            json!([
+                {"path": "added", "after": null},
+                {"path": "changed", "before": null, "after": "null"},
+                {"path": "removed", "before": null},
+            ]),
+        );
+        Ok(())
     }
 }
 
@@ -258,7 +243,7 @@ mod tests {
     use json_matcher::matches_json;
     use sea_orm::ActiveValue::{NotSet, Set};
     use sea_orm::{ConnectionTrait, EntityTrait};
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::{CorrectionDiffEntry, diff_snapshots, snapshots_for_history};
     use crate::infra::integration_test::fixture::{MockArtist, MockSong};
@@ -465,8 +450,8 @@ mod tests {
             &diff,
             elements_are![pat!(CorrectionDiffEntry {
                 path: "tracks",
-                before: &Some(serde_json::to_string_pretty(&before["tracks"])?),
-                after: &Some(serde_json::to_string_pretty(&after["tracks"])?),
+                before: &Some(before["tracks"].clone()),
+                after: &Some(after["tracks"].clone()),
             })],
         );
 
@@ -524,22 +509,18 @@ mod tests {
         assert_eq!(diff.len(), 1);
         assert_eq!(diff[0].path, "catalog_numbers");
         assert_eq!(
-            serde_json::from_str::<Value>(
-                diff[0].before.as_deref().expect("before value"),
-            )?,
-            json!([{
+            diff[0].before,
+            Some(json!([{
                 "catalog_number": "CAT-001",
                 "label_id": null,
-            }]),
+            }])),
         );
         assert_eq!(
-            serde_json::from_str::<Value>(
-                diff[0].after.as_deref().expect("after value"),
-            )?,
-            json!([{
+            diff[0].after,
+            Some(json!([{
                 "catalog_number": "CAT-001",
                 "label_id": label.id,
-            }]),
+            }])),
         );
 
         Ok(())

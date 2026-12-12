@@ -1865,8 +1865,8 @@ export type components = {
             target_history_id: number;
         };
         CorrectionDiffEntry: {
-            after?: string | null;
-            before?: string | null;
+            after?: unknown;
+            before?: unknown;
             path: string;
         };
         CorrectionHistoryItem: {
