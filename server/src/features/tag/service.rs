@@ -73,6 +73,12 @@ impl Service {
         correction: NewCorrection<NewTag>,
         mode: correction_service::CorrectionUpsertMode,
     ) -> Result<CorrectionSubmitResult, SubmissionError> {
+        if correction.data.has_self_relation(id) {
+            return Err(SubmissionError::Validation(
+                "Tag relation cannot target the same tag".into(),
+            ));
+        }
+
         let tx_repo = self
             .repo
             .begin_tx()
