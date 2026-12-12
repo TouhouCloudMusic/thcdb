@@ -116,7 +116,7 @@ fn validate_tenures(tenures: &[Tenure]) -> Result<(), ValidationError> {
             } = tenure;
 
             match (join_year, leave_year) {
-                (Some(join), Some(leave)) => join > leave,
+                (Some(join), Some(leave)) => join < leave,
                 _ => true,
             }
             .ok_or(InvalidTenure)
@@ -148,6 +148,28 @@ mod tests {
     use serde_json::json;
 
     use super::NewArtist;
+
+    #[test]
+    fn a_single_tenure_must_end_after_the_artist_joins() -> Result<()> {
+        for leave_year in [1999, 2000, 2001] {
+            let artist: NewArtist = serde_json::from_value(json!({
+                "name": "Artist",
+                "artist_type": "Multiple",
+                "memberships": [{
+                    "artist_id": 7,
+                    "roles": [],
+                    "tenure": [{"join_year": 2000, "leave_year": leave_year}]
+                }]
+            }))?;
+            assert!(matches!(
+                (artist.validate(), leave_year),
+                (Ok(()), 2001)
+                    | (Err(super::ValidationError::InvalidTenure), 1999 | 2000)
+            ));
+        }
+
+        Ok(())
+    }
 
     #[test]
     fn unknown_artist_type_takes_precedence_over_invalid_tenure() -> Result<()>
