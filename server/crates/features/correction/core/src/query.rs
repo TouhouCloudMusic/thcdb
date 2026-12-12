@@ -5,7 +5,7 @@ use entity::enums::{CorrectionStatus, EntityType};
 use infra_db::error::{
     BrokenEntityReference, DatabaseFailure, DatabaseResultExt,
 };
-use sea_orm::sea_query::NullOrdering;
+use sea_orm::sea_query::{Expr, Func, NullOrdering};
 use sea_orm::{
     ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, Order,
     QueryFilter, QueryOrder,
@@ -157,8 +157,11 @@ pub async fn list_approved_corrections(
         .filter(Column::EntityId.eq(entity_id))
         .filter(Column::EntityType.eq(entity_type))
         .filter(Column::Status.eq(CorrectionStatus::Approved))
-        .order_by_desc(Column::HandledAt)
-        .order_by_desc(Column::CreatedAt)
+        .order_by_desc(Expr::expr(Func::coalesce([
+            Column::HandledAt.into_expr().into(),
+            Column::CreatedAt.into_expr().into(),
+        ])))
+        .order_by_desc(Column::Id)
         .all(conn)
         .await
 }
