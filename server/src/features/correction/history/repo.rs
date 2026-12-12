@@ -31,6 +31,10 @@ pub(super) async fn load_latest_revision_authors(
             .filter(
                 correction_revision::Column::CorrectionId.is_in(correction_ids),
             )
+            .distinct_on([(
+                correction_revision::Entity,
+                correction_revision::Column::CorrectionId,
+            )])
             .order_by_asc(correction_revision::Column::CorrectionId)
             .order_by_desc(correction_revision::Column::EntityHistoryId)
             .into_tuple::<(i32, String, i32, String)>()
@@ -39,7 +43,8 @@ pub(super) async fn load_latest_revision_authors(
 
         let mut revision_map = HashMap::new();
         for (correction_id, description, author_id, author_name) in revisions {
-            revision_map.entry(correction_id).or_insert(
+            revision_map.insert(
+                correction_id,
                 CorrectionRevisionAuthor {
                     author: UserSummary {
                         id: author_id,
