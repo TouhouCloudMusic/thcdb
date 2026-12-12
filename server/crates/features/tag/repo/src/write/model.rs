@@ -18,3 +18,13 @@ pub struct NewTag {
     pub alt_names: Option<Vec<String>>,
     pub relations: Option<Vec<NewTagRelation>>,
 }
+
+impl NewTag {
+    pub fn has_self_relation(&self, tag_id: i32) -> bool {
+        self.relations.as_ref().is_some_and(|relations| {
+            relations
+                .iter()
+                .any(|relation| relation.related_tag_id == tag_id)
+        })
+    }
+}
