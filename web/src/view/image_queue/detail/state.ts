@@ -5,7 +5,7 @@ import { ArtistQueryOption } from "@thc/query"
 import { produce } from "immer"
 import { createMemo } from "solid-js"
 
-import { showErrorToast } from "~/component/toast"
+import { showToast } from "~/component/toast"
 import { hasUserPermission } from "~/domain/user/authorization"
 import { USER_PERMISSION_NAMES } from "~/domain/user/constants"
 import type {
@@ -102,7 +102,7 @@ export function useImageQueueDetail(entryId: number) {
 			void client.invalidateQueries({ queryKey: detailKey })
 		})
 		const showFailure = user.bindCurrentSession(() => {
-			showErrorToast({ title: t`Failed to update subscription` })
+			showToast({ tone: "error", title: t`Failed to update subscription` })
 		})
 		const response = await subscription
 			.mutateAsync({ path, query: { subscribed } })

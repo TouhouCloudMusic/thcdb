@@ -88,7 +88,7 @@ export function EventInfoPage(props: EventInfoPageProps) {
 						</div>
 						<EventInfoTabs />
 						<EntityCorrectionMetadataSection
-							entityType="event"
+							entityType="Event"
 							entityId={props.event.id}
 							correctionHistory={props.correctionHistory}
 						/>

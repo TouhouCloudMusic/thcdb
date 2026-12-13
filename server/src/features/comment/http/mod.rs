@@ -181,6 +181,8 @@ mod tests {
         .await?;
         let correction = correction::Entity::insert(correction::ActiveModel {
             id: NotSet,
+            author_id: Set(author.id),
+            moderator_id: Set(None),
             status: Set(CorrectionStatus::Pending),
             r#type: Set(CorrectionType::Update),
             entity_type: Set(EntityType::Tag),

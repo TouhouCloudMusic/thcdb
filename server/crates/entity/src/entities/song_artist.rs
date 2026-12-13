@@ -12,6 +12,11 @@ pub struct Model {
     pub song_id: i32,
     #[sea_orm(primary_key, auto_increment = false)]
     pub artist_id: i32,
+    pub position: i32,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub credit_name: Option<String>,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub join_phrase: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

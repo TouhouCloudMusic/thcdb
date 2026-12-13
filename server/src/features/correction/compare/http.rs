@@ -1,4 +1,5 @@
 use axum::extract::{Path, State};
+use sea_orm::{AccessMode, IsolationLevel};
 use serde::Deserialize;
 use utoipa::IntoParams;
 use utoipa_axum::router::OpenApiRouter;
@@ -6,8 +7,7 @@ use utoipa_axum::routes;
 
 use crate::adapter::inbound::rest::AppRouter;
 use crate::adapter::inbound::rest::state::{self, ArcAppState};
-use crate::features::correction::shared::repo as correction_diff;
-use crate::features::correction::{CorrectionDiff, ReadError};
+use crate::features::correction::{CorrectionDiff, ReadError, submission};
 use crate::infra::database::error::DatabaseResultExt;
 use crate::shared::http::api_response::Data;
 
@@ -36,14 +36,22 @@ async fn compare_corrections(
     Path(CompareCorrectionPath { id1, id2 }): Path<CompareCorrectionPath>,
     State(repo): State<state::SeaOrmRepository>,
 ) -> Result<Data<CorrectionDiff>, ReadError> {
-    let Some(left) = correction_core::find_by_id(&repo.conn, id1)
+    let tx = repo
+        .conn
+        .begin_with_config(
+            Some(IsolationLevel::RepeatableRead),
+            Some(AccessMode::ReadOnly),
+        )
+        .await
+        .db_context("begin correction comparison transaction")?;
+    let Some(left) = correction_core::find_by_id(&tx, id1)
         .await
         .db_context("find left correction for comparison")?
     else {
         return Err(ReadError::NotFound("Correction not found"));
     };
 
-    let Some(right) = correction_core::find_by_id(&repo.conn, id2)
+    let Some(right) = correction_core::find_by_id(&tx, id2)
         .await
         .db_context("find right correction for comparison")?
     else {
@@ -58,35 +66,15 @@ async fn compare_corrections(
         ));
     }
 
-    let left_revision = correction_core::latest_revision(&repo.conn, id1)
+    let left_submission = submission::latest(&tx, left.id).await?;
+    let right_submission = submission::latest(&tx, right.id).await?;
+    tx.commit()
         .await
-        .db_context("find left correction revision for comparison")?
-        .ok_or(ReadError::NotFound("Correction revision not found"))?;
+        .db_context("end correction comparison transaction")?;
 
-    let right_revision = correction_core::latest_revision(&repo.conn, id2)
-        .await
-        .db_context("find right correction revision for comparison")?
-        .ok_or(ReadError::NotFound("Correction revision not found"))?;
-
-    let (left_snapshot, right_snapshot) =
-        correction_diff::snapshots_for_history(
-            &repo.conn,
-            left.entity_type,
-            Some(left_revision.entity_history_id),
-            right_revision.entity_history_id,
-        )
-        .await?;
-
-    let changes =
-        correction_diff::diff_snapshots(&left_snapshot, &right_snapshot);
-
-    Ok(Data::from(CorrectionDiff {
-        entity_id: left.entity_id,
-        entity_type: left.entity_type,
-        base_correction_id: Some(left.id),
-        base_history_id: Some(left_revision.entity_history_id),
-        target_correction_id: right.id,
-        target_history_id: right_revision.entity_history_id,
-        changes,
-    }))
+    Ok(Data::from(CorrectionDiff::new(
+        &right,
+        Some(&left_submission),
+        &right_submission,
+    )))
 }

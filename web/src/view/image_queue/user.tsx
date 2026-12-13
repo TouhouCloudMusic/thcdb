@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
 import { createUniqueId, Show } from "solid-js"
 
-import { buttonSizeStyles, buttonStyles } from "~/component/atomic/button"
+import { buttonStyleAttrs } from "~/component/atomic/button"
 import type { CursorResponseUserImageQueueItem } from "~/hey-api"
 import { PageLayout } from "~/layout"
 import { palette } from "~/style/color/palette.stylex"
@@ -118,14 +118,11 @@ export function UserImageQueuePage(props: Props) {
 				<Link
 					to="/image-queue"
 					search={{ status: "pending" }}
-					class={
-						stylex.attrs(
-							buttonStyles.base,
-							buttonStyles.outline,
-							buttonStyles.slate,
-							buttonSizeStyles.sm,
-						).class
-					}
+					{...buttonStyleAttrs({
+						appearance: "outline",
+						tone: "slate",
+						size: "sm",
+					})}
 				>{t`Image Queue`}</Link>
 			</header>
 

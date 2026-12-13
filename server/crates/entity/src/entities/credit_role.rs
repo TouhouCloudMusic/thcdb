@@ -22,35 +22,15 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::artist_membership_role::Entity")]
     ArtistMembershipRole,
-    #[sea_orm(has_many = "super::artist_membership_role_history::Entity")]
-    ArtistMembershipRoleHistory,
-    #[sea_orm(has_many = "super::credit_role_inheritance_history::Entity")]
-    CreditRoleInheritanceHistory,
     #[sea_orm(has_many = "super::release_credit::Entity")]
     ReleaseCredit,
-    #[sea_orm(has_many = "super::release_credit_history::Entity")]
-    ReleaseCreditHistory,
     #[sea_orm(has_many = "super::song_credit::Entity")]
     SongCredit,
-    #[sea_orm(has_many = "super::song_credit_history::Entity")]
-    SongCreditHistory,
 }
 
 impl Related<super::artist_membership_role::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ArtistMembershipRole.def()
-    }
-}
-
-impl Related<super::artist_membership_role_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ArtistMembershipRoleHistory.def()
-    }
-}
-
-impl Related<super::credit_role_inheritance_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::CreditRoleInheritanceHistory.def()
     }
 }
 
@@ -60,21 +40,9 @@ impl Related<super::release_credit::Entity> for Entity {
     }
 }
 
-impl Related<super::release_credit_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseCreditHistory.def()
-    }
-}
-
 impl Related<super::song_credit::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SongCredit.def()
-    }
-}
-
-impl Related<super::song_credit_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SongCreditHistory.def()
     }
 }
 
@@ -85,34 +53,6 @@ impl Related<super::artist_membership::Entity> for Entity {
     fn via() -> Option<RelationDef> {
         Some(
             super::artist_membership_role::Relation::CreditRole
-                .def()
-                .rev(),
-        )
-    }
-}
-
-impl Related<super::artist_membership_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::artist_membership_role_history::Relation::ArtistMembershipHistory
-            .def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(
-            super::artist_membership_role_history::Relation::CreditRole
-                .def()
-                .rev(),
-        )
-    }
-}
-
-impl Related<super::credit_role_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::credit_role_inheritance_history::Relation::CreditRoleHistory
-            .def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(
-            super::credit_role_inheritance_history::Relation::CreditRole
                 .def()
                 .rev(),
         )

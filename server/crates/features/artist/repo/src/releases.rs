@@ -1,49 +1,41 @@
-use domain::shared::{Cursor, CursorResponse, DateWithPrecision};
-use entity::artist::{self};
+use domain::date::DateWithPrecision;
+use domain::pagination::{Cursor, CursorResponse};
 use entity::enums::ReleaseImageType;
 use entity::{
     release, release_artist, release_image, release_track, release_track_artist,
 };
-use infra_db::SeaOrmRepository;
+use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use itertools::{Itertools, izip};
-use libfp::FunctorExt;
 use sea_orm::prelude::*;
-use sea_orm::{ConnectionTrait, QueryOrder, QuerySelect, QueryTrait};
+use sea_orm::{QueryOrder, QuerySelect, QueryTrait};
 use sea_query::{
     Alias, Expr, ExprTrait, NullOrdering, Query, SelectStatement, SimpleExpr,
     all, any,
 };
 
+use crate::credits::load_artist_credits;
 use crate::model::{
-    Appearance, AppearanceQuery, ArtistReleaseArtist, Discography,
-    DiscographyQuery,
+    Appearance, AppearanceQuery, Discography, DiscographyQuery, ReleaseSummary,
 };
-
-pub(crate) struct ArtistReleaseIR {
-    pub(crate) release: release::Model,
-    pub(crate) artists: Vec<artist::Model>,
-    pub(crate) cover_url: Option<String>,
-}
 
 #[infra_db::observe("artist.releases.list_appearances")]
 pub async fn appearance(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     query: AppearanceQuery,
 ) -> Result<CursorResponse<Appearance>, DatabaseError> {
     find_artist_releases(
         appearance_select(query.artist_id),
         query.pagination,
-        &repo.conn,
+        tx,
     )
     .await
-    .map(|x| x.map(Into::into))
     .map_err(Into::into)
 }
 
 #[infra_db::observe("artist.releases.list_discography")]
 pub async fn discography(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     query: DiscographyQuery,
 ) -> Result<CursorResponse<Discography>, DatabaseError> {
     let select = release::Entity::find()
@@ -51,9 +43,8 @@ pub async fn discography(
         .filter(release_artist::Column::ArtistId.eq(query.artist_id))
         .left_join(release_artist::Entity);
 
-    find_artist_releases(select, query.pagination, &repo.conn)
+    find_artist_releases(select, query.pagination, tx)
         .await
-        .map(|x| x.map(Into::into))
         .map_err(Into::into)
 }
 
@@ -61,8 +52,8 @@ pub async fn discography(
 async fn find_artist_releases(
     select: Select<release::Entity>,
     pagination: Cursor,
-    db: &impl ConnectionTrait,
-) -> Result<CursorResponse<ArtistReleaseIR>, DatabaseError> {
+    db: &DatabaseTransaction,
+) -> Result<CursorResponse<ReleaseSummary>, DatabaseError> {
     let mut select = select;
     if pagination.at > 0 {
         select = select
@@ -86,22 +77,34 @@ async fn find_artist_releases(
     let items = hydrate_releases(releases, db).await?;
     let next_cursor = items
         .last()
-        .and_then(|item| has_more.then_some(item.release.id));
+        .and_then(|item| has_more.then_some(item.release_id));
     Ok(CursorResponse { items, next_cursor })
 }
 
 #[infra_db::observe("artist.releases.load_details")]
 pub(crate) async fn hydrate_releases(
     releases: Vec<release::Model>,
-    db: &impl ConnectionTrait,
-) -> Result<Vec<ArtistReleaseIR>, DatabaseError> {
+    db: &DatabaseTransaction,
+) -> Result<Vec<ReleaseSummary>, DatabaseError> {
     let Some(_) = releases.last() else {
         return Ok(Vec::new());
     };
-    let release_artist = releases
-        .load_many_to_many(artist::Entity::find(), release_artist::Entity, db)
+    let mut artists = {
+        let release_ids =
+            releases.iter().map(|release| release.id).collect_vec();
+        load_artist_credits(
+            db,
+            (release_artist::Column::ReleaseId, &release_ids),
+            [
+                release_artist::Column::ArtistId,
+                release_artist::Column::Position,
+                release_artist::Column::CreditName,
+                release_artist::Column::JoinPhrase,
+            ],
+        )
         .await
-        .db_context("load artist release artists")?;
+        .db_context("load artist release artists")?
+    };
     let cover_urls = releases
         .load_many_to_many(
             entity::image::Entity::find()
@@ -117,11 +120,17 @@ pub(crate) async fn hydrate_releases(
         .into_iter()
         .map(|x| x.into_iter().next().map(|image| image.object_key))
         .collect_vec();
-    Ok(izip!(releases, release_artist, cover_urls)
-        .map(|(release, artists, cover_url)| ArtistReleaseIR {
-            release,
-            artists,
+    Ok(izip!(releases, cover_urls)
+        .map(|(release, cover_url)| ReleaseSummary {
+            release_id: release.id,
+            title: release.title,
+            artist: artists.remove(&release.id).unwrap_or_default(),
             cover_url,
+            release_date: DateWithPrecision::from_option(
+                release.release_date,
+                release.release_date_precision,
+            ),
+            release_type: release.release_type,
         })
         .collect_vec())
 }
@@ -193,37 +202,4 @@ pub(crate) fn not_release_artist(artist_id: i32) -> SimpleExpr {
         .filter(release_artist::Column::ArtistId.eq(artist_id))
         .into_query();
     ExprTrait::not(Expr::exists(subquery))
-}
-
-impl From<ArtistReleaseIR> for Discography {
-    fn from(
-        ArtistReleaseIR {
-            release,
-            artists,
-            cover_url,
-        }: ArtistReleaseIR,
-    ) -> Self {
-        let artist = artists.fmap_into();
-        let release_date = DateWithPrecision::from_option(
-            release.release_date,
-            release.release_date_precision,
-        );
-        Self {
-            release_id: release.id,
-            title: release.title,
-            artist,
-            release_date,
-            release_type: release.release_type,
-            cover_url,
-        }
-    }
-}
-
-impl From<artist::Model> for ArtistReleaseArtist {
-    fn from(artist: artist::Model) -> Self {
-        Self {
-            id: artist.id,
-            name: artist.name,
-        }
-    }
 }

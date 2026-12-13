@@ -298,7 +298,7 @@ export function TagInfoPage(props: Props) {
 						</div>
 						<div {...stylex.attrs(pageStyles.fullWidth)}>
 							<EntityCorrectionMetadataSection
-								entityType="tag"
+								entityType="Tag"
 								entityId={props.tag.id}
 								correctionHistory={props.correctionHistory}
 							/>

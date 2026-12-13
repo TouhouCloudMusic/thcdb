@@ -2,8 +2,7 @@
 import { Form, createForm } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { useBlocker } from "@tanstack/solid-router"
-import type { Label } from "@thc/api"
+import { LabelMutation, LabelQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
 import { Show } from "solid-js"
 
@@ -14,7 +13,10 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import { PendingCorrectionBoundary } from "~/view/correction/pendingCorrection"
+import {
+	createEntityFormSubmit,
+	PendingCorrectionBoundary,
+} from "~/view/correction/pendingCorrection"
 
 import { LabelDateFields } from "./comp/LabelDateFields"
 import { LabelFormDesc } from "./comp/LabelFormDesc"
@@ -23,7 +25,7 @@ import { LabelLocalizedNamesField } from "./comp/LabelLocalizedNamesField"
 import { LabelNameField } from "./comp/LabelNameField"
 import { LabelFormProvider } from "./context"
 import { toLabelFormInitValue } from "./hook/init"
-import { createLabelFormSubmission } from "./hook/submit"
+import type { LabelFormProps as Props } from "./hook/init"
 import { LabelFormSchema } from "./schema"
 
 const styles = stylex.create({
@@ -52,14 +54,6 @@ const styles = stylex.create({
 	},
 })
 
-type Props =
-	| { type: "new" }
-	| {
-			type: "edit"
-			label: Label
-			pendingCorrectionId?: number
-	  }
-
 function PageHeader(props: { type: Props["type"] }) {
 	const { t } = useLingui()
 	return (
@@ -79,10 +73,7 @@ function PageHeader(props: { type: Props["type"] }) {
 }
 
 export function EditLabelPage(props: Props): JSX.Element {
-	const { t } = useLingui()
 	const initialValues = toLabelFormInitValue(props)
-	const { handleSubmit, mutation, pendingCorrectionId } =
-		createLabelFormSubmission(props)
 
 	const form = createForm({
 		schema: LabelFormSchema,
@@ -91,21 +82,18 @@ export function EditLabelPage(props: Props): JSX.Element {
 
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	useBlocker({
-		shouldBlockFn() {
-			if (form.isSubmitted || !form.isDirty) return false
-
-			const stay = confirm(
-				t({
-					message:
-						"Are you sure you want to leave this page? Your changes will be lost.",
-				}),
-			)
-			return !stay
-		},
-	})
-
-	const isSubmitting = () => mutation.isPending || form.isSubmitting
+	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Label",
+			target: props,
+			mutation: LabelMutation.getInstance(),
+			onCreateSuccess(client) {
+				void client.invalidateQueries({
+					queryKey: [LabelQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
+				})
+			},
+		})
 
 	return (
 		<PageLayout styles={styles.page}>
@@ -114,7 +102,7 @@ export function EditLabelPage(props: Props): JSX.Element {
 				<LabelFormProvider
 					value={{
 						get label() {
-							if (props.type === "edit") return props.label
+							if (props.type === "edit") return props.entity
 						},
 						formStore: form,
 					}}

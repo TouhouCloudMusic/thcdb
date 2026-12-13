@@ -1,4 +1,4 @@
-use domain::shared::MessageError;
+use domain::error::MessageError;
 use infra_db::error::DatabaseError;
 use infra_error::BoxedError;
 

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use entity::{artist, release, song, tag, user};
 use infra_db::SeaOrmRepository;
 use infra_db::error::{DatabaseError, DatabaseResultExt};

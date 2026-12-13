@@ -1,5 +1,5 @@
 use axum::extract::State;
-use domain::shared::Language;
+use domain::language::Language;
 use entity::{language, role};
 use itertools::Itertools;
 use libfp::FunctorExt;

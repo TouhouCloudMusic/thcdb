@@ -71,7 +71,33 @@ describe("song relations", () => {
 	beforeEach(async () => loadLocale("en"))
 	afterEach(cleanup)
 
-	it("sorts by release date and keeps unknown dates last in either direction", async () => {
+	it("links artists in credited order and preserves the join phrases", () => {
+		expect.hasAssertions()
+		const song = summary(1, "Arrangement")
+		song.artists = [
+			{ id: 3, name: "Zed", credit_name: "Z", join_phrase: "  feat. " },
+			{ id: 1, name: "A", join_phrase: "" },
+			{ id: 3, name: "Zed", credit_name: "Z2" },
+			{ id: 2, name: "B", join_phrase: "!" },
+		]
+		renderRelations([relation(song, "Derived")])
+
+		const list = screen.getByRole("list", { name: "Relations" })
+		expect(list.textContent).toContain("Z  feat. AZ2, B!")
+		const artistLinks = within(list)
+			.getAllByRole("link")
+			.filter((link) => link.getAttribute("href")?.startsWith("/artist/"))
+		expect(
+			artistLinks.map((link) => [link.textContent, link.getAttribute("href")]),
+		).toStrictEqual([
+			["Z", "/artist/3"],
+			["A", "/artist/1"],
+			["Z2", "/artist/3"],
+			["B", "/artist/2"],
+		])
+	})
+
+	it("keeps the saved order until the reader sorts by release date", async () => {
 		expect.hasAssertions()
 		renderRelations([
 			relation(summary(1, "Unknown date", release(10, null)), "Derived"),
@@ -84,12 +110,19 @@ describe("song relations", () => {
 		])
 
 		expect(visibleSongTitles()).toStrictEqual([
+			"Unknown date",
+			"Later song",
+			"Earlier song",
+			"Unreleased song",
+		])
+		screen.getByRole("button", { name: /^Sort by /u }).focus()
+		await userEvent.keyboard("{ArrowRight}")
+		expect(visibleSongTitles()).toStrictEqual([
 			"Earlier song",
 			"Later song",
 			"Unknown date",
 			"Unreleased song",
 		])
-		screen.getByRole("button", { name: /^Release date /u }).focus()
 		await userEvent.keyboard("{ArrowRight}")
 		expect(visibleSongTitles()).toStrictEqual([
 			"Later song",

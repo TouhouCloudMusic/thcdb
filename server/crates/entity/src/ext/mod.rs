@@ -1,9 +1,7 @@
-mod artist;
 mod impl_enums;
 mod into_active_model;
 mod into_active_value;
 
-mod model_conversion;
 pub mod relation;
 use axum_login::AuthUser;
 // pub use graphql::GqlScalarValue;

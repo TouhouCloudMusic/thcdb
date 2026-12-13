@@ -1,5 +1,5 @@
 use axum::extract::{Path, Query, State};
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use entity::image_queue as image_queue_entity;
 use entity::sea_orm_active_enums::ImageQueueStatus;
 use serde::Serialize;

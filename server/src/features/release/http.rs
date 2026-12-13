@@ -1,20 +1,26 @@
+mod input;
+
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::response::{IntoResponse, Response};
+use axum_extra::extract::WithRejection;
 use axum_typed_multipart::{FieldData, TryFromMultipart, TypedMultipart};
 use constants::REQUEST_BODY_MAX_SIZE;
-use release_repo::write::NewRelease;
+use correction_core::SubmissionRef;
+use release_repo::mutation::NewRelease;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::{find, service};
 use crate::adapter::inbound::rest::state::{self, ArcAppState};
-use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
-use crate::features::correction::service::CorrectionUpsertMode;
+use crate::adapter::inbound::rest::{
+    AppRouter, BadRequestOnJsonDataError, CurrentUser,
+};
 use crate::features::correction::{
-    CorrectionSubmitResult, NewCorrectionRequest, SubmissionError,
+    CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
+    Submission, SubmissionError, UpdateCorrectionRequest,
 };
 use crate::features::image_metadata::CurrentImageMetadata;
 use crate::features::image_queue::description::SubmissionDescription;
@@ -53,9 +59,12 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
 async fn create_release(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    Json(dto): Json<NewCorrectionRequest<NewRelease>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<NewCorrectionRequest<input::ReleaseInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service.create(dto.with_author(user)).await?;
+    let result = service.create(dto.into_correction(user)?).await?;
 
     Ok(Data::from(result))
 }
@@ -64,24 +73,28 @@ async fn create_release(
     post,
     tag = TAG,
     path = "/release/{id}",
-    request_body = NewCorrectionRequest<NewRelease>,
+    request_body = CreateCorrectionRequest<NewRelease>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn update_release(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path(id): Path<i32>,
-    Json(dto): Json<NewCorrectionRequest<NewRelease>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<CreateCorrectionRequest<input::ReleaseInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Create,
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: None,
+        data: NewRelease::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }
@@ -94,24 +107,31 @@ async fn update_release(
         ("id" = i32, Path, description = "Release id"),
         ("correction_id" = i32, Path, description = "Pending correction id"),
     ),
-    request_body = NewCorrectionRequest<NewRelease>,
+    request_body = UpdateCorrectionRequest<NewRelease>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn update_release_pending_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path((id, correction_id)): Path<(i32, i32)>,
-    Json(dto): Json<NewCorrectionRequest<NewRelease>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<UpdateCorrectionRequest<input::ReleaseInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Update { correction_id },
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: Some(SubmissionRef {
+            correction_id,
+            submission_id: dto.submission_id,
+        }),
+        data: NewRelease::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }

@@ -8,6 +8,7 @@ use sea_orm::{ConnectionTrait, DbErr, EntityTrait, IntoActiveModel};
 use sea_query::OnConflict;
 
 pub mod password_reset;
+pub mod release;
 
 static FIXTURE_SUFFIX: AtomicU64 = AtomicU64::new(1);
 

@@ -13,6 +13,7 @@ pub struct Model {
     pub release_id: i32,
     #[sea_orm(column_type = "Text")]
     pub url: String,
+    pub position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

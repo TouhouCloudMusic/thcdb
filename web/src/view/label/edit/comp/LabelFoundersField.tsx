@@ -1,6 +1,8 @@
 import {
+	getDeepErrors,
 	getInput,
 	insert,
+	move,
 	remove,
 	useField,
 	useFieldArray,
@@ -15,6 +17,7 @@ import { For } from "solid-js"
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { ArtistSearchDialog } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
 import { formStyles } from "~/style/primitives"
@@ -48,7 +51,7 @@ const styles = stylex.create({
 const rowStyles = stylex.create({
 	founder: {
 		display: "grid",
-		gridTemplateColumns: "1fr auto",
+		gridTemplateColumns: "minmax(0,1fr) auto auto",
 		alignItems: "center",
 		gap: px[8],
 	},
@@ -69,7 +72,7 @@ type Props = {
 	styles?: StyleXStyles
 }
 
-function FounderRow(props: { index: number }) {
+function FounderRow(props: { index: number; count: number }) {
 	const { formStore } = useLabelForm()
 
 	const field = useField(formStore, () => ({
@@ -90,9 +93,13 @@ function FounderRow(props: { index: number }) {
 				</span>
 				<span {...stylex.attrs(rowStyles.founderId)}>#{field.input?.id}</span>
 			</div>
-			<For each={field.errors}>
-				{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
-			</For>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(formStore, { path: ["data", "founders"], from, to })
+				}
+			/>
 			<Button
 				onClick={removeFounder}
 				appearance="ghost"
@@ -138,13 +145,20 @@ export function LabelFoundersField(props: Props) {
 					filter={isAvailableArtist}
 				/>
 			</div>
-			<FormComp.ErrorList errors={founderArray.errors} />
 			<ul {...stylex.attrs(styles.list)}>
+				<FormComp.ErrorList
+					errors={getDeepErrors(formStore, { path: founderArray.path })}
+				/>
 				<For
 					each={founderArray.items}
 					fallback={<FieldArrayFallback />}
 				>
-					{(_, index) => <FounderRow index={index()} />}
+					{(_, index) => (
+						<FounderRow
+							index={index()}
+							count={founderArray.items.length}
+						/>
+					)}
 				</For>
 			</ul>
 		</div>

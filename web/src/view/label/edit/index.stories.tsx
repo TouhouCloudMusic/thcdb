@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite"
 import { withStoryApi } from "~/storybook/api"
 import { withEntityDetailStoryState } from "~/storybook/entityDetail"
 import { StoryLayout, withStoryRouter } from "~/utils/adapter/storybook"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 
 import { EditLabelPage } from "."
 
@@ -20,6 +21,21 @@ const LABEL: Label = {
 	dissolved_date: null,
 }
 
+const edit = mockCorrectionEdit({
+	...LABEL,
+	founders: LABEL.founders.map((founder) => founder.id),
+})
+const initialData = {
+	name: LABEL.name,
+	founders: LABEL.founders,
+	localized_names: [],
+	founded_date: {
+		precision: "Month" as const,
+		value: new Date("2008-01-01"),
+	},
+	dissolved_date: undefined,
+	links: [],
+}
 const meta = {
 	title: "View/Label/Edit",
 	component: EditLabelPage,
@@ -31,7 +47,7 @@ const meta = {
 		}),
 	],
 	parameters: { layout: StoryLayout.FullScreen },
-	args: { type: "edit", label: LABEL },
+	args: { type: "edit", entity: LABEL, edit, initialData },
 } satisfies Meta<typeof EditLabelPage>
 
 export default meta

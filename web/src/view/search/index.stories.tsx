@@ -6,6 +6,7 @@ import {
 	createRouter,
 	RouterProvider,
 } from "@tanstack/solid-router"
+import type { ArrayElement } from "@thc/toolkit/types"
 import { createMemo, onCleanup, Show } from "solid-js"
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
@@ -223,8 +224,8 @@ const ENTITIES = [
 const STATES = ["results", "empty", "loading", "no-query"] as const
 
 type StoryProps = {
-	entity: (typeof ENTITIES)[number]
-	state: (typeof STATES)[number]
+	entity: ArrayElement<typeof ENTITIES>
+	state: ArrayElement<typeof STATES>
 }
 
 function renderSearchScenario(scenario: StoryProps) {

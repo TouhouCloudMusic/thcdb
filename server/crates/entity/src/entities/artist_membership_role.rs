@@ -12,6 +12,7 @@ pub struct Model {
     pub membership_id: i32,
     #[sea_orm(primary_key, auto_increment = false)]
     pub role_id: i32,
+    pub position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

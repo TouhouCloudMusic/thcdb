@@ -1,5 +1,6 @@
 import * as v from "valibot"
 
+import { ArtistCredits } from "~/domain/shared/artistCredit"
 import {
 	EntityId,
 	EntityIdent,
@@ -31,26 +32,23 @@ export const NewSongRelation = v.object({
 
 export type NewSongRelation = v.InferInput<typeof NewSongRelation>
 
-const SongRelations = v.pipe(
-	v.array(NewSongRelation),
-	v.check((relations) => {
-		const relationKeys = new Set(
-			relations.map(
-				(relation) =>
-					`${relation.related_song_id}:${relation.direction}:${relation.relation_type}`,
-			),
-		)
-		return relationKeys.size === relations.length
-	}, "Duplicate relation"),
-)
+export const UniqueSongRelations = v.check((relations: NewSongRelation[]) => {
+	const relationKeys = new Set(
+		relations.map(
+			(relation) =>
+				`${relation.related_song_id}:${relation.direction}:${relation.relation_type}`,
+		),
+	)
+	return relationKeys.size === relations.length
+}, "Duplicate relation")
 
 export const NewSong = v.object({
 	title: v.message(EntityIdent, "Title is required and must be non-empty"),
-	artists: v.array(EntityId),
+	artists: ArtistCredits,
 	languages: v.array(v.message(EntityId, "Language not selected")),
 	localized_titles: v.array(NewLocalizedName),
 	credits: v.array(NewSongCredit),
-	relations: SongRelations,
+	relations: v.pipe(v.array(NewSongRelation), UniqueSongRelations),
 	links: v.nullish(v.array(HttpUrl)),
 })
 export type NewSong = v.InferInput<typeof NewSong>

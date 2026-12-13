@@ -1,69 +1,29 @@
-import { Field } from "@formisch/solid"
+import { getErrors, useField } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
-import * as stylex from "@stylexjs/stylex"
-import { Nil } from "@thc/toolkit/data"
-import { For } from "solid-js"
 
-import { InputField } from "~/component/atomic/form/Input"
-import { formStyles } from "~/style/primitives"
-import { px } from "~/style/tokens.stylex"
+import { Location } from "~/component/form/Location"
 
 import { useEventForm } from "../context"
-
-const styles = stylex.create({
-	location: { display: "flex", flexDirection: "column", gap: px[8] },
-	locationFields: { display: "flex", flexWrap: "wrap", gap: px[16] },
-	locationInput: { minWidth: px[192], flex: "1" },
-})
 
 type Props = {
 	styles?: StyleXStyles
 }
 
-type LocationFieldKey = "country" | "province" | "city"
-
-const DESCRIPTORS: { key: LocationFieldKey; label: string }[] = [
-	{ key: "country", label: "Country / Region" },
-	{ key: "province", label: "Province" },
-	{ key: "city", label: "City" },
-]
-
 export function EventLocationField(props: Props) {
 	const { t } = useLingui()
 	const { formStore } = useEventForm()
+	const location = useField(formStore, { path: ["data", "location"] })
 
 	return (
-		<div {...stylex.attrs(styles.location, props.styles)}>
-			<label {...stylex.attrs(formStyles.label)}>{t`Location`}</label>
-			<div {...stylex.attrs(styles.locationFields)}>
-				<For each={DESCRIPTORS}>
-					{(descriptor) => (
-						<Field
-							of={formStore}
-							path={["data", "location", descriptor.key]}
-						>
-							{(field) => (
-								<InputField.Root styles={styles.locationInput}>
-									<InputField.Input
-										{...field.props}
-										value={field.input ?? ""}
-										onInput={(event) =>
-											field.onInput(
-												Nil.filter(Boolean, event.currentTarget.value.trim()),
-											)
-										}
-										placeholder={descriptor.label}
-									/>
-									<InputField.Error>
-										{field.errors ? field.errors[0] : undefined}
-									</InputField.Error>
-								</InputField.Root>
-							)}
-						</Field>
-					)}
-				</For>
-			</div>
-		</div>
+		<Location
+			styles={props.styles}
+			label={t`Location`}
+			value={location.input}
+			setValue={location.onInput}
+			error={(key) =>
+				getErrors(formStore, { path: [...location.path, key] })?.[0]
+			}
+		/>
 	)
 }

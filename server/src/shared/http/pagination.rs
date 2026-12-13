@@ -1,4 +1,4 @@
-use domain::shared::{
+use domain::pagination::{
     Cursor, DEFAULT_LIMIT, MAX_LIMIT, MAX_PAGE, PageResponse, total_pages,
 };
 use serde::Deserialize;

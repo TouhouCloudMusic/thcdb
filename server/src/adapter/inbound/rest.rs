@@ -36,8 +36,8 @@ mod integration_tests;
 #[cfg(all(test, feature = "integration-test"))]
 mod observability_tests;
 
-pub(crate) use extract::AuthRejection;
 pub use extract::CurrentUser;
+pub(crate) use extract::{AuthRejection, BadRequestOnJsonDataError};
 
 struct DefaultErrorResponseModifier;
 
@@ -197,7 +197,7 @@ impl utoipa::Modify for DefaultErrorResponseModifier {
         CorrectionSortField,
         features::release::find::ReleaseSortField,
         SortDirection,
-        domain::shared::NonEmptyString,
+        domain::text::NonEmptyString,
 
         api_response::Error,
     )),
@@ -237,7 +237,7 @@ fn basic_security_requirement() -> utoipa::openapi::security::SecurityRequiremen
         CorrectionSortField,
         features::release::find::ReleaseSortField,
         SortDirection,
-        domain::shared::NonEmptyString,
+        domain::text::NonEmptyString,
 
         api_response::Error,
     )),

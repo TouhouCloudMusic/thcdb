@@ -1,4 +1,4 @@
-import { useField, useFieldArray, insert, remove } from "@formisch/solid"
+import { useField, useFieldArray, insert, move, remove } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
@@ -8,6 +8,7 @@ import { For, Show } from "solid-js"
 import { Button } from "~/component/atomic/button"
 import { InputField } from "~/component/atomic/form/Input"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { LabelSearchDialog } from "~/component/form/SearchDialog"
 import { formStyles } from "~/style/primitives"
 import { colors, px } from "~/style/tokens.stylex"
@@ -17,6 +18,7 @@ import type { ReleaseFormStore } from "./types"
 
 const styles = stylex.create({
 	field: {
+		containerType: "inline-size",
 		display: "flex",
 		minHeight: px[128],
 		flexDirection: "column",
@@ -42,15 +44,26 @@ const styles = stylex.create({
 const rowStyles = stylex.create({
 	item: {
 		display: "grid",
-		gridTemplateColumns: "repeat(2,minmax(0,1fr)) auto auto",
+		gridTemplateColumns: {
+			default: "minmax(0,1fr) auto",
+			"@container (min-width: 28rem)": "repeat(2,minmax(0,1fr)) auto auto auto",
+		},
+		overflowWrap: "anywhere",
 		alignItems: "center",
 		gap: px[8],
 	},
+	catalog: {
+		gridColumn: { default: "1 / -1", "@container (min-width: 28rem)": "auto" },
+	},
 	placeholder: { color: colors.textTertiary },
-	removeButton: { padding: px[8] },
+	removeButton: { justifySelf: "end", padding: px[8] },
 })
 
-function CatalogNumberRow(props: { of: ReleaseFormStore; index: number }) {
+function CatalogNumberRow(props: {
+	of: ReleaseFormStore
+	index: number
+	count: number
+}) {
 	const { t } = useLingui()
 
 	const catalogNumber = useField(
@@ -74,7 +87,7 @@ function CatalogNumberRow(props: { of: ReleaseFormStore; index: number }) {
 
 	return (
 		<li {...stylex.attrs(rowStyles.item)}>
-			<InputField.Root>
+			<InputField.Root styles={rowStyles.catalog}>
 				<InputField.Input
 					{...catalogNumber.props}
 					placeholder={t`Catalog No.`}
@@ -109,6 +122,13 @@ function CatalogNumberRow(props: { of: ReleaseFormStore; index: number }) {
 					<Cross1Icon />
 				</Button.Icon>
 			</Button>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(props.of, { path: ["data", "catalog_nums"], from, to })
+				}
+			/>
 		</li>
 	)
 }
@@ -153,6 +173,7 @@ export function ReleaseCatalogNumbersField(props: {
 						<CatalogNumberRow
 							of={props.of}
 							index={index()}
+							count={catalogNumbers.items.length}
 						/>
 					)}
 				</For>

@@ -32,7 +32,7 @@ export type Artist = {
 	start_location?: Location
 	current_location?: Location
 	/**
-	 * Groups list for individuals, member list for groups,
+	 * The groups an individual belongs to or the members of a group.
 	 */
 	memberships?: Array<Membership>
 }
@@ -40,6 +40,12 @@ export type Artist = {
 export type ArtistCommonFilter = {
 	artist_type?: Array<ArtistType>
 	exclusion?: Array<number>
+}
+
+export type ArtistCredit = {
+	artist_id: number
+	credit_name?: null | NonBlankString
+	join_phrase?: string | null
 }
 
 export type ArtistCreditScope = "all" | "release" | "song"
@@ -63,11 +69,6 @@ export type ArtistListItem = {
 export type ArtistProfileImageFormData = {
 	data: Blob | File
 	description: string
-}
-
-export type ArtistReleaseArtist = {
-	id: number
-	name: string
 }
 
 export type ArtistSongCredit = {
@@ -103,6 +104,11 @@ export type AuthCredential = {
 export type CatalogNumber = {
 	catalog_number: string
 	label?: null | SimpleLabel
+}
+
+export type CatalogNumberInput = {
+	catalog_number: string
+	label_id?: number | null
 }
 
 export type CollectionReference =
@@ -156,7 +162,7 @@ export type CommentPreview =
 
 export type CommentState = "Active" | "Deleted"
 
-export type CorrectionDecision = "Approve" | "Reject"
+export type CorrectionDecision = "Approve" | "Close"
 
 export type CorrectionDetail = {
 	id: number
@@ -167,7 +173,10 @@ export type CorrectionDetail = {
 	entity_name: string
 	created_at: string
 	handled_at?: string | null
-	author: UserSummary
+	users: Array<CorrectionParticipant>
+	latest_submission_id: number
+	proposed_changes: Array<CorrectionDiffEntry>
+	review: null | PendingReview
 	comments: CommentPage
 	/**
 	 * Whether the querist subscribes to this correction. `None` if querist is not signed in.
@@ -179,9 +188,9 @@ export type CorrectionDiff = {
 	entity_id: number
 	entity_type: EntityType
 	base_correction_id?: number | null
-	base_history_id?: number | null
+	base_submission_id?: number | null
 	target_correction_id: number
-	target_history_id: number
+	target_submission_id: number
 	changes: Array<CorrectionDiffEntry>
 }
 
@@ -190,6 +199,31 @@ export type CorrectionDiffEntry = {
 	before?: unknown
 	after?: unknown
 }
+
+export type CorrectionEditData = CorrectionEditMode & {
+	basis: unknown
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CorrectionEditMode =
+	| {
+			kind: "New"
+	  }
+	| {
+			submission: SubmissionRef
+			description: string
+			candidate: unknown
+			kind: "Edit"
+	  }
+	| {
+			submission: SubmissionRef
+			description: string
+			proposed_changes: Array<CorrectionDiffEntry>
+			upstream_changes: Array<CorrectionDiffEntry>
+			kind: "Outdated"
+	  }
 
 export type CorrectionHistoryItem = {
 	id: number
@@ -200,17 +234,26 @@ export type CorrectionHistoryItem = {
 	description: string
 }
 
-export type CorrectionModerationAction = "Approved" | "Rejected"
+export type CorrectionModerationAction = "Approved" | "Closed"
 
-export type CorrectionRevisionSummary = {
-	entity_history_id: number
-	author: UserSummary
-	description: string
+export type CorrectionParticipant = {
+	id: number
+	name: string
+	role: CorrectionRole
 }
+
+export type CorrectionRole = "Author" | "Moderator"
 
 export type CorrectionSortField = "created_at" | "updated_at"
 
-export type CorrectionStatus = "Pending" | "Approved" | "Rejected"
+export type CorrectionStatus = "Pending" | "Approved" | "Closed"
+
+export type CorrectionSubmissionSummary = {
+	submission_id: number
+	submitted_at: string
+	author: UserSummary
+	description: string
+}
 
 export type CorrectionSubmitKind = "Submitted" | "Conflict"
 
@@ -221,6 +264,144 @@ export type CorrectionSubmitResult = {
 }
 
 export type CorrectionType = "Create" | "Update" | "Delete"
+
+export type CreateCorrectionRequestNewArtist = {
+	data: {
+		name: EntityIdent
+		artist_type: ArtistType
+		/**
+		 * List of id of artist aliases
+		 */
+		aliases?: Array<number> | null
+		/**
+		 * Aliases without own page
+		 */
+		text_aliases?: Array<EntityIdent> | null
+		start_date?: null | DateWithPrecision
+		end_date?: null | DateWithPrecision
+		links?: null | Links
+		localized_names?: Array<NewLocalizedName> | null
+		start_location?: null | Location
+		current_location?: null | Location
+		/**
+		 * The groups an individual belongs to or the members of a group.
+		 */
+		memberships?: Array<NewMembership> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CreateCorrectionRequestNewCreditRole = {
+	data: {
+		name: EntityIdent
+		short_description?: string | null
+		description?: string | null
+		super_roles?: Array<number> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CreateCorrectionRequestNewEvent = {
+	data: {
+		name: EntityIdent
+		short_description?: string | null
+		description?: string | null
+		location?: null | Location
+		start_date?: null | DateWithPrecision
+		end_date?: null | DateWithPrecision
+		alternative_names?: Array<EntityIdent> | null
+		links?: null | Links
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CreateCorrectionRequestNewLabel = {
+	data: {
+		name: EntityIdent
+		founded_date?: null | DateWithPrecision
+		dissolved_date?: null | DateWithPrecision
+		founders?: Array<number> | null
+		localized_names?: Array<NewLocalizedName> | null
+		links?: null | Links
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CreateCorrectionRequestNewRelease = {
+	data: {
+		title: EntityIdent
+		release_type: ReleaseType
+		release_date?: null | DateWithPrecision
+		recording_date_start?: null | DateWithPrecision
+		recording_date_end?: null | DateWithPrecision
+		artists: Array<ArtistCredit>
+		catalog_nums: Array<CatalogNumberInput>
+		credits: Array<CreditInput>
+		discs: Array<DiscInput>
+		events: Array<number>
+		localized_titles: Array<NewLocalizedTitle>
+		links: Links
+		tracks: Array<TrackInput>
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CreateCorrectionRequestNewSong = {
+	data: {
+		title: EntityIdent
+		artists?: Array<ArtistCredit> | null
+		credits?: Array<NewSongCredit> | null
+		languages?: Array<number> | null
+		localized_titles?: Array<NewLocalizedName> | null
+		links?: null | Links
+		relations?: Array<NewSongRelation> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CreateCorrectionRequestNewSongLyricsEdit = {
+	data: {
+		content: string
+		is_main: boolean
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
+
+export type CreateCorrectionRequestNewTag = {
+	data: {
+		name: EntityIdent
+		type: TagType
+		short_description?: string | null
+		description?: string | null
+		alt_names?: Array<EntityIdent> | null
+		relations?: Array<NewTagRelation> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+}
 
 export type CreateEntityCommentRequest = {
 	in_reply_to_comment_id?: number | null
@@ -234,14 +415,14 @@ export type CreateUserCollectionItemRequest = {
 	description?: string | null
 }
 
-export type Credit = {
-	release_id: number
-	title: string
-	artist: Array<ArtistReleaseArtist>
-	cover_url?: string | null
-	release_date?: null | DateWithPrecision
-	release_type: ReleaseType
+export type Credit = Discography & {
 	roles: Array<CreditRoleRef>
+}
+
+export type CreditInput = {
+	artist_id: number
+	role_id: number
+	on?: Array<number> | null
 }
 
 export type CreditRole = {
@@ -262,6 +443,13 @@ export type CreditRoleSummary = {
 	short_description: string
 }
 
+export type CreditedArtist = {
+	id: number
+	name: string
+	credit_name?: string | null
+	join_phrase?: string | null
+}
+
 export type CurrentImageMetadata = {
 	uploaded_at: string
 	uploaded_by: UserSummary
@@ -272,7 +460,7 @@ export type CursorResponseDiscography = {
 		release_id: number
 		title: string
 		cover_url?: string | null
-		artist: Array<ArtistReleaseArtist>
+		artist: Array<CreditedArtist>
 		release_date?: null | DateWithPrecision
 		release_type: ReleaseType
 	}>
@@ -341,7 +529,7 @@ export type CursorResponseSearchResultReleaseListItem = {
 			id: number
 			title: string
 			cover_art_url?: string | null
-			artists: Array<SimpleArtist>
+			artists: Array<CreditedArtist>
 			release_type: ReleaseType
 			release_date?: null | DateWithPrecision
 			catalog_numbers: Array<string>
@@ -357,7 +545,7 @@ export type CursorResponseSearchResultSongListing = {
 			id: number
 			title: string
 			cover_art_url?: string | null
-			artists: Array<SimpleArtist>
+			artists: Array<CreditedArtist>
 			releases: Array<ReleaseRef>
 		}
 		matched_name?: string | null
@@ -722,10 +910,20 @@ export type DataCorrectionDiff = {
 		entity_id: number
 		entity_type: EntityType
 		base_correction_id?: number | null
-		base_history_id?: number | null
+		base_submission_id?: number | null
 		target_correction_id: number
-		target_history_id: number
+		target_submission_id: number
 		changes: Array<CorrectionDiffEntry>
+	}
+}
+
+export type DataCorrectionEditData = {
+	status: "Ok"
+	data: CorrectionEditMode & {
+		basis: unknown
+		baseline_snapshot: {
+			[key: string]: unknown
+		}
 	}
 }
 
@@ -772,10 +970,11 @@ export type DataVecCorrectionHistoryItem = {
 	}>
 }
 
-export type DataVecCorrectionRevisionSummary = {
+export type DataVecCorrectionSubmissionSummary = {
 	status: "Ok"
 	data: Array<{
-		entity_history_id: number
+		submission_id: number
+		submitted_at: string
 		author: UserSummary
 		description: string
 	}>
@@ -802,9 +1001,21 @@ export type Disc = {
 	name?: string | null
 }
 
-export type EditSongLyrics = {
-	content: string
-	is_main: boolean
+export type DiscInput = {
+	/**
+	 * The ID of an existing disc on this release, or `None` for a new disc.
+	 */
+	id?: number | null
+	name?: string | null
+}
+
+export type Discography = {
+	release_id: number
+	title: string
+	cover_url?: string | null
+	artist: Array<CreditedArtist>
+	release_date?: null | DateWithPrecision
+	release_type: ReleaseType
 }
 
 export type EditableUserRole = "Moderator"
@@ -818,6 +1029,9 @@ export type EntityCommentTarget =
 	| "correction"
 	| "image-queue"
 
+/**
+ * Nonblank name or title of at most 128 UTF-16 code units.
+ */
 export type EntityIdent = string
 
 export type EntityMeta = {
@@ -986,6 +1200,18 @@ export type InitDiscography = {
 	other: CursorResponseDiscography
 }
 
+export type InvalidMembershipReference =
+	| {
+			artist_id: number
+			reason: "Missing"
+	  }
+	| {
+			artist_id: number
+			expected: ArtistType
+			actual: ArtistType
+			reason: "TypeMismatch"
+	  }
+
 export type Label = {
 	id: number
 	name: string
@@ -1015,6 +1241,8 @@ export type Language = {
 	name: string
 }
 
+export type Links = Array<HttpUrl>
+
 export type LocalizedName = {
 	language: Language
 	name: string
@@ -1026,9 +1254,9 @@ export type LocalizedTitle = {
 }
 
 export type Location = {
-	country?: string | null
-	province?: string | null
-	city?: string | null
+	country?: null | NonBlankString
+	province?: null | NonBlankString
+	city?: null | NonBlankString
 }
 
 export type MarkReadRequest = {
@@ -1063,28 +1291,14 @@ export type NewArtist = {
 	text_aliases?: Array<EntityIdent> | null
 	start_date?: null | DateWithPrecision
 	end_date?: null | DateWithPrecision
-	links?: Array<HttpUrl> | null
+	links?: null | Links
 	localized_names?: Array<NewLocalizedName> | null
 	start_location?: null | Location
 	current_location?: null | Location
 	/**
-	 * Groups list for individuals, member list for groups,
+	 * The groups an individual belongs to or the members of a group.
 	 */
 	memberships?: Array<NewMembership> | null
-}
-
-export type NewCatalogNumber = {
-	catalog_number: string
-	label_id?: number | null
-}
-
-export type NewCorrectionEditSongLyrics = {
-	data: {
-		content: string
-		is_main: boolean
-	}
-	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewArtist = {
@@ -1101,17 +1315,16 @@ export type NewCorrectionNewArtist = {
 		text_aliases?: Array<EntityIdent> | null
 		start_date?: null | DateWithPrecision
 		end_date?: null | DateWithPrecision
-		links?: Array<HttpUrl> | null
+		links?: null | Links
 		localized_names?: Array<NewLocalizedName> | null
 		start_location?: null | Location
 		current_location?: null | Location
 		/**
-		 * Groups list for individuals, member list for groups,
+		 * The groups an individual belongs to or the members of a group.
 		 */
 		memberships?: Array<NewMembership> | null
 	}
 	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewCreditRole = {
@@ -1122,7 +1335,6 @@ export type NewCorrectionNewCreditRole = {
 		super_roles?: Array<number> | null
 	}
 	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewEvent = {
@@ -1133,11 +1345,10 @@ export type NewCorrectionNewEvent = {
 		location?: null | Location
 		start_date?: null | DateWithPrecision
 		end_date?: null | DateWithPrecision
-		alternative_names?: Array<string> | null
-		links?: Array<HttpUrl> | null
+		alternative_names?: Array<EntityIdent> | null
+		links?: null | Links
 	}
 	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewLabel = {
@@ -1147,44 +1358,41 @@ export type NewCorrectionNewLabel = {
 		dissolved_date?: null | DateWithPrecision
 		founders?: Array<number> | null
 		localized_names?: Array<NewLocalizedName> | null
-		links?: Array<HttpUrl> | null
+		links?: null | Links
 	}
 	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewRelease = {
 	data: {
-		title: string
+		title: EntityIdent
 		release_type: ReleaseType
 		release_date?: null | DateWithPrecision
 		recording_date_start?: null | DateWithPrecision
 		recording_date_end?: null | DateWithPrecision
-		artists: Array<number>
-		catalog_nums: Array<NewCatalogNumber>
-		credits: Array<NewCredit>
-		discs: Array<NewDisc>
+		artists: Array<ArtistCredit>
+		catalog_nums: Array<CatalogNumberInput>
+		credits: Array<CreditInput>
+		discs: Array<DiscInput>
 		events: Array<number>
 		localized_titles: Array<NewLocalizedTitle>
-		links: Array<HttpUrl>
-		tracks: Array<NewTrack>
+		links: Links
+		tracks: Array<TrackInput>
 	}
 	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewSong = {
 	data: {
 		title: EntityIdent
-		artists?: Array<number> | null
+		artists?: Array<ArtistCredit> | null
 		credits?: Array<NewSongCredit> | null
 		languages?: Array<number> | null
 		localized_titles?: Array<NewLocalizedName> | null
-		links?: Array<HttpUrl> | null
+		links?: null | Links
 		relations?: Array<NewSongRelation> | null
 	}
 	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewSongLyrics = {
@@ -1195,7 +1403,6 @@ export type NewCorrectionNewSongLyrics = {
 		is_main: boolean
 	}
 	description: string
-	type: CorrectionType
 }
 
 export type NewCorrectionNewTag = {
@@ -1204,17 +1411,10 @@ export type NewCorrectionNewTag = {
 		type: TagType
 		short_description?: string | null
 		description?: string | null
-		alt_names?: Array<string> | null
+		alt_names?: Array<EntityIdent> | null
 		relations?: Array<NewTagRelation> | null
 	}
 	description: string
-	type: CorrectionType
-}
-
-export type NewCredit = {
-	artist_id: number
-	role_id: number
-	on?: Array<number> | null
 }
 
 export type NewCreditRole = {
@@ -1224,10 +1424,6 @@ export type NewCreditRole = {
 	super_roles?: Array<number> | null
 }
 
-export type NewDisc = {
-	name?: string | null
-}
-
 export type NewEvent = {
 	name: EntityIdent
 	short_description?: string | null
@@ -1235,8 +1431,8 @@ export type NewEvent = {
 	location?: null | Location
 	start_date?: null | DateWithPrecision
 	end_date?: null | DateWithPrecision
-	alternative_names?: Array<string> | null
-	links?: Array<HttpUrl> | null
+	alternative_names?: Array<EntityIdent> | null
+	links?: null | Links
 }
 
 export type NewLabel = {
@@ -1245,17 +1441,17 @@ export type NewLabel = {
 	dissolved_date?: null | DateWithPrecision
 	founders?: Array<number> | null
 	localized_names?: Array<NewLocalizedName> | null
-	links?: Array<HttpUrl> | null
+	links?: null | Links
 }
 
 export type NewLocalizedName = {
 	language_id: number
-	name: string
+	name: EntityIdent
 }
 
 export type NewLocalizedTitle = {
 	language_id: number
-	title: string
+	title: EntityIdent
 }
 
 export type NewMembership = {
@@ -1265,28 +1461,28 @@ export type NewMembership = {
 }
 
 export type NewRelease = {
-	title: string
+	title: EntityIdent
 	release_type: ReleaseType
 	release_date?: null | DateWithPrecision
 	recording_date_start?: null | DateWithPrecision
 	recording_date_end?: null | DateWithPrecision
-	artists: Array<number>
-	catalog_nums: Array<NewCatalogNumber>
-	credits: Array<NewCredit>
-	discs: Array<NewDisc>
+	artists: Array<ArtistCredit>
+	catalog_nums: Array<CatalogNumberInput>
+	credits: Array<CreditInput>
+	discs: Array<DiscInput>
 	events: Array<number>
 	localized_titles: Array<NewLocalizedTitle>
-	links: Array<HttpUrl>
-	tracks: Array<NewTrack>
+	links: Links
+	tracks: Array<TrackInput>
 }
 
 export type NewSong = {
 	title: EntityIdent
-	artists?: Array<number> | null
+	artists?: Array<ArtistCredit> | null
 	credits?: Array<NewSongCredit> | null
 	languages?: Array<number> | null
 	localized_titles?: Array<NewLocalizedName> | null
-	links?: Array<HttpUrl> | null
+	links?: null | Links
 	relations?: Array<NewSongRelation> | null
 }
 
@@ -1298,6 +1494,11 @@ export type NewSongCredit = {
 export type NewSongLyrics = {
 	song_id: number
 	language_id: number
+	content: string
+	is_main: boolean
+}
+
+export type NewSongLyricsEdit = {
 	content: string
 	is_main: boolean
 }
@@ -1314,7 +1515,7 @@ export type NewTag = {
 	type: TagType
 	short_description?: string | null
 	description?: string | null
-	alt_names?: Array<string> | null
+	alt_names?: Array<EntityIdent> | null
 	relations?: Array<NewTagRelation> | null
 }
 
@@ -1323,14 +1524,10 @@ export type NewTagRelation = {
 	type: TagRelationType
 }
 
-export type NewTrack = {
-	song_id: number
-	track_number?: string | null
-	display_title?: string | null
-	duration?: number | null
-	disc_index: number
-	artists: Array<number>
-}
+/**
+ * Text containing at least one non-whitespace character.
+ */
+export type NonBlankString = string
 
 export type NonEmptyString = string
 
@@ -1495,7 +1692,7 @@ export type PageResponseReleaseListItem = {
 		id: number
 		title: string
 		cover_art_url?: string | null
-		artists: Array<SimpleArtist>
+		artists: Array<CreditedArtist>
 		release_type: ReleaseType
 		release_date?: null | DateWithPrecision
 		catalog_numbers: Array<string>
@@ -1511,7 +1708,7 @@ export type PageResponseSongListing = {
 		id: number
 		title: string
 		cover_art_url?: string | null
-		artists: Array<SimpleArtist>
+		artists: Array<CreditedArtist>
 		releases: Array<ReleaseRef>
 	}>
 	page: number
@@ -1578,6 +1775,11 @@ export type PageResponseUserSummary = {
 	total_pages: number
 }
 
+export type PendingReview = {
+	upstream_changes: Array<CorrectionDiffEntry>
+	issues: Array<ReviewIssue>
+}
+
 export type Permission =
 	| "correction.manage"
 	| "comment.manage"
@@ -1611,7 +1813,7 @@ export type Release = {
 	recording_date_end?: null | DateWithPrecision
 	cover_art_url?: string | null
 	links?: Array<string>
-	artists?: Array<ReleaseArtist>
+	artists?: Array<CreditedArtist>
 	credits?: Array<ReleaseCredit>
 	catalog_nums?: Array<CatalogNumber>
 	localized_titles?: Array<LocalizedTitle>
@@ -1649,7 +1851,7 @@ export type ReleaseListItem = {
 	id: number
 	title: string
 	cover_art_url?: string | null
-	artists: Array<SimpleArtist>
+	artists: Array<CreditedArtist>
 	release_type: ReleaseType
 	release_date?: null | DateWithPrecision
 	catalog_numbers: Array<string>
@@ -1668,7 +1870,7 @@ export type ReleaseSummary = {
 	release_type: ReleaseType
 	release_date?: null | DateWithPrecision
 	cover_art_url?: string | null
-	artists?: Array<SimpleArtist>
+	artists?: Array<CreditedArtist>
 }
 
 export type ReleaseTrack = {
@@ -1681,7 +1883,7 @@ export type ReleaseTrack = {
 	 */
 	duration?: number | null
 	song: SongRef
-	artists?: Array<ReleaseArtist>
+	artists?: Array<CreditedArtist>
 }
 
 export type ReleaseTrackPosition = {
@@ -1712,6 +1914,11 @@ export type ResendVerificationEmailResponse = {
 
 export type ResetPasswordRequest = {
 	password: string
+}
+
+export type ReviewIssue = {
+	reference: InvalidMembershipReference
+	kind: "InvalidMembershipReference"
 }
 
 export type Score = "Veto" | "Low" | "Medium" | "High"
@@ -1763,7 +1970,7 @@ export type SimpleLabel = {
 export type Song = {
 	id: number
 	title: string
-	artists?: Array<SimpleArtist>
+	artists?: Array<CreditedArtist>
 	releases?: Array<SongRelease>
 	credits?: Array<SongCredit>
 	languages?: Array<Language>
@@ -1786,7 +1993,7 @@ export type SongListing = {
 	id: number
 	title: string
 	cover_art_url?: string | null
-	artists: Array<SimpleArtist>
+	artists: Array<CreditedArtist>
 	releases: Array<ReleaseRef>
 }
 
@@ -1815,7 +2022,7 @@ export type SongRelationDirection = "Source" | "Derived"
 export type SongRelationSummary = {
 	id: number
 	title: string
-	artists: Array<SimpleArtist>
+	artists: Array<CreditedArtist>
 	release?: null | SongRelease
 }
 
@@ -1839,11 +2046,16 @@ export type SongRelease = {
 export type SongSummary = {
 	id: number
 	title: string
-	artists?: Array<SimpleArtist>
+	artists?: Array<CreditedArtist>
 	cover_art_url?: string | null
 }
 
 export type SortDirection = "asc" | "desc"
+
+export type SubmissionRef = {
+	correction_id: number
+	submission_id: number
+}
 
 export type SubscriptionStatus = {
 	subscribed: boolean
@@ -1914,8 +2126,167 @@ export type Tenure = {
 
 export type ThumbnailSize = 6 | 7 | 8 | 9 | 10 | 11
 
+export type TrackInput = {
+	/**
+	 * The ID of an existing track on this release, or `None` for a new track.
+	 */
+	id?: number | null
+	song_id: number
+	track_number?: string | null
+	display_title?: string | null
+	duration?: number | null
+	disc_index: number
+	artists: Array<ArtistCredit>
+}
+
 export type UnreadCount = {
 	count: number
+}
+
+export type UpdateCorrectionRequestNewArtist = {
+	data: {
+		name: EntityIdent
+		artist_type: ArtistType
+		/**
+		 * List of id of artist aliases
+		 */
+		aliases?: Array<number> | null
+		/**
+		 * Aliases without own page
+		 */
+		text_aliases?: Array<EntityIdent> | null
+		start_date?: null | DateWithPrecision
+		end_date?: null | DateWithPrecision
+		links?: null | Links
+		localized_names?: Array<NewLocalizedName> | null
+		start_location?: null | Location
+		current_location?: null | Location
+		/**
+		 * The groups an individual belongs to or the members of a group.
+		 */
+		memberships?: Array<NewMembership> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
+}
+
+export type UpdateCorrectionRequestNewCreditRole = {
+	data: {
+		name: EntityIdent
+		short_description?: string | null
+		description?: string | null
+		super_roles?: Array<number> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
+}
+
+export type UpdateCorrectionRequestNewEvent = {
+	data: {
+		name: EntityIdent
+		short_description?: string | null
+		description?: string | null
+		location?: null | Location
+		start_date?: null | DateWithPrecision
+		end_date?: null | DateWithPrecision
+		alternative_names?: Array<EntityIdent> | null
+		links?: null | Links
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
+}
+
+export type UpdateCorrectionRequestNewLabel = {
+	data: {
+		name: EntityIdent
+		founded_date?: null | DateWithPrecision
+		dissolved_date?: null | DateWithPrecision
+		founders?: Array<number> | null
+		localized_names?: Array<NewLocalizedName> | null
+		links?: null | Links
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
+}
+
+export type UpdateCorrectionRequestNewRelease = {
+	data: {
+		title: EntityIdent
+		release_type: ReleaseType
+		release_date?: null | DateWithPrecision
+		recording_date_start?: null | DateWithPrecision
+		recording_date_end?: null | DateWithPrecision
+		artists: Array<ArtistCredit>
+		catalog_nums: Array<CatalogNumberInput>
+		credits: Array<CreditInput>
+		discs: Array<DiscInput>
+		events: Array<number>
+		localized_titles: Array<NewLocalizedTitle>
+		links: Links
+		tracks: Array<TrackInput>
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
+}
+
+export type UpdateCorrectionRequestNewSong = {
+	data: {
+		title: EntityIdent
+		artists?: Array<ArtistCredit> | null
+		credits?: Array<NewSongCredit> | null
+		languages?: Array<number> | null
+		localized_titles?: Array<NewLocalizedName> | null
+		links?: null | Links
+		relations?: Array<NewSongRelation> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
+}
+
+export type UpdateCorrectionRequestNewSongLyricsEdit = {
+	data: {
+		content: string
+		is_main: boolean
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
+}
+
+export type UpdateCorrectionRequestNewTag = {
+	data: {
+		name: EntityIdent
+		type: TagType
+		short_description?: string | null
+		description?: string | null
+		alt_names?: Array<EntityIdent> | null
+		relations?: Array<NewTagRelation> | null
+	}
+	description: string
+	baseline_snapshot: {
+		[key: string]: unknown
+	}
+	submission_id: number
 }
 
 export type UploadAvatar = {
@@ -2214,7 +2585,7 @@ export type FindArtistByIdResponse =
 	FindArtistByIdResponses[keyof FindArtistByIdResponses]
 
 export type UpsertArtistCorrectionData = {
-	body: NewCorrectionNewArtist
+	body: CreateCorrectionRequestNewArtist
 	path: {
 		id: number
 	}
@@ -2277,7 +2648,7 @@ export type FindArtistAppearancesResponse =
 	FindArtistAppearancesResponses[keyof FindArtistAppearancesResponses]
 
 export type UpdateArtistPendingCorrectionData = {
-	body: NewCorrectionNewArtist
+	body: UpdateCorrectionRequestNewArtist
 	path: {
 		/**
 		 * Artist id
@@ -2863,6 +3234,47 @@ export type DeleteCommentResponses = {
 export type DeleteCommentResponse =
 	DeleteCommentResponses[keyof DeleteCommentResponses]
 
+export type GetCorrectionEditDataData = {
+	body?: never
+	path: {
+		entity_type:
+			| "artist"
+			| "label"
+			| "release"
+			| "song"
+			| "tag"
+			| "event"
+			| "song-lyrics"
+			| "credit-role"
+		entity_id: number
+	}
+	query?: {
+		correction_id?: number
+	}
+	url: "/correction/edit/{entity_type}/{entity_id}"
+}
+
+export type GetCorrectionEditDataErrors = {
+	/**
+	 * Too Many Requests
+	 */
+	429: string
+	default: {
+		status: "Err"
+		message: string
+	}
+}
+
+export type GetCorrectionEditDataError =
+	GetCorrectionEditDataErrors[keyof GetCorrectionEditDataErrors]
+
+export type GetCorrectionEditDataResponses = {
+	200: DataCorrectionEditData
+}
+
+export type GetCorrectionEditDataResponse =
+	GetCorrectionEditDataResponses[keyof GetCorrectionEditDataResponses]
+
 export type CompareCorrectionsData = {
 	body?: never
 	path: {
@@ -2930,11 +3342,14 @@ export type ModerateCorrectionData = {
 	}
 	query: {
 		decision: CorrectionDecision
+		submission_id: number
 	}
 	url: "/correction/{id}"
 }
 
 export type ModerateCorrectionErrors = {
+	403: unknown
+	409: unknown
 	/**
 	 * Too Many Requests
 	 */
@@ -2985,16 +3400,16 @@ export type GetCorrectionDiffResponses = {
 export type GetCorrectionDiffResponse =
 	GetCorrectionDiffResponses[keyof GetCorrectionDiffResponses]
 
-export type GetCorrectionRevisionsData = {
+export type GetCorrectionSubmissionsData = {
 	body?: never
 	path: {
 		id: number
 	}
 	query?: never
-	url: "/correction/{id}/revisions"
+	url: "/correction/{id}/submissions"
 }
 
-export type GetCorrectionRevisionsErrors = {
+export type GetCorrectionSubmissionsErrors = {
 	/**
 	 * Too Many Requests
 	 */
@@ -3005,15 +3420,15 @@ export type GetCorrectionRevisionsErrors = {
 	}
 }
 
-export type GetCorrectionRevisionsError =
-	GetCorrectionRevisionsErrors[keyof GetCorrectionRevisionsErrors]
+export type GetCorrectionSubmissionsError =
+	GetCorrectionSubmissionsErrors[keyof GetCorrectionSubmissionsErrors]
 
-export type GetCorrectionRevisionsResponses = {
-	200: DataVecCorrectionRevisionSummary
+export type GetCorrectionSubmissionsResponses = {
+	200: DataVecCorrectionSubmissionSummary
 }
 
-export type GetCorrectionRevisionsResponse =
-	GetCorrectionRevisionsResponses[keyof GetCorrectionRevisionsResponses]
+export type GetCorrectionSubmissionsResponse =
+	GetCorrectionSubmissionsResponses[keyof GetCorrectionSubmissionsResponses]
 
 export type SetCorrectionSubscriptionData = {
 	body?: never
@@ -3139,7 +3554,7 @@ export type FindCreditRoleByIdResponse =
 	FindCreditRoleByIdResponses[keyof FindCreditRoleByIdResponses]
 
 export type UpsertCreditRoleCorrectionData = {
-	body: NewCorrectionNewCreditRole
+	body: CreateCorrectionRequestNewCreditRole
 	path: {
 		id: number
 	}
@@ -3169,7 +3584,7 @@ export type UpsertCreditRoleCorrectionResponse =
 	UpsertCreditRoleCorrectionResponses[keyof UpsertCreditRoleCorrectionResponses]
 
 export type UpdateCreditRolePendingCorrectionData = {
-	body: NewCorrectionNewCreditRole
+	body: UpdateCorrectionRequestNewCreditRole
 	path: {
 		/**
 		 * Credit role id
@@ -3358,7 +3773,7 @@ export type FindEventByIdResponse =
 	FindEventByIdResponses[keyof FindEventByIdResponses]
 
 export type UpsertEventCorrectionData = {
-	body: NewCorrectionNewEvent
+	body: CreateCorrectionRequestNewEvent
 	path: {
 		id: number
 	}
@@ -3388,7 +3803,7 @@ export type UpsertEventCorrectionResponse =
 	UpsertEventCorrectionResponses[keyof UpsertEventCorrectionResponses]
 
 export type UpdateEventPendingCorrectionData = {
-	body: NewCorrectionNewEvent
+	body: UpdateCorrectionRequestNewEvent
 	path: {
 		/**
 		 * Event id
@@ -3773,7 +4188,7 @@ export type FindLabelByIdResponse =
 	FindLabelByIdResponses[keyof FindLabelByIdResponses]
 
 export type UpsertLabelCorrectionData = {
-	body: NewCorrectionNewLabel
+	body: CreateCorrectionRequestNewLabel
 	path: {
 		id: number
 	}
@@ -3803,7 +4218,7 @@ export type UpsertLabelCorrectionResponse =
 	UpsertLabelCorrectionResponses[keyof UpsertLabelCorrectionResponses]
 
 export type UpdateLabelPendingCorrectionData = {
-	body: NewCorrectionNewLabel
+	body: UpdateCorrectionRequestNewLabel
 	path: {
 		/**
 		 * Label id
@@ -4512,7 +4927,7 @@ export type FindReleaseByIdResponse =
 	FindReleaseByIdResponses[keyof FindReleaseByIdResponses]
 
 export type UpdateReleaseData = {
-	body: NewCorrectionNewRelease
+	body: CreateCorrectionRequestNewRelease
 	path: {
 		id: number
 	}
@@ -4541,7 +4956,7 @@ export type UpdateReleaseResponse =
 	UpdateReleaseResponses[keyof UpdateReleaseResponses]
 
 export type UpdateReleasePendingCorrectionData = {
-	body: NewCorrectionNewRelease
+	body: UpdateCorrectionRequestNewRelease
 	path: {
 		/**
 		 * Release id
@@ -5177,7 +5592,7 @@ export type FindSongLyricsByIdResponse =
 	FindSongLyricsByIdResponses[keyof FindSongLyricsByIdResponses]
 
 export type UpdateSongLyricsData = {
-	body: NewCorrectionEditSongLyrics
+	body: CreateCorrectionRequestNewSongLyricsEdit
 	path: {
 		id: number
 	}
@@ -5207,7 +5622,7 @@ export type UpdateSongLyricsResponse =
 	UpdateSongLyricsResponses[keyof UpdateSongLyricsResponses]
 
 export type UpdateSongLyricsPendingCorrectionData = {
-	body: NewCorrectionEditSongLyrics
+	body: UpdateCorrectionRequestNewSongLyricsEdit
 	path: {
 		/**
 		 * Song lyrics id
@@ -5310,7 +5725,7 @@ export type FindSongByIdResponse =
 	FindSongByIdResponses[keyof FindSongByIdResponses]
 
 export type UpdateSongData = {
-	body: NewCorrectionNewSong
+	body: CreateCorrectionRequestNewSong
 	path: {
 		id: number
 	}
@@ -5375,7 +5790,7 @@ export type FindSongPendingCorrectionResponse =
 	FindSongPendingCorrectionResponses[keyof FindSongPendingCorrectionResponses]
 
 export type UpdateSongPendingCorrectionData = {
-	body: NewCorrectionNewSong
+	body: UpdateCorrectionRequestNewSong
 	path: {
 		/**
 		 * Song id
@@ -5533,7 +5948,7 @@ export type FindTagByIdResponse =
 	FindTagByIdResponses[keyof FindTagByIdResponses]
 
 export type UpsertTagCorrectionData = {
-	body: NewCorrectionNewTag
+	body: CreateCorrectionRequestNewTag
 	path: {
 		id: number
 	}
@@ -5563,7 +5978,7 @@ export type UpsertTagCorrectionResponse =
 	UpsertTagCorrectionResponses[keyof UpsertTagCorrectionResponses]
 
 export type UpdateTagPendingCorrectionData = {
-	body: NewCorrectionNewTag
+	body: UpdateCorrectionRequestNewTag
 	path: {
 		/**
 		 * Tag id

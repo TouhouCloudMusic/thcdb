@@ -3,13 +3,19 @@ use std::str::FromStr;
 
 use ::sea_orm::{
     Condition, ConnectionTrait, DbErr, DynIden, EntityOrSelect, EntityTrait,
-    Identity, ModelTrait, QueryFilter, Related, RelationType, Select,
+    Identity, ModelTrait, QueryFilter, Related, RelationType, RuntimeErr,
+    Select,
 };
 use sea_query::{
     ColumnRef, Expr, IntoColumnRef, SimpleExpr, TableRef, ValueTuple, all,
 };
 
-use super::query_error;
+fn query_error<T>(message: T) -> DbErr
+where
+    T: Into<String>,
+{
+    DbErr::Query(RuntimeErr::Internal(message.into()))
+}
 
 pub trait MaybeLoader {
     type Model: ModelTrait;

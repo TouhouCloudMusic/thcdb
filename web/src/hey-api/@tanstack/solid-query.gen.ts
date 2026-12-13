@@ -67,7 +67,8 @@ import {
 	getArtistProfileImageMetadata,
 	getCorrection,
 	getCorrectionDiff,
-	getCorrectionRevisions,
+	getCorrectionEditData,
+	getCorrectionSubmissions,
 	getHome,
 	getImage,
 	getReleaseCoverArtMetadata,
@@ -313,11 +314,14 @@ import type {
 	GetCorrectionDiffData,
 	GetCorrectionDiffError,
 	GetCorrectionDiffResponse,
+	GetCorrectionEditDataData,
+	GetCorrectionEditDataError,
+	GetCorrectionEditDataResponse,
 	GetCorrectionError,
 	GetCorrectionResponse,
-	GetCorrectionRevisionsData,
-	GetCorrectionRevisionsError,
-	GetCorrectionRevisionsResponse,
+	GetCorrectionSubmissionsData,
+	GetCorrectionSubmissionsError,
+	GetCorrectionSubmissionsResponse,
 	GetHomeData,
 	GetHomeError,
 	GetHomeResponse,
@@ -1733,6 +1737,31 @@ export const deleteCommentMutation = (
 	return mutationOptions
 }
 
+export const getCorrectionEditDataQueryKey = (
+	options: Options<GetCorrectionEditDataData>,
+) => createQueryKey("getCorrectionEditData", options, false, ["Correction"])
+
+export const getCorrectionEditDataOptions = (
+	options: Options<GetCorrectionEditDataData>,
+) =>
+	queryOptions<
+		GetCorrectionEditDataResponse,
+		GetCorrectionEditDataError,
+		GetCorrectionEditDataResponse,
+		ReturnType<typeof getCorrectionEditDataQueryKey>
+	>({
+		queryFn: async ({ queryKey, signal }) => {
+			const { data } = await getCorrectionEditData({
+				...options,
+				...queryKey[0],
+				signal,
+				throwOnError: true,
+			})
+			return data
+		},
+		queryKey: getCorrectionEditDataQueryKey(options),
+	})
+
 export const compareCorrectionsQueryKey = (
 	options: Options<CompareCorrectionsData>,
 ) => createQueryKey("compareCorrections", options, false, ["Correction"])
@@ -1834,21 +1863,21 @@ export const getCorrectionDiffOptions = (
 		queryKey: getCorrectionDiffQueryKey(options),
 	})
 
-export const getCorrectionRevisionsQueryKey = (
-	options: Options<GetCorrectionRevisionsData>,
-) => createQueryKey("getCorrectionRevisions", options, false, ["Correction"])
+export const getCorrectionSubmissionsQueryKey = (
+	options: Options<GetCorrectionSubmissionsData>,
+) => createQueryKey("getCorrectionSubmissions", options, false, ["Correction"])
 
-export const getCorrectionRevisionsOptions = (
-	options: Options<GetCorrectionRevisionsData>,
+export const getCorrectionSubmissionsOptions = (
+	options: Options<GetCorrectionSubmissionsData>,
 ) =>
 	queryOptions<
-		GetCorrectionRevisionsResponse,
-		GetCorrectionRevisionsError,
-		GetCorrectionRevisionsResponse,
-		ReturnType<typeof getCorrectionRevisionsQueryKey>
+		GetCorrectionSubmissionsResponse,
+		GetCorrectionSubmissionsError,
+		GetCorrectionSubmissionsResponse,
+		ReturnType<typeof getCorrectionSubmissionsQueryKey>
 	>({
 		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await getCorrectionRevisions({
+			const { data } = await getCorrectionSubmissions({
 				...options,
 				...queryKey[0],
 				signal,
@@ -1856,7 +1885,7 @@ export const getCorrectionRevisionsOptions = (
 			})
 			return data
 		},
-		queryKey: getCorrectionRevisionsQueryKey(options),
+		queryKey: getCorrectionSubmissionsQueryKey(options),
 	})
 
 export const setCorrectionSubscriptionMutationKey = (

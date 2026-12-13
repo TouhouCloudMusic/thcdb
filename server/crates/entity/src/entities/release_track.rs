@@ -18,6 +18,7 @@ pub struct Model {
     pub display_title: Option<String>,
     pub duration: Option<i32>,
     pub disc_id: i32,
+    pub position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -32,8 +33,8 @@ pub enum Relation {
     Release,
     #[sea_orm(
         belongs_to = "super::release_disc::Entity",
-        from = "Column::DiscId",
-        to = "super::release_disc::Column::Id",
+        from = "(Column::DiscId, Column::ReleaseId)",
+        to = "(super::release_disc::Column::Id, super::release_disc::Column::ReleaseId)",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]

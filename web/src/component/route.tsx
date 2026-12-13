@@ -4,11 +4,10 @@ import { Link, Navigate } from "@tanstack/solid-router"
 import type { ParentProps } from "solid-js"
 import { Match, Switch } from "solid-js"
 
-import { buttonStyles } from "~/component/atomic/button"
+import { buttonStyleAttrs } from "~/component/atomic/button"
 import { hasAdminRole } from "~/domain/user/authorization"
 import { useCurrentUser } from "~/state/user"
 import { palette } from "~/style/color/palette.stylex"
-import { link } from "~/style/link"
 import { radius, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 const styles = stylex.create({
@@ -94,27 +93,13 @@ function AuthRequired() {
 				<div {...stylex.attrs(styles.actions)}>
 					<Link
 						to="/auth/sign-in"
-						class={
-							stylex.attrs(
-								link.base,
-								buttonStyles.base,
-								buttonStyles.solid,
-								buttonStyles.reimu,
-							).class
-						}
+						{...buttonStyleAttrs({ appearance: "solid", tone: "reimu" })}
 					>
 						{t`Sign in`}
 					</Link>
 					<Link
 						to="/auth/sign-up"
-						class={
-							stylex.attrs(
-								link.base,
-								buttonStyles.base,
-								buttonStyles.soft,
-								buttonStyles.slate,
-							).class
-						}
+						{...buttonStyleAttrs({ tone: "slate" })}
 					>
 						{t`Create account`}
 					</Link>

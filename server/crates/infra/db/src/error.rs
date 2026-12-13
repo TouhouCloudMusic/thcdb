@@ -1,10 +1,22 @@
 use std::error::Error as _;
+use std::num::TryFromIntError;
 use std::panic::Location;
 
+use domain::validation::ValidationError;
 use frunk::{Coprod, Coproduct};
 use infra_error::{BoxedError, OperationContext};
 use itertools::Itertools;
 use sea_orm::{DbErr, RuntimeErr, SqlErr, sqlx};
+
+#[derive(
+    Debug, derive_more::Display, derive_more::Error, derive_more::From,
+)]
+pub enum MutationError {
+    #[display("Invalid input")]
+    Validation(ValidationError),
+    #[display("Database operation failed")]
+    Database(DatabaseError),
+}
 
 #[derive(Debug, Clone, Copy, derive_more::Display, derive_more::Error)]
 #[display("Broken entity reference: {entity} #{id} not found")]
@@ -66,6 +78,16 @@ impl From<DbErr> for DatabaseFailure {
     }
 }
 
+impl From<TryFromIntError> for DatabaseFailure {
+    #[track_caller]
+    fn from(source: TryFromIntError) -> Self {
+        Self(DatabaseFailureKind::Raw {
+            source: DatabaseErrorSource::IntegerConversion(source),
+            location: Location::caller(),
+        })
+    }
+}
+
 impl From<BrokenEntityReference> for DatabaseFailure {
     #[track_caller]
     fn from(source: BrokenEntityReference) -> Self {
@@ -102,9 +124,11 @@ pub struct DatabaseError {
 #[derive(Debug, derive_more::Display, derive_more::Error)]
 enum DatabaseErrorSource {
     #[display("{_0}")]
-    Db(#[error(source)] DbErr),
+    Db(DbErr),
     #[display("{_0}")]
-    BrokenReference(#[error(source)] BoxedError),
+    IntegerConversion(TryFromIntError),
+    #[display("{_0}")]
+    BrokenReference(BoxedError),
     #[display("{_0}")]
     Internal(#[error(ignore)] String),
 }
@@ -166,6 +190,7 @@ impl std::fmt::Display for DatabaseError {
         let mut cause: Option<&(dyn std::error::Error + 'static)> =
             match &self.source {
                 DatabaseErrorSource::Db(error) => error.source(),
+                DatabaseErrorSource::IntegerConversion(error) => error.source(),
                 DatabaseErrorSource::BrokenReference(error) => error.source(),
                 DatabaseErrorSource::Internal(_) => None,
             };

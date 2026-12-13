@@ -1,10 +1,12 @@
-use domain::shared::{Language, LocalizedTitle, SimpleArtist};
+use artist_repo::model::CreditedArtist;
+use catalog_model::read::LocalizedTitle;
+use domain::language::Language;
 use entity::enums::EntityType;
 use rating_core::RatingSummary;
 use serde::Serialize;
 use song_lyrics_repo::SongLyrics;
+use song_repo::mutation::NewSong;
 use song_repo::read::{SongCredit, SongRelation, SongRelease};
-use song_repo::write::NewSong;
 use utoipa::ToSchema;
 
 use crate::features::correction::CorrectionEntity;
@@ -22,7 +24,7 @@ impl CorrectionEntity for NewSong {
 pub struct Song {
     pub id: i32,
     pub title: String,
-    pub artists: Vec<SimpleArtist>,
+    pub artists: Vec<CreditedArtist>,
     pub releases: Vec<SongRelease>,
     pub credits: Vec<SongCredit>,
     pub languages: Vec<Language>,

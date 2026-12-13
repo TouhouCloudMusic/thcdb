@@ -115,11 +115,7 @@ function computeTenureError(tenures: Tenure[], messages: TenureErrorMessages) {
 	return res
 }
 
-function TenureRow(props: {
-	membershipIndex: number
-	index: number
-	errors: string[]
-}) {
+function TenureRow(props: { membershipIndex: number; index: number }) {
 	const { t } = useLingui()
 	const { formStore } = useArtistForm()
 
@@ -190,11 +186,6 @@ function TenureRow(props: {
 					<Cross1Icon />
 				</Button.Icon>
 			</Button>
-			<ul>
-				<For each={props.errors}>
-					{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
-				</For>
-			</ul>
 		</li>
 	)
 }
@@ -244,18 +235,12 @@ export function TenureFieldArray(props: { membershipIndex: number }) {
 						<TenureRow
 							membershipIndex={props.membershipIndex}
 							index={index()}
-							errors={errors()}
 						/>
 					)}
 				</For>
+				<FormComp.ErrorList errors={errors()} />
+				<FormComp.ErrorList errors={tenures.errors} />
 			</ul>
-			<For each={tenures.errors}>
-				{(error) => (
-					<FormComp.ErrorMessage styles={styles.sectionSpacing}>
-						{error}
-					</FormComp.ErrorMessage>
-				)}
-			</For>
 		</div>
 	)
 }

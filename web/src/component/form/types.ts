@@ -10,5 +10,6 @@ export type FieldBinding<Value> = Pick<FieldStore, "props" | "errors"> & {
 export type ArrayField<Value> = Pick<FieldArrayStore, "items" | "errors"> & {
 	readonly fieldAt: (index: Accessor<number>) => FieldBinding<Value>
 	readonly append: () => void
+	readonly move: (from: number, to: number) => void
 	readonly remove: (index: number) => void
 }

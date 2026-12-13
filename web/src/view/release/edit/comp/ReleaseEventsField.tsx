@@ -1,8 +1,10 @@
 import {
+	getDeepErrors,
 	useFieldArray,
 	getInput,
 	useField,
 	insert,
+	move,
 	remove,
 } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
@@ -13,7 +15,9 @@ import { Cross1Icon, PlusIcon } from "@thc/icons/radix"
 import { For } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
+import { FormComp } from "~/component/atomic/form"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { EventSearchDialog } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
 import { formStyles } from "~/style/primitives"
@@ -50,11 +54,18 @@ const rowStyles = stylex.create({
 	item: {
 		display: "grid",
 		height: "fit-content",
-		gridTemplateColumns: "1fr auto",
+		gridTemplateColumns: "minmax(0,1fr) auto auto",
+		alignItems: "center",
+		overflowWrap: "anywhere",
+		gap: px[8],
 	},
 })
 
-function EventRow(props: { of: ReleaseFormStore; index: number }) {
+function EventRow(props: {
+	of: ReleaseFormStore
+	index: number
+	count: number
+}) {
 	const field = useField(
 		() => props.of,
 		() => ({
@@ -78,6 +89,13 @@ function EventRow(props: { of: ReleaseFormStore; index: number }) {
 					<Cross1Icon />
 				</Button.Icon>
 			</Button>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(props.of, { path: ["data", "events"], from, to })
+				}
+			/>
 		</li>
 	)
 }
@@ -116,6 +134,9 @@ export function ReleaseEventsField(props: {
 				</div>
 			</div>
 			<ul {...stylex.attrs(styles.list)}>
+				<FormComp.ErrorList
+					errors={getDeepErrors(props.of, { path: events.path })}
+				/>
 				<For
 					each={events.items}
 					fallback={<FieldArrayFallback />}
@@ -124,6 +145,7 @@ export function ReleaseEventsField(props: {
 						<EventRow
 							of={props.of}
 							index={index()}
+							count={events.items.length}
 						/>
 					)}
 				</For>

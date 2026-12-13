@@ -198,7 +198,7 @@ export function ArtistProfilePage(props: ArtistProfilePageProps) {
 						</div>
 						<div {...stylex.attrs(styles.section)}>
 							<EntityCorrectionMetadataSection
-								entityType="artist"
+								entityType="Artist"
 								entityId={props.artist.id}
 								correctionHistory={props.correctionHistory}
 							/>

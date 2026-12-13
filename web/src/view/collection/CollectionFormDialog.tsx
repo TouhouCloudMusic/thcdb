@@ -5,7 +5,7 @@ import { createSignal, createUniqueId, Show, untrack } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { Dialog } from "~/component/dialog"
-import { showSuccessToast } from "~/component/toast"
+import { showToast } from "~/component/toast"
 import type { UserCollection } from "~/hey-api"
 import { createUserCollection, updateUserCollection } from "~/hey-api"
 import {
@@ -183,7 +183,8 @@ export function CollectionFormDialog(props: Props) {
 				})
 			}
 			if (isCreating) {
-				showSuccessToast({
+				showToast({
+					tone: "success",
 					title: t`Collection created`,
 					description: t`It is now available on your profile`,
 				})

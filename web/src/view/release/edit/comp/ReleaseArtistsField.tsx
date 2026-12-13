@@ -1,7 +1,9 @@
 import {
+	getDeepErrorEntries,
 	useFieldArray,
 	getInput,
 	useField,
+	move,
 	insert,
 	remove,
 } from "@formisch/solid"
@@ -9,18 +11,20 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import type { SimpleArtist } from "@thc/api"
-import { Cross1Icon, PlusIcon } from "@thc/icons/radix"
+import { PlusIcon } from "@thc/icons/radix"
 import { For, createMemo } from "solid-js"
 
-import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { FieldArrayFallback } from "~/component/form"
+import {
+	ArtistCreditRow,
+	artistListErrors,
+} from "~/component/form/ArtistCreditRow"
 import { ArtistSearchDialog } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
 import { formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
-import { entityInfoStyles } from "./entityInfo.stylex"
 import type { ReleaseFormStore } from "./types"
 
 const styles = stylex.create({
@@ -46,48 +50,6 @@ const styles = stylex.create({
 		gap: px[8],
 	},
 })
-
-const rowStyles = stylex.create({
-	item: {
-		display: "grid",
-		height: "fit-content",
-		gridTemplateColumns: "1fr auto",
-	},
-})
-
-function ArtistRow(props: { of: ReleaseFormStore; index: number }) {
-	const field = useField(
-		() => props.of,
-		() => ({
-			path: ["data", "artists", props.index],
-		}),
-	)
-
-	const removeArtist = () =>
-		remove(props.of, {
-			path: ["data", "artists"],
-			at: props.index,
-		})
-
-	return (
-		<li {...stylex.attrs(rowStyles.item)}>
-			<span {...stylex.attrs(entityInfoStyles.name)}>{field.input?.name}</span>
-			<For each={field.errors}>
-				{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
-			</For>
-			<Button
-				onClick={removeArtist}
-				appearance="ghost"
-				tone="gray"
-				size="sm"
-			>
-				<Button.Icon>
-					<Cross1Icon />
-				</Button.Icon>
-			</Button>
-		</li>
-	)
-}
 
 export function ReleaseArtistsField(props: {
 	of: ReleaseFormStore
@@ -122,18 +84,43 @@ export function ReleaseArtistsField(props: {
 					/>
 				</div>
 			</div>
-			<FormComp.ErrorList errors={artists.errors} />
 			<ul {...stylex.attrs(styles.list)}>
+				<FormComp.ErrorList
+					errors={artistListErrors(
+						getDeepErrorEntries(props.of, { path: artists.path }),
+					)}
+				/>
 				<For
 					each={artists.items}
 					fallback={<FieldArrayFallback />}
 				>
-					{(_, index) => (
-						<ArtistRow
-							of={props.of}
-							index={index()}
-						/>
-					)}
+					{(_, index) => {
+						const creditName = useField(
+							() => props.of,
+							() => ({ path: [...artists.path, index(), "credit_name"] }),
+						)
+						const joinPhrase = useField(
+							() => props.of,
+							() => ({ path: [...artists.path, index(), "join_phrase"] }),
+						)
+						return (
+							<ArtistCreditRow
+								name={getInput(props.of, {
+									path: [...artists.path, index(), "name"],
+								})}
+								creditName={creditName}
+								joinPhrase={joinPhrase}
+								index={index()}
+								count={artists.items.length}
+								onRemove={() =>
+									remove(props.of, { path: artists.path, at: index() })
+								}
+								onMove={(from, to) =>
+									move(props.of, { path: artists.path, from, to })
+								}
+							/>
+						)
+					}}
 				</For>
 			</ul>
 		</div>

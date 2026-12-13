@@ -12,22 +12,26 @@ name = "release_repo"
 path = "src/lib.rs"
 
 [dependencies]
-chrono.workspace     = true
-domain.workspace     = true
-entity.workspace     = true
-fastrace.workspace   = true
-garde.workspace      = true
-infra_db.workspace   = true
-itertools.workspace  = true
-libfp.workspace      = true
-sea-orm.workspace    = true
-sea-query.workspace  = true
-serde.workspace      = true
-serde_json.workspace = true
-serde_with.workspace = true
-tokio.workspace      = true
-utoipa.workspace     = true
-vecmap-rs            = "0.2.3"
+catalog_model.workspace = true
+chrono.workspace        = true
+domain.workspace        = true
+entity.workspace        = true
+fastrace.workspace      = true
+garde.workspace         = true
+infra_db.workspace      = true
+infra_error.workspace   = true
+artist_repo.workspace   = true
+itertools.workspace     = true
+libfp.workspace         = true
+sea-orm.workspace       = true
+sea-query.workspace     = true
+serde.workspace         = true
+serde_with.workspace    = true
+sorted_vec.workspace    = true
+tokio.workspace         = true
+utoipa.workspace        = true
 
 [dev-dependencies]
-anyhow.workspace = true
+anyhow.workspace     = true
+hegel.workspace      = true
+serde_json.workspace = true

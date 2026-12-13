@@ -1,5 +1,5 @@
 use axum::extract::{Path, Query, State};
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use serde::Deserialize;
 use tag_repo::{Tag, TagListItem};
 use tag_vote_core::EntityType;

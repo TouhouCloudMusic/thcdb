@@ -1,18 +1,23 @@
-import { useFieldArray, insert, remove, useField } from "@formisch/solid"
+import { useFieldArray, insert, move, remove, useField } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import type { Song, SongRelationDirection, SongRelationType } from "@thc/api"
 import { Cross1Icon, Pencil1Icon, PlusIcon } from "@thc/icons/radix"
-import { For, Show } from "solid-js"
+import { batch, createMemo, For, mapArray, Show } from "solid-js"
 
 import { FormComp, Select } from "~/component/atomic"
 import { inputStyles } from "~/component/atomic/Input"
 import { Button } from "~/component/atomic/button"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { SongSearchDialog } from "~/component/form/SearchDialog"
 import type { FieldBinding } from "~/component/form/types"
-import { SONG_RELATION_TYPE_LABELS } from "~/domain/song/constants"
+import {
+	SONG_RELATION_DIRECTIONS,
+	SONG_RELATION_GROUP_LABELS,
+	SONG_RELATION_TYPE_LABELS,
+} from "~/domain/song/constants"
 import type { SongRef } from "~/hey-api"
 import { vSongRelationType } from "~/hey-api/valibot.gen"
 import { textStyles } from "~/style"
@@ -20,11 +25,6 @@ import { dividerStyles, formStyles } from "~/style/primitives"
 import { colors, px } from "~/style/tokens.stylex"
 
 import type { SongFormStore } from "./types"
-
-const RELATION_DIRECTION_OPTIONS: SongRelationDirection[] = [
-	"Source",
-	"Derived",
-]
 
 const fieldStyles = stylex.create({
 	root: {
@@ -42,9 +42,9 @@ const fieldStyles = stylex.create({
 	label: {
 		marginBottom: 0,
 	},
+	group: { marginTop: px[16] },
 	entries: {
 		display: "flex",
-		minHeight: px[128],
 		flexDirection: "column",
 		marginTop: px[8],
 		gap: px[8],
@@ -75,7 +75,7 @@ const rowStyles = stylex.create({
 	selection: {
 		gridArea: "song",
 		display: "grid",
-		gridTemplateColumns: "minmax(0,1fr) auto auto",
+		gridTemplateColumns: "minmax(0,1fr) auto auto auto",
 		alignItems: "center",
 		columnGap: px[8],
 	},
@@ -122,6 +122,10 @@ function SongRelationRow(props: {
 	selectSong: (song: Song) => void
 	canSelectSong: (song: Song) => boolean
 	removeRelation: () => void
+	changeDirection: (direction: SongRelationDirection | undefined) => void
+	index: number
+	count: number
+	onMove: (from: number, to: number) => void
 	relationDirectionLabel: (direction: SongRelationDirection) => string
 }) {
 	const { t } = useLingui()
@@ -137,7 +141,13 @@ function SongRelationRow(props: {
 					filter={props.canSelectSong}
 					icon={<Pencil1Icon {...stylex.attrs(rowStyles.icon)} />}
 				/>
+				<ReorderButtons
+					index={props.index}
+					count={props.count}
+					onMove={props.onMove}
+				/>
 				<Button
+					aria-label={t`Remove`}
 					onClick={props.removeRelation}
 					appearance="ghost"
 					tone="gray"
@@ -152,9 +162,9 @@ function SongRelationRow(props: {
 					fieldProps={props.direction.props}
 					errors={props.direction.errors}
 					value={props.direction.input}
-					onChange={props.direction.onInput}
+					onChange={props.changeDirection}
 					placeholder={t`-- Select direction --`}
-					options={RELATION_DIRECTION_OPTIONS}
+					options={SONG_RELATION_DIRECTIONS}
 					optionTextValue={props.relationDirectionLabel}
 				>
 					<Select.Trigger styles={rowStyles.directionTrigger}>
@@ -225,90 +235,149 @@ export function SongRelationsField(props: Props) {
 			? t`Current song is the source`
 			: t`Current song is the derived version`
 
-	const addRelation = (selected: Song) => {
-		if (!canSelectSong(selected)) return
-		insert(props.of, {
-			path: relations.path,
-			initialInput: {
-				song: selected,
+	const rows = createMemo(
+		mapArray(
+			() => relations.items,
+			(_, index) => {
+				const song = useField(
+					() => props.of,
+					() => ({
+						path: [...relations.path, index(), "song"],
+					}),
+				)
+
+				const direction = useField(
+					() => props.of,
+					() => ({ path: [...relations.path, index(), "direction"] }),
+				)
+				const relationType = useField(
+					() => props.of,
+					() => ({
+						path: [...relations.path, index(), "relation_type"],
+					}),
+				)
+
+				const description = useField(
+					() => props.of,
+					() => ({
+						path: [...relations.path, index(), "description"],
+					}),
+				)
+
+				const selectSong = (selected: Song) => {
+					if (!canSelectSong(selected)) return
+					song.onInput(selected)
+				}
+
+				const changeDirection = (value: SongRelationDirection | undefined) => {
+					if (!value || value === direction.input) return
+					batch(() => {
+						direction.onInput(value)
+						move(props.of, {
+							path: relations.path,
+							from: index(),
+							to: relations.items.length - 1,
+						})
+					})
+				}
+
+				const removeRelation = () =>
+					remove(props.of, {
+						path: relations.path,
+						at: index(),
+					})
+
+				return {
+					index,
+					song,
+					direction,
+					relationType,
+					description,
+					selectSong,
+					changeDirection,
+					removeRelation,
+				}
 			},
-		})
-	}
+		),
+	)
 
 	return (
 		<div {...stylex.attrs(fieldStyles.root, props.styles)}>
-			<div {...stylex.attrs(fieldStyles.header)}>
-				<label
-					{...stylex.attrs(formStyles.label, fieldStyles.label)}
-				>{t`Relations`}</label>
-				<SongSearchDialog
-					onSelect={addRelation}
-					filter={canSelectSong}
-					icon={<PlusIcon {...stylex.attrs(fieldStyles.icon)} />}
-				/>
-			</div>
+			<label
+				{...stylex.attrs(formStyles.label, fieldStyles.label)}
+			>{t`Relations`}</label>
 			<hr {...stylex.attrs(dividerStyles.horizontal)} />
 			<FormComp.ErrorList errors={relations.errors} />
-			<ul {...stylex.attrs(fieldStyles.entries)}>
-				<For
-					each={relations.items}
-					fallback={<FieldArrayFallback />}
-				>
-					{(_, index) => {
-						const song = useField(
-							() => props.of,
-							() => ({
-								path: [...relations.path, index(), "song"],
-							}),
-						)
-
-						const direction = useField(
-							() => props.of,
-							() => ({
-								path: [...relations.path, index(), "direction"],
-							}),
-						)
-
-						const relationType = useField(
-							() => props.of,
-							() => ({
-								path: [...relations.path, index(), "relation_type"],
-							}),
-						)
-
-						const description = useField(
-							() => props.of,
-							() => ({
-								path: [...relations.path, index(), "description"],
-							}),
-						)
-
-						const selectSong = (selected: Song) => {
-							if (!canSelectSong(selected)) return
-							song.onInput(selected)
-						}
-
-						const removeRelation = () =>
-							remove(props.of, {
+			<For each={SONG_RELATION_DIRECTIONS}>
+				{(group) => {
+					const label = () => t(SONG_RELATION_GROUP_LABELS[group])
+					const groupRows = createMemo(() =>
+						rows().filter((row) => row.direction.input === group),
+					)
+					const addRelation = (selected: Song) => {
+						if (!canSelectSong(selected)) return
+						insert(props.of, {
+							path: relations.path,
+							initialInput: {
+								song: selected,
+								direction: group,
+								description: "",
+							},
+						})
+					}
+					const moveRelation = (from: number, to: number) => {
+						const source = groupRows()[from]
+						const target = groupRows()[to]
+						if (source && target)
+							move(props.of, {
 								path: relations.path,
-								at: index(),
+								from: source.index(),
+								to: target.index(),
 							})
+					}
 
-						return (
-							<SongRelationRow
-								song={song}
-								direction={direction}
-								relationType={relationType}
-								description={description}
-								selectSong={selectSong}
-								canSelectSong={canSelectSong}
-								removeRelation={removeRelation}
-								relationDirectionLabel={relationDirectionLabel}
-							/>
-						)
-					}}
-				</For>
-			</ul>
+					return (
+						<section
+							aria-label={label()}
+							{...stylex.attrs(fieldStyles.group)}
+						>
+							<div {...stylex.attrs(fieldStyles.header)}>
+								<h3 {...stylex.attrs(formStyles.label, fieldStyles.label)}>
+									{label()}
+								</h3>
+								<SongSearchDialog
+									onSelect={addRelation}
+									filter={canSelectSong}
+									icon={<PlusIcon {...stylex.attrs(fieldStyles.icon)} />}
+								/>
+							</div>
+							<ul {...stylex.attrs(fieldStyles.entries)}>
+								<For
+									each={groupRows()}
+									fallback={<FieldArrayFallback />}
+								>
+									{(row, groupIndex) => (
+										<SongRelationRow
+											song={row.song}
+											direction={row.direction}
+											changeDirection={row.changeDirection}
+											index={groupIndex()}
+											count={groupRows().length}
+											onMove={moveRelation}
+											relationType={row.relationType}
+											description={row.description}
+											selectSong={row.selectSong}
+											canSelectSong={canSelectSong}
+											removeRelation={row.removeRelation}
+											relationDirectionLabel={relationDirectionLabel}
+										/>
+									)}
+								</For>
+							</ul>
+						</section>
+					)
+				}}
+			</For>
 		</div>
 	)
 }

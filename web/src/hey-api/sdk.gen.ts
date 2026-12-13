@@ -180,11 +180,14 @@ import type {
 	GetCorrectionDiffData,
 	GetCorrectionDiffErrors,
 	GetCorrectionDiffResponses,
+	GetCorrectionEditDataData,
+	GetCorrectionEditDataErrors,
+	GetCorrectionEditDataResponses,
 	GetCorrectionErrors,
 	GetCorrectionResponses,
-	GetCorrectionRevisionsData,
-	GetCorrectionRevisionsErrors,
-	GetCorrectionRevisionsResponses,
+	GetCorrectionSubmissionsData,
+	GetCorrectionSubmissionsErrors,
+	GetCorrectionSubmissionsResponses,
 	GetHomeData,
 	GetHomeErrors,
 	GetHomeResponses,
@@ -848,6 +851,23 @@ export const deleteComment = <ThrowOnError extends boolean = false>(
 		...options,
 	})
 
+export const getCorrectionEditData = <ThrowOnError extends boolean = false>(
+	options: Options<GetCorrectionEditDataData, ThrowOnError>,
+): RequestResult<
+	GetCorrectionEditDataResponses,
+	GetCorrectionEditDataErrors,
+	ThrowOnError
+> =>
+	(options.client ?? client).get<
+		GetCorrectionEditDataResponses,
+		GetCorrectionEditDataErrors,
+		ThrowOnError
+	>({
+		security: [{ scheme: "basic", type: "http" }],
+		url: "/correction/edit/{entity_type}/{entity_id}",
+		...options,
+	})
+
 export const compareCorrections = <ThrowOnError extends boolean = false>(
 	options: Options<CompareCorrectionsData, ThrowOnError>,
 ): RequestResult<
@@ -900,18 +920,18 @@ export const getCorrectionDiff = <ThrowOnError extends boolean = false>(
 		ThrowOnError
 	>({ url: "/correction/{id}/diff", ...options })
 
-export const getCorrectionRevisions = <ThrowOnError extends boolean = false>(
-	options: Options<GetCorrectionRevisionsData, ThrowOnError>,
+export const getCorrectionSubmissions = <ThrowOnError extends boolean = false>(
+	options: Options<GetCorrectionSubmissionsData, ThrowOnError>,
 ): RequestResult<
-	GetCorrectionRevisionsResponses,
-	GetCorrectionRevisionsErrors,
+	GetCorrectionSubmissionsResponses,
+	GetCorrectionSubmissionsErrors,
 	ThrowOnError
 > =>
 	(options.client ?? client).get<
-		GetCorrectionRevisionsResponses,
-		GetCorrectionRevisionsErrors,
+		GetCorrectionSubmissionsResponses,
+		GetCorrectionSubmissionsErrors,
 		ThrowOnError
-	>({ url: "/correction/{id}/revisions", ...options })
+	>({ url: "/correction/{id}/submissions", ...options })
 
 export const setCorrectionSubscription = <ThrowOnError extends boolean = false>(
 	options: Options<SetCorrectionSubscriptionData, ThrowOnError>,

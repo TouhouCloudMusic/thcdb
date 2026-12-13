@@ -1,8 +1,9 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
-import { For, Show } from "solid-js"
+import { Show } from "solid-js"
 
+import { ArtistCredit } from "~/component/display/credit"
 import { RELEASE_TYPE_LABELS } from "~/domain/release/constants"
 import type { ReleaseListItem } from "~/hey-api"
 import { palette } from "~/style/color/palette.stylex"
@@ -139,7 +140,7 @@ const styles = stylex.create({
 		flex: "1",
 		overflow: "hidden",
 		textOverflow: "ellipsis",
-		whiteSpace: "nowrap",
+		whiteSpace: "pre",
 		fontSize: fontSizes.sm,
 		lineHeight: lineHeights.sm,
 		fontWeight: 300,
@@ -200,7 +201,6 @@ type ReleaseCardProps = {
 
 export function ReleaseCard(props: ReleaseCardProps) {
 	const { t } = useLingui()
-	const artists = () => props.release.artists.slice(0, 3)
 	const releaseDate = () => displayReleaseDate(props.release.release_date)
 	const coverUrl = () => imgUrl(props.release.cover_art_url, 9)
 
@@ -259,30 +259,13 @@ export function ReleaseCard(props: ReleaseCardProps) {
 				<div {...stylex.attrs(styles.details)}>
 					<div {...stylex.attrs(styles.artists)}>
 						<Show
-							when={artists().length > 0}
+							when={props.release.artists.length > 0}
 							fallback={t`Unknown artist`}
 						>
-							<For each={artists()}>
-								{(artist, index) => (
-									<>
-										<Show when={index() > 0}> · </Show>
-										<Link
-											to="/artist/$id"
-											params={{ id: artist.id.toString() }}
-											title={artist.name}
-											class={
-												stylex.attrs(
-													link.base,
-													link.withUnderline,
-													styles.artistLink,
-												).class
-											}
-										>
-											{artist.name}
-										</Link>
-									</>
-								)}
-							</For>
+							<ArtistCredit
+								artists={props.release.artists}
+								styles={[link.base, link.withUnderline, styles.artistLink]}
+							/>
 						</Show>
 					</div>
 					<span {...stylex.attrs(styles.type)}>

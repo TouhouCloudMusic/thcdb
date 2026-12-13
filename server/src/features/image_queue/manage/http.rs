@@ -1,5 +1,5 @@
 use axum::extract::{FromRef, Path, Query, State};
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 

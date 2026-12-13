@@ -43,8 +43,8 @@ impl CreateNotificationsCommand {
                 CorrectionModerationAction::Approved => {
                     NotificationEventType::CorrectionApproved
                 }
-                CorrectionModerationAction::Rejected => {
-                    NotificationEventType::CorrectionRejected
+                CorrectionModerationAction::Closed => {
+                    NotificationEventType::CorrectionClosed
                 }
             },
             Self::CommentCreated { .. } => {
@@ -116,10 +116,10 @@ impl CreateNotificationsCommand {
             }
             Self::CorrectionUpdated {
                 correction_id,
-                entity_history_id,
+                submission_id,
                 ..
             } => Some(format!(
-                "notification:v1:kind=correction_updated:correction={correction_id}:history={entity_history_id}"
+                "notification:v1:kind=correction_updated:correction={correction_id}:submission={submission_id}"
             )),
             Self::CorrectionModerated {
                 correction_id,
@@ -128,7 +128,7 @@ impl CreateNotificationsCommand {
             } => {
                 let action = match action {
                     CorrectionModerationAction::Approved => "approved",
-                    CorrectionModerationAction::Rejected => "rejected",
+                    CorrectionModerationAction::Closed => "closed",
                 };
                 Some(format!(
                     "notification:v1:kind=correction_moderated:correction={correction_id}:action={action}"

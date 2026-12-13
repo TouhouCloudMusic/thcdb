@@ -1,29 +1,25 @@
+use std::collections::HashMap;
+
 use domain::credit_role::CreditRoleRef;
-use domain::shared::DateWithPrecision;
+use domain::date::DateWithPrecision;
 use entity::{
-    artist, credit_role, release, release_artist, release_credit, release_disc,
-    release_track, song, song_credit,
+    artist, credit_role, release, release_credit, release_disc, release_track,
+    song, song_credit,
 };
-use infra_db::SeaOrmRepository;
-use infra_db::error::{DatabaseError, DatabaseResultExt};
+use infra_db::DatabaseTransaction;
+use infra_db::error::{DatabaseError, DatabaseFailure};
 use itertools::Itertools;
-use libfp::FunctorExt;
-use sea_orm::prelude::*;
-use sea_orm::{EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
+    QuerySelect, Related,
+};
 
 use crate::model::{
-    ArtistCreditScope, ArtistSongCredit, ArtistSongCreditRelease, Credit, Disc,
+    ArtistCreditScope, ArtistSongCredit, ArtistSongCreditRelease,
+    CreditedArtist, Disc, ReleaseSummary,
 };
-use crate::releases::ArtistReleaseIR;
 
-pub(crate) struct CreditIR {
-    pub(crate) release: release::Model,
-    pub(crate) artists: Vec<artist::Model>,
-    pub(crate) cover_url: Option<String>,
-    pub(crate) release_credits: Vec<release_credit::Model>,
-}
-
-pub(crate) struct SongCreditIR {
+pub(crate) struct SongWithCredits {
     pub(crate) song: song::Model,
     pub(crate) song_credits: Vec<song_credit::Model>,
     pub(crate) release_tracks: Vec<release_track::Model>,
@@ -31,60 +27,46 @@ pub(crate) struct SongCreditIR {
 }
 
 pub(crate) struct SongCreditData {
-    pub(crate) items: Vec<SongCreditIR>,
+    pub(crate) items: Vec<SongWithCredits>,
     pub(crate) releases: Vec<release::Model>,
-    pub(crate) discs: Vec<release_disc::Model>,
+    pub(crate) discs: HashMap<i32, Option<Disc>>,
 }
 
-#[infra_db::observe("artist.credits.load_release_credit_details")]
-pub(crate) async fn load_release_credit_details(
-    repo: &SeaOrmRepository,
+#[infra_db::observe("artist.credits.load_release_credits")]
+pub(crate) async fn load_release_credits(
+    tx: &DatabaseTransaction,
     artist_id: i32,
     scope: ArtistCreditScope,
     release_ids: &[i32],
-) -> Result<
-    (Vec<release_credit::Model>, Vec<release_artist::Model>),
-    DatabaseError,
-> {
+) -> Result<Vec<release_credit::Model>, DatabaseError> {
     if matches!(scope, ArtistCreditScope::Song) {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(Vec::new());
     }
 
-    let details = tokio::try_join!(
-        release_credit::Entity::find()
-            .filter(release_credit::Column::ArtistId.eq(artist_id))
-            .filter(
-                release_credit::Column::ReleaseId.is_in(release_ids.to_vec())
-            )
-            .all(&repo.conn),
-        release_artist::Entity::find()
-            .filter(release_artist::Column::ArtistId.eq(artist_id))
-            .filter(
-                release_artist::Column::ReleaseId.is_in(release_ids.to_vec())
-            )
-            .all(&repo.conn),
-    )?;
-
-    Ok(details)
+    Ok(release_credit::Entity::find()
+        .filter(release_credit::Column::ArtistId.eq(artist_id))
+        .filter(
+            release_credit::Column::ReleaseId
+                .is_in(release_ids.iter().copied()),
+        )
+        .all(tx)
+        .await?)
 }
 
 pub(crate) fn release_credits_by_release(
-    releases: &[ArtistReleaseIR],
+    releases: &[ReleaseSummary],
     release_credits: &[release_credit::Model],
-    release_artists: &[release_artist::Model],
     artist_id: i32,
     scope: ArtistCreditScope,
     role_id: Option<i32>,
 ) -> Vec<Vec<release_credit::Model>> {
     releases
         .iter()
-        .map(|item| {
-            let release_is_excluded = release_artists.iter().any(|artist| {
-                artist.release_id == item.release.id
-                    && artist.artist_id == artist_id
-            });
+        .map(|release| {
+            let release_is_excluded =
+                release.artist.iter().any(|artist| artist.id == artist_id);
             let release_matches = release_credits.iter().any(|credit| {
-                credit.release_id == item.release.id
+                credit.release_id == release.release_id
                     && role_id.is_none_or(|role_id| credit.role_id == role_id)
             });
             if matches!(scope, ArtistCreditScope::Song)
@@ -95,7 +77,7 @@ pub(crate) fn release_credits_by_release(
             } else {
                 release_credits
                     .iter()
-                    .filter(|credit| credit.release_id == item.release.id)
+                    .filter(|credit| credit.release_id == release.release_id)
                     .cloned()
                     .collect_vec()
             }
@@ -138,12 +120,12 @@ pub(crate) fn into_group_songs(
                 &data.discs,
             )
         })
-        .collect_vec()
+        .collect()
 }
 
 #[infra_db::observe("artist.credits.load_song_credit_data")]
 pub(crate) async fn load_song_credit_data(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     artist_id: i32,
     selected_songs: Vec<crate::credits::SelectedSong>,
 ) -> Result<SongCreditData, DatabaseError> {
@@ -151,55 +133,68 @@ pub(crate) async fn load_song_credit_data(
         return Ok(SongCreditData {
             items: Vec::new(),
             releases: Vec::new(),
-            discs: Vec::new(),
+            discs: HashMap::new(),
         });
     }
     let song_ids = || selected_songs.iter().map(|song| song.id);
-    let (songs, song_credits, release_tracks) = tokio::try_join!(
-        song::Entity::find()
-            .filter(song::Column::Id.is_in(song_ids()))
-            .order_by_asc(song::Column::Title)
-            .order_by_asc(song::Column::Id)
-            .all(&repo.conn),
-        song_credit::Entity::find()
-            .filter(song_credit::Column::SongId.is_in(song_ids()))
-            .filter(song_credit::Column::ArtistId.eq(artist_id))
-            .all(&repo.conn),
-        release_track::Entity::find()
-            .filter(release_track::Column::SongId.is_in(song_ids()))
-            .order_by_asc(release_track::Column::ReleaseId)
-            .order_by_asc(release_track::Column::DiscId)
-            .order_by_asc(release_track::Column::Id)
-            .all(&repo.conn),
-    )
-    .db_context("load artist song credit data")?;
+    let songs = song::Entity::find()
+        .filter(song::Column::Id.is_in(song_ids()))
+        .all(tx)
+        .await?;
+    let song_credits = song_credit::Entity::find()
+        .filter(song_credit::Column::SongId.is_in(song_ids()))
+        .filter(song_credit::Column::ArtistId.eq(artist_id))
+        .order_by_asc(song_credit::Column::Position)
+        .all(tx)
+        .await?;
+    let release_tracks = release_track::Entity::find()
+        .inner_join(release_disc::Entity)
+        .filter(release_track::Column::SongId.is_in(song_ids()))
+        .order_by_asc(release_track::Column::ReleaseId)
+        .order_by_asc(release_disc::Column::Position)
+        .order_by_asc(release_track::Column::Position)
+        .all(tx)
+        .await?;
     let release_ids = release_tracks
         .iter()
         .map(|track| track.release_id)
         .unique()
         .collect_vec();
-    let (releases, discs) = if release_ids.is_empty() {
+    let (releases, disc_rows) = if release_ids.is_empty() {
         (Vec::new(), Vec::new())
     } else {
-        tokio::try_join!(
-            release::Entity::find()
-                .filter(release::Column::Id.is_in(release_ids.clone()))
-                .all(&repo.conn),
-            release_disc::Entity::find()
-                .filter(release_disc::Column::ReleaseId.is_in(release_ids))
-                .order_by_asc(release_disc::Column::ReleaseId)
-                .order_by_asc(release_disc::Column::Id)
-                .all(&repo.conn),
-        )
-        .db_context("load artist song credit release context")?
+        let releases = release::Entity::find()
+            .filter(release::Column::Id.is_in(release_ids.iter().copied()))
+            .all(tx)
+            .await?;
+        let discs = release_disc::Entity::find()
+            .filter(release_disc::Column::ReleaseId.is_in(release_ids))
+            .all(tx)
+            .await?;
+        (releases, discs)
     };
+
+    let mut discs = HashMap::with_capacity(disc_rows.len());
+    let disc_counts = disc_rows.iter().counts_by(|disc| disc.release_id);
+    for disc in disc_rows {
+        let display = if disc_counts[&disc.release_id] > 1 {
+            Some(Disc {
+                index: i32::try_from(i64::from(disc.position) + 1)?,
+                name: disc.name,
+            })
+        } else {
+            None
+        };
+        discs.insert(disc.id, display);
+    }
 
     let items = selected_songs
         .into_iter()
-        .filter_map(|selected_song| {
+        .map(|selected_song| {
             let song = songs
                 .iter()
-                .find(|song| song.id == selected_song.id)?
+                .find(|song| song.id == selected_song.id)
+                .expect("each selected song should be loaded in the same transaction")
                 .clone();
             let song_credits = song_credits
                 .iter()
@@ -211,12 +206,12 @@ pub(crate) async fn load_song_credit_data(
                 .filter(|track| track.song_id == song.id)
                 .cloned()
                 .collect_vec();
-            Some(SongCreditIR {
+            SongWithCredits {
                 song,
                 song_credits,
                 release_tracks,
                 primary_release_id: selected_song.primary_release_id,
-            })
+            }
         })
         .collect_vec();
     Ok(SongCreditData {
@@ -236,98 +231,54 @@ pub(crate) fn into_credit_roles(
             let role = roles
                 .iter()
                 .find(|role| role.id == model.role_id)
-                .expect("Always has credit roles");
+                .expect("each release credit should have its role loaded");
             CreditRoleRef {
                 id: model.role_id,
                 name: role.name.clone(),
             }
         })
-        .collect_vec()
-}
-
-pub(crate) fn into_artist_credits(
-    ir: Vec<CreditIR>,
-    credit_roles: &[credit_role::Model],
-) -> Vec<Credit> {
-    ir.into_iter()
-        .map(
-            |CreditIR {
-                 release,
-                 artists,
-                 cover_url,
-                 release_credits,
-             }| {
-                let roles = into_credit_roles(release_credits, credit_roles);
-                Credit {
-                    release_id: release.id,
-                    title: release.title,
-                    artist: artists.fmap_into(),
-                    release_date: DateWithPrecision::from_option(
-                        release.release_date,
-                        release.release_date_precision,
-                    ),
-                    release_type: release.release_type,
-                    roles,
-                    cover_url,
-                }
-            },
-        )
-        .collect_vec()
+        .collect()
 }
 
 pub(crate) fn into_artist_song_credit(
-    SongCreditIR {
+    SongWithCredits {
         song,
         song_credits,
         release_tracks,
         primary_release_id,
-    }: SongCreditIR,
+    }: SongWithCredits,
     credit_roles: &[credit_role::Model],
     releases: &[release::Model],
-    discs: &[release_disc::Model],
+    discs: &HashMap<i32, Option<Disc>>,
 ) -> ArtistSongCredit {
     let roles = song_credits
         .into_iter()
-        .filter_map(|credit| {
-            let role_id = credit.role_id?;
+        .filter_map(|credit| credit.role_id)
+        .map(|role_id| {
             let role = credit_roles
                 .iter()
                 .find(|role| role.id == role_id)
-                .expect("Always has credit roles");
-            Some(CreditRoleRef {
+                .expect("each song credit with a role should have it loaded");
+            CreditRoleRef {
                 id: role.id,
                 name: role.name.clone(),
-            })
+            }
         })
-        .collect_vec();
+        .collect();
     let releases = release_tracks
         .into_iter()
         .map(|track| {
             let release = releases
                 .iter()
                 .find(|release| release.id == track.release_id)
-                .expect("Always has releases");
+                .expect("each track should have its release loaded");
 
-            let release_discs = discs
-                .iter()
-                .filter(|disc| disc.release_id == track.release_id)
-                .collect_vec();
-
-            let (disc_index, disc) = release_discs
-                .iter()
-                .enumerate()
-                .find(|(_, disc)| disc.id == track.disc_id)
-                .expect("Always has release discs");
-
-            let disc = if release_discs.len() == 1 {
-                None
-            } else {
-                Some(Disc {
-                    index: u8::try_from(disc_index + 1)
-                        .expect("Release disc position fits in u8"),
-                    name: disc.name.clone(),
-                })
-            };
+            let disc = discs
+                .get(&track.disc_id)
+                .expect(
+                    "each track should reference a disc loaded for its release",
+                )
+                .clone();
 
             ArtistSongCreditRelease {
                 release_id: release.id,
@@ -340,7 +291,8 @@ pub(crate) fn into_artist_song_credit(
                 disc,
             }
         })
-        .collect_vec();
+        .collect();
+
     ArtistSongCredit {
         song_id: song.id,
         title: song.title,
@@ -348,4 +300,39 @@ pub(crate) fn into_artist_song_credit(
         primary_release_id,
         releases,
     }
+}
+
+/// Loads credits in display order, omitting owners with no credits.
+pub async fn load_artist_credits<C: ColumnTrait>(
+    db: &impl ConnectionTrait,
+    (owner, ids): (C, &[i32]),
+    [artist_id, position, credit_name, join_phrase]: [C; 4],
+) -> Result<HashMap<i32, Vec<CreditedArtist>>, DatabaseFailure>
+where
+    C::EntityName: EntityTrait<Column = C> + Related<artist::Entity>,
+{
+    let mut credits = HashMap::<i32, Vec<CreditedArtist>>::new();
+    if ids.is_empty() {
+        return Ok(credits);
+    }
+
+    let rows = C::EntityName::find()
+        .select_only()
+        .column(owner)
+        .column(artist_id)
+        .column(artist::Column::Name)
+        .column(credit_name)
+        .column(join_phrase)
+        .inner_join(artist::Entity)
+        .filter(owner.is_in(ids.iter().copied()))
+        .order_by_asc(position)
+        .into_tuple::<(i32, i32, String, Option<String>, Option<String>)>()
+        .all(db)
+        .await?;
+    for (owner_id, id, name, credit_name, join_phrase) in rows {
+        let artist =
+            CreditedArtist::from_storage(id, name, credit_name, join_phrase);
+        credits.entry(owner_id).or_default().push(artist);
+    }
+    Ok(credits)
 }

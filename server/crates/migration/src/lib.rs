@@ -82,7 +82,15 @@ migrations![
     m20261126_000000_cascade_artist_membership_metadata,
     m20261127_000000_move_image_queue_targets,
     m20261211_000000_remove_image_queue_reverted,
+    m20261213_000000_create_correction_submissions,
     m20261215_000000_add_release_disc_lookup_index,
+    m20261215_000000_normalize_links,
+    m20261215_000001_order_entity_relations,
+    m20261215_000002_order_bidirectional_relations,
+    m20261215_000004_add_artist_credit_fields,
+    m20261218_000000_normalize_locations,
+    m20261219_000000_enforce_track_disc_release,
+    m20261220_000000_deduplicate_localized_names_titles_and_tenures,
 ];
 
 macro_rules! migration {
@@ -117,3 +125,36 @@ macro_rules! migration {
     };
 }
 use migration;
+
+macro_rules! forward_only_migration {
+    ($name:ident, $reason:literal) => {
+        use sea_orm_migration::prelude::*;
+
+        pub struct Migration;
+
+        impl MigrationName for Migration {
+            fn name(&self) -> &'static str {
+                stringify!($name)
+            }
+        }
+
+        #[async_trait::async_trait]
+        impl MigrationTrait for Migration {
+            async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+                manager
+                    .get_connection()
+                    .execute_unprepared(include_str!("up.sql"))
+                    .await?;
+                Ok(())
+            }
+
+            async fn down(
+                &self,
+                _manager: &SchemaManager,
+            ) -> Result<(), DbErr> {
+                Err(DbErr::Migration($reason.into()))
+            }
+        }
+    };
+}
+use forward_only_migration;

@@ -14,6 +14,8 @@ pub struct Model {
     pub relation_type: SongRelationType,
     pub source_id: i32,
     pub derived_id: i32,
+    pub source_position: i32,
+    pub derived_position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

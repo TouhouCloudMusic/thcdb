@@ -5,7 +5,7 @@ import { createEffect, createMemo, createSignal, on } from "solid-js"
 import { fallback, object, optional } from "valibot"
 
 import { AuthGuard } from "~/component/route"
-import { showErrorToast } from "~/component/toast"
+import { showToast } from "~/component/toast"
 import {
 	markRead,
 	markUnread,
@@ -116,7 +116,10 @@ function NotificationInboxContainer() {
 			() => listQuery.errorUpdateCount,
 			() => {
 				if (listQuery.isRefetchError) {
-					showErrorToast({ title: t`Failed to refresh notifications` })
+					showToast({
+						tone: "error",
+						title: t`Failed to refresh notifications`,
+					})
 				}
 			},
 			{ defer: true },
@@ -140,7 +143,8 @@ function NotificationInboxContainer() {
 						throwOnError: true,
 					}),
 		onError: (_error, input) => {
-			showErrorToast({
+			showToast({
+				tone: "error",
 				title: input.read
 					? t`Failed to mark notification read`
 					: t`Failed to mark notification unread`,
@@ -163,7 +167,10 @@ function NotificationInboxContainer() {
 	const markAllReadMutation = useMutation(() => ({
 		...readAllMutation(),
 		onError: () => {
-			showErrorToast({ title: t`Failed to mark all notifications read` })
+			showToast({
+				tone: "error",
+				title: t`Failed to mark all notifications read`,
+			})
 		},
 		onSettled: refreshNotificationQueries,
 	}))
@@ -186,7 +193,10 @@ function NotificationInboxContainer() {
 			})
 		},
 		onError: () => {
-			showErrorToast({ title: t`Failed to update saved notification` })
+			showToast({
+				tone: "error",
+				title: t`Failed to update saved notification`,
+			})
 		},
 		onSettled: (_data, _error, input) => {
 			return refreshNotificationQueries().finally(() => {

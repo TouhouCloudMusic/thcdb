@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use domain::shared::{CursorResponse, DateWithPrecision, SimpleArtist};
+use artist_repo::model::CreditedArtist;
+use domain::date::DateWithPrecision;
+use domain::pagination::CursorResponse;
 use entity::sea_orm_active_enums::{DatePrecision, ReleaseType};
 use entity::{release, release_catalog_number};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
@@ -20,7 +22,7 @@ pub struct ReleaseListItem {
     pub id: i32,
     pub title: String,
     pub cover_art_url: Option<String>,
-    pub artists: Vec<SimpleArtist>,
+    pub artists: Vec<CreditedArtist>,
     pub release_type: ReleaseType,
     pub release_date: Option<DateWithPrecision>,
     pub catalog_numbers: Vec<String>,
@@ -49,25 +51,22 @@ async fn assemble_list<M>(
         .iter()
         .map(|(release, _)| release.id)
         .collect::<Vec<_>>();
-    let (mut artists, catalog_number_rows, mut cover_art_urls) = tokio::try_join!(
-        load_artists(&release_ids, db),
-        async {
-            release_catalog_number::Entity::find()
-                .select_only()
-                .column(release_catalog_number::Column::ReleaseId)
-                .column(release_catalog_number::Column::CatalogNumber)
-                .filter(
-                    release_catalog_number::Column::ReleaseId
-                        .is_in(release_ids.iter().copied()),
-                )
-                .order_by_asc(release_catalog_number::Column::Id)
-                .into_tuple::<(i32, String)>()
-                .all(db)
-                .await
-                .db_context("load release list catalog numbers")
-        },
-        load_cover_art_urls(&release_ids, db),
-    )?;
+    let mut artists = load_artists(&release_ids, db).await?;
+    let catalog_number_rows = release_catalog_number::Entity::find()
+        .select_only()
+        .column(release_catalog_number::Column::ReleaseId)
+        .column(release_catalog_number::Column::CatalogNumber)
+        .filter(
+            release_catalog_number::Column::ReleaseId
+                .is_in(release_ids.iter().copied()),
+        )
+        .order_by_asc(release_catalog_number::Column::Id)
+        .into_tuple::<(i32, String)>()
+        .all(db)
+        .await
+        .db_context("load release list catalog numbers")?;
+
+    let mut cover_art_urls = load_cover_art_urls(&release_ids, db).await?;
 
     let mut catalog_numbers: HashMap<i32, Vec<String>> = HashMap::new();
     for (release_id, catalog_number) in catalog_number_rows {

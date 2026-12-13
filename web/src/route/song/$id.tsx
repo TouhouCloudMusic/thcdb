@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/solid-query"
 import { createFileRoute, notFound } from "@tanstack/solid-router"
 import { produce } from "immer"
 
-import { showErrorToast } from "~/component/toast"
+import { showToast } from "~/component/toast"
 import {
 	entityCorrectionsOptions,
 	findSongByIdOptions,
@@ -13,6 +13,7 @@ import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { useCurrentUser } from "~/state/user"
 import { createEntityVisit } from "~/state/visit"
+import { entityPath } from "~/view/correction/entityMap"
 import type { EntityRatingModel } from "~/view/rating/EntityRating"
 import { SongInfoPage } from "~/view/song/Info"
 
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/song/$id")({
 			),
 			QUERY_CLIENT.ensureQueryData(
 				entityCorrectionsOptions({
-					path: { entity_type: "song", id: parsedId },
+					path: entityPath("Song", parsedId),
 				}),
 			),
 		])
@@ -89,7 +90,7 @@ function RouteComponent() {
 						),
 					onError: () => {
 						saveRating.reset()
-						showErrorToast({ title: t`Could not update rating` })
+						showToast({ tone: "error", title: t`Could not update rating` })
 					},
 				},
 			)
@@ -98,7 +99,7 @@ function RouteComponent() {
 
 	const correctionHistoryQuery = useQuery(() =>
 		entityCorrectionsOptions({
-			path: { entity_type: "song", id: songId() },
+			path: entityPath("Song", songId()),
 		}),
 	)
 

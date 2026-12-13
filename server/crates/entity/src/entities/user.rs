@@ -31,12 +31,10 @@ pub enum Relation {
     ArtistTagVote,
     #[sea_orm(has_many = "super::comment::Entity")]
     Comment,
-    #[sea_orm(has_many = "super::correction_revision::Entity")]
-    CorrectionRevision,
+    #[sea_orm(has_many = "super::correction_submission::Entity")]
+    CorrectionSubmission,
     #[sea_orm(has_many = "super::correction_subscription::Entity")]
     CorrectionSubscription,
-    #[sea_orm(has_many = "super::correction_user::Entity")]
-    CorrectionUser,
     #[sea_orm(
         belongs_to = "super::image::Entity",
         from = "Column::AvatarId",
@@ -85,21 +83,15 @@ impl Related<super::comment::Entity> for Entity {
     }
 }
 
-impl Related<super::correction_revision::Entity> for Entity {
+impl Related<super::correction_submission::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::CorrectionRevision.def()
+        Relation::CorrectionSubmission.def()
     }
 }
 
 impl Related<super::correction_subscription::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::CorrectionSubscription.def()
-    }
-}
-
-impl Related<super::correction_user::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::CorrectionUser.def()
     }
 }
 

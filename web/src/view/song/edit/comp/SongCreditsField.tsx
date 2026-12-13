@@ -1,4 +1,4 @@
-import { useFieldArray, insert, remove, useField } from "@formisch/solid"
+import { useFieldArray, insert, move, remove, useField } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
@@ -8,6 +8,7 @@ import { For, Show } from "solid-js"
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import {
 	ArtistSearchDialog,
 	CreditRoleSearchDialog,
@@ -19,6 +20,7 @@ import type { SongFormStore } from "./types"
 
 const styles = stylex.create({
 	field: {
+		containerType: "inline-size",
 		display: "flex",
 		minHeight: px[128],
 		flexDirection: "column",
@@ -52,17 +54,23 @@ const styles = stylex.create({
 const rowStyles = stylex.create({
 	entry: {
 		display: "grid",
-		gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto",
+		gridTemplateColumns: {
+			default: "minmax(0,1fr) auto",
+			"@container (min-width: 28rem)": "minmax(0,1fr) minmax(0,1fr) auto auto",
+		},
+		overflowWrap: "anywhere",
 		columnGap: px[8],
 		rowGap: px[4],
 	},
 	selection: {
 		display: "grid",
-		gridTemplateColumns: "1fr auto",
+		gridTemplateColumns: "minmax(0,1fr) auto",
+		gridColumn: { default: "1 / -1", "@container (min-width: 28rem)": "auto" },
 		alignItems: "center",
 		columnGap: px[8],
 	},
 	removeButton: {
+		justifySelf: "end",
 		aspectRatio: "1 / 1",
 	},
 	removeIcon: {
@@ -80,7 +88,7 @@ const rowStyles = stylex.create({
 	},
 })
 
-function CreditRow(props: { of: SongFormStore; index: number }) {
+function CreditRow(props: { of: SongFormStore; index: number; count: number }) {
 	const { t } = useLingui()
 
 	const artist = useField(
@@ -132,6 +140,13 @@ function CreditRow(props: { of: SongFormStore; index: number }) {
 			>
 				<Cross1Icon {...stylex.attrs(rowStyles.removeIcon)} />
 			</Button>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(props.of, { path: ["data", "credits"], from, to })
+				}
+			/>
 			<ul {...stylex.attrs(rowStyles.errors)}>
 				<FormComp.ErrorList errors={artist.errors} />
 			</ul>
@@ -181,6 +196,7 @@ export function SongCreditsField(props: {
 						<CreditRow
 							of={props.of}
 							index={index()}
+							count={credits.items.length}
 						/>
 					)}
 				</For>

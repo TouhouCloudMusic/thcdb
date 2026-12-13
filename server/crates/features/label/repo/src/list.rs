@@ -1,12 +1,15 @@
 use std::collections::HashMap;
 
-use domain::shared::{DateWithPrecision, LocalizedName, SimpleArtist};
+use artist_repo::model::SimpleArtist;
+use catalog_model::read::LocalizedName;
+use domain::date::DateWithPrecision;
+use domain::language::Language;
 use entity::sea_orm_active_enums::DatePrecision;
 use entity::{artist, label, label_founder, label_localized_name, language};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DerivePartialModel, EntityTrait, JoinType,
-    QueryFilter, QuerySelect, RelationTrait, Select,
+    QueryFilter, QueryOrder, QuerySelect, RelationTrait, Select,
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -60,6 +63,7 @@ pub async fn load_list_items(
         .column(artist::Column::Name)
         .join(JoinType::InnerJoin, label_founder::Relation::Artist.def())
         .filter(label_founder::Column::LabelId.is_in(label_ids.iter().copied()))
+        .order_by_asc(label_founder::Column::Position)
         .into_tuple::<(i32, i32, String)>()
         .all(db)
         .await
@@ -73,24 +77,34 @@ pub async fn load_list_items(
     }
 
     let localized_name_rows = label_localized_name::Entity::find()
-        .find_also_related(language::Entity)
+        .select_only()
+        .column(label_localized_name::Column::LabelId)
+        .column(label_localized_name::Column::Name)
+        .column(language::Column::Id)
+        .column(language::Column::Code)
+        .column(language::Column::Name)
+        .inner_join(language::Entity)
         .filter(
             label_localized_name::Column::LabelId
                 .is_in(label_ids.iter().copied()),
         )
+        .into_tuple::<(i32, String, i32, String, String)>()
         .all(db)
         .await
         .db_context("load label list localized names")?;
     let mut localized_names: HashMap<i32, Vec<LocalizedName>> = HashMap::new();
-    for (name, language) in localized_name_rows {
-        if let Some(language) = language {
-            localized_names.entry(name.label_id).or_default().push(
-                LocalizedName {
-                    name: name.name,
-                    language: language.into(),
+    for (label_id, name, id, code, language_name) in localized_name_rows {
+        localized_names
+            .entry(label_id)
+            .or_default()
+            .push(LocalizedName {
+                name,
+                language: Language {
+                    id,
+                    code,
+                    name: language_name,
                 },
-            );
-        }
+            });
     }
 
     Ok(labels

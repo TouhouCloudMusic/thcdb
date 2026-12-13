@@ -1,4 +1,4 @@
-import { insert, remove, useField, useFieldArray } from "@formisch/solid"
+import { insert, move, remove, useField, useFieldArray } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
@@ -9,6 +9,7 @@ import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
@@ -37,24 +38,24 @@ const styles = stylex.create({
 
 const rowStyles = stylex.create({
 	nameRow: { display: "flex", gap: px[8] },
-	nameInput: { flexGrow: 1 },
+	nameInput: { flexGrow: 1, minWidth: 0 },
 })
 
 type Props = {
 	styles?: StyleXStyles
 }
 
-function AlternativeNameRow(props: { index: number }) {
+function AlternativeNameRow(props: { index: number; count: number }) {
 	const { t } = useLingui()
 	const { formStore } = useEventForm()
 
 	const name = useField(formStore, () => ({
 		path: ["data", "alternative_names", props.index],
 	}))
-	const removeAltNameAt = (index: number) => () =>
+	const removeAltName = () =>
 		remove(formStore, {
 			path: ["data", "alternative_names"],
-			at: index,
+			at: props.index,
 		})
 
 	return (
@@ -67,8 +68,15 @@ function AlternativeNameRow(props: { index: number }) {
 				/>
 				<InputField.Error>{name.errors?.[0]}</InputField.Error>
 			</InputField.Root>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(formStore, { path: ["data", "alternative_names"], from, to })
+				}
+			/>
 			<Button
-				onClick={removeAltNameAt(props.index)}
+				onClick={removeAltName}
 				appearance="ghost"
 				tone="gray"
 				size="sm"
@@ -112,7 +120,12 @@ export function EventAlternativeNamesField(props: Props) {
 					each={alternativeNames.items}
 					fallback={<FieldArrayFallback />}
 				>
-					{(_, index) => <AlternativeNameRow index={index()} />}
+					{(_, index) => (
+						<AlternativeNameRow
+							index={index()}
+							count={alternativeNames.items.length}
+						/>
+					)}
 				</For>
 			</ul>
 		</div>

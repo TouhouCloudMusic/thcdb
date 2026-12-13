@@ -168,7 +168,7 @@ const MOCK_NOTIFICATIONS = [
 				id: 34,
 				name: "大空魔術 ～ Magical Astronomy",
 			},
-			action: "Rejected",
+			action: "Closed",
 		},
 
 		is_unread: true,

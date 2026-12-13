@@ -63,10 +63,9 @@ pub trait ResultExt<T> {
 impl<T, E: Into<BoxedError>> ResultExt<T> for Result<T, E> {
     #[track_caller]
     fn context(self, operation: &'static str) -> Result<T, ContextError> {
-        let context = OperationContext::new(operation);
-        self.map_err(|source| ContextError {
-            context,
-            source: source.into(),
-        })
+        match self {
+            Ok(value) => Ok(value),
+            Err(source) => Err(ContextError::new(operation, source)),
+        }
     }
 }

@@ -1,6 +1,5 @@
 mod http;
-pub(crate) mod model;
-pub(crate) mod moderation;
+mod model;
 mod service;
 
 pub mod find;

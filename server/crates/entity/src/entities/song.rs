@@ -18,8 +18,6 @@ pub enum Relation {
     CommentTarget,
     #[sea_orm(has_many = "super::release_track::Entity")]
     ReleaseTrack,
-    #[sea_orm(has_many = "super::release_track_history::Entity")]
-    ReleaseTrackHistory,
     #[sea_orm(has_many = "super::song_artist::Entity")]
     SongArtist,
     #[sea_orm(has_many = "super::song_credit::Entity")]
@@ -32,8 +30,6 @@ pub enum Relation {
     SongLocalizedTitle,
     #[sea_orm(has_many = "super::song_lyrics::Entity")]
     SongLyrics,
-    #[sea_orm(has_many = "super::song_lyrics_history::Entity")]
-    SongLyricsHistory,
     #[sea_orm(has_many = "super::song_tag_vote::Entity")]
     SongTagVote,
 }
@@ -47,12 +43,6 @@ impl Related<super::comment_target::Entity> for Entity {
 impl Related<super::release_track::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ReleaseTrack.def()
-    }
-}
-
-impl Related<super::release_track_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseTrackHistory.def()
     }
 }
 
@@ -89,12 +79,6 @@ impl Related<super::song_localized_title::Entity> for Entity {
 impl Related<super::song_lyrics::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SongLyrics.def()
-    }
-}
-
-impl Related<super::song_lyrics_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SongLyricsHistory.def()
     }
 }
 

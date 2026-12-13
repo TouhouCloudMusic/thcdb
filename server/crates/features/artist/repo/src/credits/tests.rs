@@ -1,112 +1,52 @@
 use anyhow::Context;
 use chrono::NaiveDate;
-use domain::shared::DatePrecision;
-use entity::enums::{ArtistType, ReleaseType};
+use domain::credit_role::CreditRoleRef;
+use entity::enums::ArtistType;
 use entity::{
-    artist, credit_role, release, release_artist, release_credit, release_disc,
-    release_track, song, song_credit,
+    artist, credit_role, release, release_artist, release_credit, song,
+    song_credit,
 };
 use infra_db::{DatabaseConnection, SeaOrmRepository};
+use infra_testing::release::{
+    insert_disc, insert_release, insert_release_with_tracks, insert_tracks,
+};
 use infra_testing::test_connection;
 use itertools::Itertools;
 use sea_orm::ActiveValue::{NotSet, Set};
-use sea_orm::{ActiveModelTrait, EntityTrait, IntoActiveModel};
+use sea_orm::EntityTrait;
+use serde_json::json;
 
 use super::*;
 use crate::model::{
     ArtistCreditScope, ArtistCreditSort, ArtistCredits, ArtistSongCredit,
-    Credit, CreditQuery, Disc,
+    CreditQuery, Disc,
 };
 
 mod stable_cursor;
 
-struct MockSong {
-    title: String,
+async fn insert_song(
+    db: &DatabaseConnection,
+    title: &str,
+) -> anyhow::Result<song::Model> {
+    Ok(song::Entity::insert(song::ActiveModel {
+        id: NotSet,
+        title: Set(title.to_owned()),
+    })
+    .exec_with_returning(db)
+    .await?)
 }
 
-impl MockSong {
-    fn titled(title: impl Into<String>) -> Self {
-        Self {
-            title: title.into(),
-        }
-    }
-
-    async fn insert(
-        self,
-        conn: &impl sea_orm::ConnectionTrait,
-    ) -> Result<song::Model, sea_orm::DbErr> {
-        song::Entity::insert(song::ActiveModel {
-            id: NotSet,
-            title: Set(self.title),
-        })
-        .exec_with_returning(conn)
-        .await
-    }
-}
-
-struct MockArtist {
-    name: String,
-}
-
-impl MockArtist {
-    fn named(name: impl Into<String>) -> Self {
-        Self { name: name.into() }
-    }
-
-    async fn insert(
-        self,
-        conn: &impl sea_orm::ConnectionTrait,
-    ) -> Result<artist::Model, sea_orm::DbErr> {
-        artist::Entity::insert(artist::ActiveModel {
-            id: NotSet,
-            name: Set(self.name),
-            artist_type: Set(ArtistType::Solo),
-            text_alias: Set(None),
-            start_date: Set(None),
-            start_date_precision: Set(None),
-            end_date: Set(None),
-            end_date_precision: Set(None),
-            current_location_country: Set(None),
-            current_location_province: Set(None),
-            current_location_city: Set(None),
-            start_location_country: Set(None),
-            start_location_province: Set(None),
-            start_location_city: Set(None),
-        })
-        .exec_with_returning(conn)
-        .await
-    }
-}
-
-struct MockRelease {
-    title: String,
-}
-
-impl MockRelease {
-    fn titled(title: impl Into<String>) -> Self {
-        Self {
-            title: title.into(),
-        }
-    }
-
-    async fn insert(
-        self,
-        conn: &impl sea_orm::ConnectionTrait,
-    ) -> Result<release::Model, sea_orm::DbErr> {
-        release::Entity::insert(release::ActiveModel {
-            id: NotSet,
-            title: Set(self.title),
-            release_type: Set(ReleaseType::Album),
-            release_date: Set(None),
-            release_date_precision: Set(DatePrecision::Day),
-            recording_date_start: Set(None),
-            recording_date_start_precision: Set(DatePrecision::Day),
-            recording_date_end: Set(None),
-            recording_date_end_precision: Set(DatePrecision::Day),
-        })
-        .exec_with_returning(conn)
-        .await
-    }
+async fn insert_artist(
+    db: &DatabaseConnection,
+    name: &str,
+) -> anyhow::Result<artist::Model> {
+    Ok(artist::Entity::insert(artist::ActiveModel {
+        name: Set(name.to_owned()),
+        artist_type: Set(ArtistType::Solo),
+        ..Default::default()
+    })
+    .exec_with_returning(db)
+    .await?)
 }
 
 async fn insert_credit_roles(
@@ -150,115 +90,25 @@ async fn insert_release_credits(
     Ok(())
 }
 
-async fn insert_release_credits_for_roles(
-    db: &DatabaseConnection,
-    artist_id: i32,
-    releases: &[release::Model],
-    roles: &[credit_role::Model],
-    extra_role_release: Option<i32>,
-) -> anyhow::Result<()> {
-    let credits = releases
-        .iter()
-        .flat_map(|release| {
-            let first = (release.id, roles[0].id);
-            if extra_role_release == Some(release.id) {
-                vec![first, (release.id, roles[1].id)]
-            } else {
-                vec![first]
-            }
-        })
-        .collect_vec();
-    insert_release_credits(db, artist_id, &credits).await
-}
-
 async fn insert_song_credits(
     db: &DatabaseConnection,
-    artist_id: i32,
+    song_id: i32,
     credits: &[(i32, Option<i32>)],
 ) -> anyhow::Result<()> {
-    song_credit::Entity::insert_many(credits.iter().map(
-        |&(song_id, role_id)| song_credit::ActiveModel {
+    let rows = (0..).zip(credits).map(|(position, &(artist_id, role_id))| {
+        song_credit::ActiveModel {
             song_id: Set(song_id),
             artist_id: Set(artist_id),
             role_id: Set(role_id),
+            position: Set(position),
             id: NotSet,
-        },
-    ))
-    .exec(db)
-    .await?;
+        }
+    });
+    song_credit::Entity::insert_many(rows).exec(db).await?;
     Ok(())
 }
 
-async fn insert_songs(
-    db: &DatabaseConnection,
-    titles: &[&str],
-) -> anyhow::Result<Vec<song::Model>> {
-    let mut songs = Vec::with_capacity(titles.len());
-    for title in titles {
-        songs.push(MockSong::titled(*title).insert(db).await?);
-    }
-    Ok(songs)
-}
-
-async fn insert_release_with_tracks(
-    db: &DatabaseConnection,
-    title: &str,
-    release_date: Option<NaiveDate>,
-    tracks: &[(i32, &str)],
-) -> anyhow::Result<release::Model> {
-    let release = MockRelease::titled(title).insert(db).await?;
-    let release = if let Some(release_date) = release_date {
-        let mut release = release.into_active_model();
-        release.release_date = Set(Some(release_date));
-        release.update(db).await?
-    } else {
-        release
-    };
-    insert_disc_with_tracks(db, release.id, None, tracks).await?;
-    Ok(release)
-}
-
-async fn insert_disc_with_tracks(
-    db: &DatabaseConnection,
-    release_id: i32,
-    name: Option<&str>,
-    tracks: &[(i32, &str)],
-) -> anyhow::Result<release_disc::Model> {
-    let disc = release_disc::Entity::insert(release_disc::ActiveModel {
-        id: NotSet,
-        release_id: Set(release_id),
-        name: Set(name.map(str::to_owned)),
-    })
-    .exec_with_returning(db)
-    .await?;
-    if !tracks.is_empty() {
-        release_track::Entity::insert_many(tracks.iter().map(
-            |&(song_id, track_number)| release_track::ActiveModel {
-                id: NotSet,
-                release_id: Set(release_id),
-                song_id: Set(song_id),
-                track_number: Set(Some(track_number.to_string())),
-                display_title: Set(None),
-                duration: Set(None),
-                disc_id: Set(disc.id),
-            },
-        ))
-        .exec(db)
-        .await?;
-    }
-    Ok(disc)
-}
-
 type ReleaseSpec<'a> = (&'a str, Option<NaiveDate>, Vec<(i32, &'a str)>);
-
-#[derive(Clone)]
-struct ReleasePageExpectation {
-    release_id: i32,
-    release_roles: Vec<i32>,
-    song_ids: Vec<i32>,
-    song_roles: Vec<Vec<i32>>,
-    owner: Option<i32>,
-}
 
 async fn insert_releases(
     db: &DatabaseConnection,
@@ -266,34 +116,21 @@ async fn insert_releases(
 ) -> anyhow::Result<Vec<release::Model>> {
     let mut releases = Vec::with_capacity(specs.len());
     for (title, date, tracks) in specs {
+        let tracks = tracks.iter().map(|&(id, number)| (id, Some(number)));
         releases
             .push(insert_release_with_tracks(db, title, *date, tracks).await?);
     }
     Ok(releases)
 }
 
-fn role_ids(credit: &ArtistSongCredit) -> Vec<i32> {
-    credit
-        .roles
-        .iter()
-        .map(|role| role.id)
-        .sorted_unstable()
-        .collect()
-}
-
-fn release_role_ids(credit: &Credit) -> Vec<i32> {
-    credit
-        .roles
-        .iter()
-        .map(|role| role.id)
-        .sorted_unstable()
-        .collect()
+fn role_ids(roles: &[CreditRoleRef]) -> Vec<i32> {
+    roles.iter().map(|role| role.id).sorted_unstable().collect()
 }
 
 fn release_ids(page: &ArtistCredits) -> Vec<i32> {
     page.release
         .iter()
-        .map(|credit| credit.release_id)
+        .map(|credit| credit.release.release_id)
         .collect()
 }
 
@@ -303,57 +140,38 @@ fn song_ids(page: &ArtistCredits) -> Vec<i32> {
 
 fn assert_credit_page(
     page: &ArtistCredits,
-    expected_release_ids: &[i32],
-    expected_release_roles: &[i32],
-    expected_song_ids: &[i32],
-    expected_song_roles: &[Vec<i32>],
-    expected_owner: Option<i32>,
+    release: Option<(i32, &[i32])>,
+    songs: &[(i32, &[i32])],
 ) {
-    assert_eq!(release_ids(page), expected_release_ids);
-    assert_eq!(song_ids(page), expected_song_ids);
-    if let Some(release) = page.release.first() {
-        assert_eq!(release_role_ids(release), expected_release_roles);
+    if let Some((id, roles)) = release {
+        assert_eq!(release_ids(page), [id]);
+        assert_eq!(role_ids(&page.release[0].roles), roles);
     } else {
-        assert_eq!(expected_release_roles.len(), 0);
+        assert!(page.release.is_empty());
     }
-    assert_eq!(page.song.len(), expected_song_roles.len());
-    for (song, expected_roles) in page.song.iter().zip(expected_song_roles) {
-        assert_eq!(role_ids(song).as_slice(), expected_roles.as_slice());
-        assert_eq!(song.primary_release_id, expected_owner);
-        if expected_owner.is_none() {
-            assert_eq!(song.releases.len(), 0);
-        }
-    }
-}
 
-fn assert_release_group_pages(
-    pages: &[ArtistCredits],
-    expected: &[ReleasePageExpectation],
-) {
-    assert_eq!(pages.len(), expected.len());
-    for (page, expectation) in pages.iter().zip(expected) {
-        assert_credit_page(
-            page,
-            &[expectation.release_id],
-            &expectation.release_roles,
-            &expectation.song_ids,
-            &expectation.song_roles,
-            expectation.owner,
-        );
+    assert_eq!(page.song.len(), songs.len());
+    for (song, &(id, roles)) in page.song.iter().zip(songs) {
+        assert_eq!(song.song_id, id);
+        assert_eq!(role_ids(&song.roles), roles);
+        assert_eq!(song.primary_release_id, release.map(|(id, _)| id));
+        if release.is_none() {
+            assert!(song.releases.is_empty());
+        }
     }
 }
 
 fn release_track_keys(
     credit: &ArtistSongCredit,
-) -> Vec<(i32, Option<Disc>, Option<String>)> {
+) -> Vec<(i32, Option<&Disc>, Option<&str>)> {
     credit
         .releases
         .iter()
         .map(|release| {
             (
                 release.release_id,
-                release.disc.clone(),
-                release.track_number.clone(),
+                release.disc.as_ref(),
+                release.track_number.as_deref(),
             )
         })
         .collect()
@@ -363,47 +181,37 @@ async fn query_credit_pages(
     repo: &SeaOrmRepository,
     query: CreditQuery,
 ) -> anyhow::Result<Vec<ArtistCredits>> {
-    let CreditQuery {
-        artist_id,
-        limit,
-        scope,
-        sort,
-        role_id,
-        cursor: initial_cursor,
-    } = query;
-    let mut cursor = initial_cursor;
+    let mut cursor = query.cursor;
     let mut pages = Vec::new();
     let mut seen_cursors = Vec::new();
     loop {
-        assert!(
-            !cursor
-                .as_ref()
-                .is_some_and(|cursor| seen_cursors.contains(cursor)),
-            "pagination cursor repeated: {cursor:?}"
-        );
-        if let Some(cursor) = cursor.clone() {
-            seen_cursors.push(cursor);
+        if let Some(cursor) = &cursor {
+            assert!(
+                !seen_cursors.contains(cursor),
+                "pagination cursor repeated: {cursor:?}"
+            );
+            seen_cursors.push(cursor.clone());
         }
-        let page = credits(
-            repo,
-            CreditQuery {
-                artist_id,
-                cursor,
-                limit,
-                scope,
-                sort,
-                role_id,
-            },
-        )
-        .await?;
-        let next_cursor = page.next_cursor.clone();
+
+        let page = credits(repo, CreditQuery { cursor, ..query }).await?;
+        let next = page.next_cursor.clone();
         pages.push(page);
-        let Some(next_cursor) = next_cursor else {
-            break;
-        };
-        cursor = Some(next_cursor);
+        if next.is_none() {
+            return Ok(pages);
+        }
+        cursor = next;
     }
-    Ok(pages)
+}
+
+const fn song_credit_query(artist_id: i32) -> CreditQuery {
+    CreditQuery {
+        artist_id,
+        cursor: None,
+        limit: 1,
+        scope: ArtistCreditScope::Song,
+        sort: ArtistCreditSort::Newest,
+        role_id: None,
+    }
 }
 
 #[tokio::test]
@@ -411,22 +219,19 @@ async fn release_credit_pages_keep_groups_complete_in_requested_date_order()
 -> anyhow::Result<()> {
     let conn = test_connection().await;
     let repo = SeaOrmRepository::new(conn.clone());
-    let artist = MockArtist::named("complete release group pagination artist")
-        .insert(&conn)
-        .await?;
-    let songs_n = insert_songs(&conn, &["A", "B", "C"]).await?;
-    let song_n1 = &songs_n[0];
-    let song_n2 = &songs_n[1];
-    let song_n3 = &songs_n[2];
-    let date_2025 =
-        NaiveDate::from_ymd_opt(2025, 1, 1).context("invalid N date")?;
-    let date_2024 =
-        NaiveDate::from_ymd_opt(2024, 1, 1).context("invalid 2024 date")?;
+    let artist =
+        insert_artist(&conn, "complete release group pagination artist")
+            .await?;
+    let song_a = insert_song(&conn, "A").await?;
+    let song_b = insert_song(&conn, "B").await?;
+    let song_c = insert_song(&conn, "C").await?;
+    let date_2025 = "2025-01-01".parse()?;
+    let date_2024 = "2024-01-01".parse()?;
     let release_specs = [
         (
             "Z",
             Some(date_2025),
-            vec![(song_n1.id, "1"), (song_n2.id, "2"), (song_n3.id, "3")],
+            vec![(song_a.id, "1"), (song_b.id, "2"), (song_c.id, "3")],
         ),
         ("A", Some(date_2024), Vec::new()),
         ("B", Some(date_2024), Vec::new()),
@@ -435,43 +240,30 @@ async fn release_credit_pages_keep_groups_complete_in_requested_date_order()
         ("A", None, Vec::new()),
     ];
     let releases = insert_releases(&conn, &release_specs).await?;
-    let release_n_id = releases[0].id;
+    let newest_id = releases[0].id;
     let roles = insert_credit_roles(&conn, artist.id, 2).await?;
-    insert_release_credits_for_roles(
-        &conn,
-        artist.id,
-        &releases,
-        &roles,
-        Some(release_n_id),
-    )
-    .await?;
-    let song_credits = songs_n
+    let mut release_credits = releases
         .iter()
-        .map(|song| (song.id, Some(roles[0].id)))
+        .map(|release| (release.id, roles[0].id))
         .collect_vec();
-    insert_song_credits(&conn, artist.id, &song_credits).await?;
-    let regular_page = ReleasePageExpectation {
-        release_id: releases[1].id,
-        release_roles: vec![roles[0].id],
-        song_ids: vec![],
-        song_roles: vec![],
-        owner: None,
-    };
-    let newest_page = ReleasePageExpectation {
-        release_id: release_n_id,
-        release_roles: vec![roles[0].id, roles[1].id],
-        song_ids: vec![song_n1.id, song_n2.id, song_n3.id],
-        song_roles: vec![vec![roles[0].id]; 3],
-        owner: Some(release_n_id),
-    };
+    release_credits.push((newest_id, roles[1].id));
+    insert_release_credits(&conn, artist.id, &release_credits).await?;
+    for song in [&song_a, &song_b, &song_c] {
+        insert_song_credits(&conn, song.id, &[(artist.id, Some(roles[0].id))])
+            .await?;
+    }
+
+    let first_role = [roles[0].id];
+    let both_roles = [roles[0].id, roles[1].id];
+    let expected_songs: &[(i32, &[i32])] = &[
+        (song_a.id, &first_role),
+        (song_b.id, &first_role),
+        (song_c.id, &first_role),
+    ];
     for (sort, expected_indices) in [
         (ArtistCreditSort::Newest, [0, 1, 2, 3, 4, 5]),
         (ArtistCreditSort::Oldest, [1, 2, 3, 0, 4, 5]),
     ] {
-        let expected_release_ids = expected_indices
-            .into_iter()
-            .map(|index| releases[index].id)
-            .collect_vec();
         let pages = query_credit_pages(
             &repo,
             CreditQuery {
@@ -484,23 +276,20 @@ async fn release_credit_pages_keep_groups_complete_in_requested_date_order()
             },
         )
         .await?;
-        let actual_release_ids =
-            pages.iter().flat_map(release_ids).collect_vec();
-        assert_eq!(actual_release_ids, expected_release_ids);
-        let expected_pages = expected_release_ids
-            .iter()
-            .map(|&release_id| {
-                if release_id == release_n_id {
-                    newest_page.clone()
-                } else {
-                    ReleasePageExpectation {
-                        release_id,
-                        ..regular_page.clone()
-                    }
-                }
-            })
-            .collect_vec();
-        assert_release_group_pages(&pages, &expected_pages);
+
+        assert_eq!(pages.len(), expected_indices.len());
+        for (page, index) in pages.iter().zip(expected_indices) {
+            let id = releases[index].id;
+            if id == newest_id {
+                assert_credit_page(
+                    page,
+                    Some((id, &both_roles)),
+                    expected_songs,
+                );
+            } else {
+                assert_credit_page(page, Some((id, &first_role)), &[]);
+            }
+        }
     }
     Ok(())
 }
@@ -510,45 +299,29 @@ async fn orphan_song_credits_are_paginated_after_release_groups()
 -> anyhow::Result<()> {
     let conn = test_connection().await;
     let repo = SeaOrmRepository::new(conn.clone());
-    let artist = MockArtist::named("orphan credit pagination artist")
-        .insert(&conn)
-        .await?;
-    let songs = insert_songs(&conn, &["Z", "A", "B", "B"]).await?;
-    let song_z = &songs[0];
+    let artist =
+        insert_artist(&conn, "orphan credit pagination artist").await?;
+    let song_z = insert_song(&conn, "Z").await?;
+    let song_a = insert_song(&conn, "A").await?;
+    let song_b1 = insert_song(&conn, "B").await?;
+    let song_b2 = insert_song(&conn, "B").await?;
     let release = insert_release_with_tracks(
         &conn,
         "orphan pagination release",
-        Some(
-            NaiveDate::from_ymd_opt(2025, 1, 1)
-                .context("invalid release date")?,
-        ),
-        &[(song_z.id, "1")],
+        Some("2025-01-01".parse()?),
+        [(song_z.id, Some("1"))],
     )
     .await?;
-    let song_a = &songs[1];
-    let song_b1 = &songs[2];
-    let song_b2 = &songs[3];
     let roles = insert_credit_roles(&conn, artist.id, 2).await?;
     insert_release_credits(&conn, artist.id, &[(release.id, roles[0].id)])
         .await?;
-    let song_credits = [
-        (song_z.id, Some(roles[0].id)),
-        (song_a.id, Some(roles[0].id)),
-        (song_a.id, Some(roles[1].id)),
-        (song_b1.id, Some(roles[0].id)),
-        (song_b2.id, None),
-    ];
-    insert_song_credits(&conn, artist.id, &song_credits).await?;
-    let expected_songs = [
-        vec![song_z.id],
-        vec![song_a.id, song_b1.id],
-        vec![song_b2.id],
-    ];
-    let expected_roles = [
-        vec![vec![roles[0].id]],
-        vec![vec![roles[0].id, roles[1].id], vec![roles[0].id]],
-        vec![vec![]],
-    ];
+    let first = (artist.id, Some(roles[0].id));
+    let second = (artist.id, Some(roles[1].id));
+    insert_song_credits(&conn, song_z.id, &[first]).await?;
+    insert_song_credits(&conn, song_a.id, &[first, second]).await?;
+    insert_song_credits(&conn, song_b1.id, &[first]).await?;
+    insert_song_credits(&conn, song_b2.id, &[(artist.id, None)]).await?;
+
     let pages = query_credit_pages(
         &repo,
         CreditQuery {
@@ -561,22 +334,25 @@ async fn orphan_song_credits_are_paginated_after_release_groups()
         },
     )
     .await?;
-    assert_eq!(pages.len(), expected_songs.len());
-    for (index, page) in pages.iter().enumerate() {
-        let expected_release_ids =
-            (index == 0).then_some(vec![release.id]).unwrap_or_default();
-        let expected_release_roles = (index == 0)
-            .then_some(vec![roles[0].id])
-            .unwrap_or_default();
-        assert_credit_page(
-            page,
-            &expected_release_ids,
-            &expected_release_roles,
-            &expected_songs[index],
-            &expected_roles[index],
-            (index == 0).then_some(release.id),
-        );
-    }
+
+    let [group, first_orphans, last_orphans] = pages.as_slice() else {
+        anyhow::bail!("expected one release page and two orphan song pages");
+    };
+    let first_role = [roles[0].id];
+    assert_credit_page(
+        group,
+        Some((release.id, &first_role)),
+        &[(song_z.id, &first_role)],
+    );
+    assert_credit_page(
+        first_orphans,
+        None,
+        &[
+            (song_a.id, &[roles[0].id, roles[1].id]),
+            (song_b1.id, &first_role),
+        ],
+    );
+    assert_credit_page(last_orphans, None, &[(song_b2.id, &[])]);
     Ok(())
 }
 
@@ -585,80 +361,61 @@ async fn song_credits_keep_artist_roles_and_release_tracks_with_their_song()
 -> anyhow::Result<()> {
     let conn = test_connection().await;
     let repo = SeaOrmRepository::new(conn.clone());
-    let artist = MockArtist::named("song credit relation artist")
-        .insert(&conn)
-        .await?;
-    let other_artist = MockArtist::named("other song credit relation artist")
-        .insert(&conn)
-        .await?;
-    let songs = insert_songs(&conn, &["A", "B", "C"]).await?;
-    let song_a = &songs[0];
-    let song_b = &songs[1];
-    let song_c = &songs[2];
-    let release_date =
-        NaiveDate::from_ymd_opt(2025, 5, 5).context("invalid fixture date")?;
+    let artist = insert_artist(&conn, "song credit relation artist").await?;
+    let other_artist =
+        insert_artist(&conn, "other song credit relation artist").await?;
+    let song_a = insert_song(&conn, "A").await?;
+    let song_b = insert_song(&conn, "B").await?;
+    let song_c = insert_song(&conn, "C").await?;
     let release_x = insert_release_with_tracks(
         &conn,
         "song credit release X",
-        Some(release_date),
-        &[(song_a.id, "2"), (song_b.id, "5")],
+        Some("2025-05-05".parse()?),
+        [(song_a.id, Some("2")), (song_b.id, Some("5"))],
     )
     .await?;
     let release_y = insert_release_with_tracks(
         &conn,
         "song credit release Y",
         None,
-        &[(song_a.id, "8"), (song_a.id, "10"), (song_c.id, "9")],
+        [
+            (song_a.id, Some("8")),
+            (song_a.id, Some("10")),
+            (song_c.id, Some("9")),
+        ],
     )
     .await?;
     let roles = insert_credit_roles(&conn, artist.id, 3).await?;
-    let artist_credits = [
-        (song_a.id, Some(roles[0].id)),
-        (song_a.id, Some(roles[1].id)),
-        (song_b.id, Some(roles[0].id)),
-    ];
-    insert_song_credits(&conn, artist.id, &artist_credits).await?;
-    let other_credits = [
-        (song_a.id, Some(roles[2].id)),
-        (song_c.id, Some(roles[2].id)),
-    ];
-    insert_song_credits(&conn, other_artist.id, &other_credits).await?;
-    let result = credits(
-        &repo,
-        CreditQuery {
-            artist_id: artist.id,
-            cursor: None,
-            limit: 1,
-            scope: ArtistCreditScope::Song,
-            sort: ArtistCreditSort::Newest,
-            role_id: None,
-        },
-    )
-    .await?;
+    let first = (artist.id, Some(roles[0].id));
+    let second = (artist.id, Some(roles[1].id));
+    let other = (other_artist.id, Some(roles[2].id));
+    insert_song_credits(&conn, song_a.id, &[first, second, other]).await?;
+    insert_song_credits(&conn, song_b.id, &[first]).await?;
+    insert_song_credits(&conn, song_c.id, &[other]).await?;
+
+    let result = credits(&repo, song_credit_query(artist.id)).await?;
     assert_credit_page(
         &result,
-        &[release_x.id],
-        &[],
-        &[song_a.id, song_b.id],
-        &[vec![roles[0].id, roles[1].id], vec![roles[0].id]],
-        Some(release_x.id),
+        Some((release_x.id, &[])),
+        &[
+            (song_a.id, &[roles[0].id, roles[1].id]),
+            (song_b.id, &[roles[0].id]),
+        ],
     );
     assert!(result.next_cursor.is_none());
     let credit_a = &result.song[0];
     assert_eq!(
         release_track_keys(credit_a),
         [
-            (release_x.id, None, Some("2".to_owned())),
-            (release_y.id, None, Some("8".to_owned())),
-            (release_y.id, None, Some("10".to_owned())),
+            (release_x.id, None, Some("2")),
+            (release_y.id, None, Some("8")),
+            (release_y.id, None, Some("10")),
         ]
     );
     let credit_b = &result.song[1];
-    assert_eq!(role_ids(credit_b), [roles[0].id]);
-    assert_eq!(credit_b.primary_release_id, Some(release_x.id));
     assert_eq!(
         release_track_keys(credit_b),
-        [(release_x.id, None, Some("5".to_owned()))]
+        [(release_x.id, None, Some("5"))]
     );
     Ok(())
 }
@@ -668,53 +425,97 @@ async fn song_credit_reports_disc_position_when_only_a_later_disc_matches()
 -> anyhow::Result<()> {
     let conn = test_connection().await;
     let repo = SeaOrmRepository::new(conn.clone());
-    let artist = MockArtist::named("multi-disc credit artist")
-        .insert(&conn)
-        .await?;
-    let songs =
-        insert_songs(&conn, &["disc one song", "disc two song"]).await?;
-    let release = insert_release_with_tracks(
+    let artist = insert_artist(&conn, "multi-disc credit artist").await?;
+    let main_song = insert_song(&conn, "disc one song").await?;
+    let bonus_song = insert_song(&conn, "bonus disc song").await?;
+    let release =
+        insert_release(&conn, "multi-disc credit release", None).await?;
+    let bonus = insert_disc(&conn, release.id, 255, Some("Bonus")).await?;
+    let main = insert_disc(&conn, release.id, 0, None).await?;
+    insert_tracks(
         &conn,
-        "multi-disc credit release",
-        None,
-        &[(songs[0].id, "1")],
+        [
+            (&main, main_song.id, Some("1")),
+            (&bonus, bonus_song.id, Some("4")),
+        ],
     )
     .await?;
-    insert_disc_with_tracks(
-        &conn,
-        release.id,
-        Some("Bonus"),
-        &[(songs[1].id, "4")],
-    )
-    .await?;
-    let roles = insert_credit_roles(&conn, artist.id, 1).await?;
-    insert_song_credits(&conn, artist.id, &[(songs[1].id, Some(roles[0].id))])
-        .await?;
+    insert_song_credits(&conn, bonus_song.id, &[(artist.id, None)]).await?;
 
-    let result = credits(
-        &repo,
-        CreditQuery {
-            artist_id: artist.id,
-            cursor: None,
-            limit: 1,
-            scope: ArtistCreditScope::Song,
-            sort: ArtistCreditSort::Newest,
-            role_id: None,
-        },
-    )
-    .await?;
+    let result = credits(&repo, song_credit_query(artist.id)).await?;
 
     assert_eq!(result.song.len(), 1);
     assert_eq!(
         release_track_keys(&result.song[0]),
         [(
             release.id,
-            Some(Disc {
-                index: 2,
+            Some(&Disc {
+                index: 256,
                 name: Some("Bonus".to_owned()),
             }),
-            Some("4".to_owned()),
+            Some("4"),
         )]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn release_credits_show_primary_artists_in_order_with_their_credit_names()
+-> anyhow::Result<()> {
+    let conn = test_connection().await;
+    let contributor = insert_artist(&conn, "Contributor").await?;
+    let artist = insert_artist(&conn, "Artist").await?;
+    let collaborator = insert_artist(&conn, "Collaborator").await?;
+    let release = insert_release(&conn, "Album", None).await?;
+    let roles = insert_credit_roles(&conn, contributor.id, 1).await?;
+    insert_release_credits(&conn, contributor.id, &[(release.id, roles[0].id)])
+        .await?;
+    release_artist::Entity::insert_many([
+        release_artist::ActiveModel {
+            release_id: Set(release.id),
+            artist_id: Set(artist.id),
+            position: Set(1),
+            credit_name: Set(None),
+            join_phrase: Set(None),
+        },
+        release_artist::ActiveModel {
+            release_id: Set(release.id),
+            artist_id: Set(collaborator.id),
+            position: Set(0),
+            credit_name: Set(Some("Guest".to_owned())),
+            join_phrase: Set(Some(" & ".to_owned())),
+        },
+    ])
+    .exec(&conn)
+    .await?;
+
+    let page = credits(
+        &SeaOrmRepository::new(conn),
+        CreditQuery {
+            artist_id: contributor.id,
+            cursor: None,
+            limit: 1,
+            scope: ArtistCreditScope::Release,
+            sort: ArtistCreditSort::Newest,
+            role_id: None,
+        },
+    )
+    .await?;
+    let credit = page
+        .release
+        .first()
+        .context("album credited to contributor")?;
+    assert_eq!(
+        serde_json::to_value(credit)?["artist"],
+        json!([
+            {
+                "id": collaborator.id,
+                "name": collaborator.name,
+                "credit_name": "Guest",
+                "join_phrase": " & ",
+            },
+            { "id": artist.id, "name": artist.name },
+        ])
     );
     Ok(())
 }
@@ -724,17 +525,12 @@ async fn credit_filters_keep_complete_roles_and_release_context_for_matching_ent
 -> anyhow::Result<()> {
     let conn = test_connection().await;
     let repo = SeaOrmRepository::new(conn.clone());
-    let artist = MockArtist::named("credit filter target artist")
-        .insert(&conn)
-        .await?;
-    let songs = insert_songs(&conn, &["shared", "extra", "orphan"]).await?;
-    let shared = &songs[0];
-    let extra = &songs[1];
-    let orphan = &songs[2];
-    let old_date =
-        NaiveDate::from_ymd_opt(2023, 1, 1).context("invalid old date")?;
-    let new_date =
-        NaiveDate::from_ymd_opt(2025, 1, 1).context("invalid new date")?;
+    let artist = insert_artist(&conn, "credit filter target artist").await?;
+    let shared = insert_song(&conn, "shared").await?;
+    let extra = insert_song(&conn, "extra").await?;
+    let orphan = insert_song(&conn, "orphan").await?;
+    let old_date = "2023-01-01".parse()?;
+    let new_date = "2025-01-01".parse()?;
     let release_specs = [
         ("old", Some(old_date), vec![(shared.id, "old")]),
         (
@@ -756,40 +552,29 @@ async fn credit_filters_keep_complete_roles_and_release_context_for_matching_ent
     release_artist::Entity::insert(release_artist::ActiveModel {
         release_id: Set(new.id),
         artist_id: Set(artist.id),
+        position: Set(0),
+        ..Default::default()
     })
     .exec(&conn)
     .await?;
-    let song_credits = [
-        (shared.id, Some(roles[0].id)),
-        (shared.id, Some(roles[1].id)),
-        (extra.id, Some(roles[1].id)),
-        (orphan.id, Some(roles[1].id)),
-    ];
-    insert_song_credits(&conn, artist.id, &song_credits).await?;
-    let old_page = ReleasePageExpectation {
-        release_id: old.id,
-        release_roles: vec![roles[0].id, roles[1].id],
-        song_ids: vec![],
-        song_roles: vec![],
-        owner: None,
-    };
-    let new_page = ReleasePageExpectation {
-        release_id: new.id,
-        release_roles: vec![],
-        song_ids: vec![shared.id],
-        song_roles: vec![vec![roles[0].id, roles[1].id]],
-        owner: Some(new.id),
-    };
-    let all_oldest = vec![old_page.clone(), new_page.clone()];
-    let song_only = vec![new_page];
-    let release_only = vec![old_page];
-    for (scope, sort, expected_pages) in [
-        (ArtistCreditScope::All, ArtistCreditSort::Oldest, all_oldest),
-        (ArtistCreditScope::Song, ArtistCreditSort::Newest, song_only),
+    let first = (artist.id, Some(roles[0].id));
+    let second = (artist.id, Some(roles[1].id));
+    insert_song_credits(&conn, shared.id, &[first, second]).await?;
+    insert_song_credits(&conn, extra.id, &[second]).await?;
+    insert_song_credits(&conn, orphan.id, &[second]).await?;
+
+    let both_roles = [roles[0].id, roles[1].id];
+    for (scope, sort, expected_ids) in [
+        (
+            ArtistCreditScope::All,
+            ArtistCreditSort::Oldest,
+            &[old.id, new.id][..],
+        ),
+        (ArtistCreditScope::Song, ArtistCreditSort::Newest, &[new.id]),
         (
             ArtistCreditScope::Release,
             ArtistCreditSort::Oldest,
-            release_only,
+            &[old.id],
         ),
     ] {
         let pages = query_credit_pages(
@@ -804,18 +589,22 @@ async fn credit_filters_keep_complete_roles_and_release_context_for_matching_ent
             },
         )
         .await?;
-        assert_release_group_pages(&pages, &expected_pages);
-        if matches!(scope, ArtistCreditScope::All) {
-            let shared_page = pages
-                .iter()
-                .find(|page| release_ids(page) == [new.id])
-                .context("missing shared song page")?;
+
+        assert_eq!(pages.len(), expected_ids.len());
+        for (page, &id) in pages.iter().zip(expected_ids) {
+            if id == old.id {
+                assert_credit_page(page, Some((old.id, &both_roles)), &[]);
+                continue;
+            }
+
+            assert_credit_page(
+                page,
+                Some((new.id, &[])),
+                &[(shared.id, &both_roles)],
+            );
             assert_eq!(
-                release_track_keys(&shared_page.song[0]),
-                [
-                    (old.id, None, Some("old".to_string())),
-                    (new.id, None, Some("new".to_string())),
-                ]
+                release_track_keys(&page.song[0]),
+                [(old.id, None, Some("old")), (new.id, None, Some("new")),]
             );
         }
     }

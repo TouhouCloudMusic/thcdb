@@ -5,9 +5,9 @@ import * as stylex from "@stylexjs/stylex"
 import type { TagMutation } from "@thc/query"
 import { For } from "solid-js"
 
-import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
 import { lineHeights, fontSizes, px } from "~/style/tokens.stylex"
+import { CorrectionSubmissionError } from "~/view/correction/pendingCorrection"
 
 import { useTagForm } from "../context"
 
@@ -68,11 +68,10 @@ export function TagFormDesc(props: Props) {
 			</Field>
 
 			<div {...stylex.attrs(styles.field)}>
-				<FormComp.ErrorMessage styles={styles.error}>
-					{props.mutation.isError
-						? `Error: ${props.mutation.error.message}`
-						: undefined}
-				</FormComp.ErrorMessage>
+				<CorrectionSubmissionError
+					mutation={props.mutation}
+					styles={styles.error}
+				/>
 			</div>
 		</div>
 	)

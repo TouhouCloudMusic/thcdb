@@ -7,7 +7,7 @@ use auth_core::permission::Permission;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::IntoResponse;
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use infra_error::EntityNotFound;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};

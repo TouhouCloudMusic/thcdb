@@ -1,7 +1,7 @@
 use entity::{
     credit_role, release, release_credit, release_track, song, song_credit,
 };
-use infra_db::SeaOrmRepository;
+use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseFailure};
 use sea_orm::prelude::*;
 use sea_orm::{
@@ -14,11 +14,11 @@ use sea_query::{
 
 use super::SelectedSong;
 use super::cursor::{CreditsCursor, SongPosition, release_after_position};
-use crate::model::{ArtistCreditScope, ArtistCreditSort};
+use crate::model::{ArtistCreditScope, ArtistCreditSort, ReleaseSummary};
 use crate::releases::{self, not_release_artist};
 
 pub(super) struct CreditReleasePage {
-    pub(super) items: Vec<crate::releases::ArtistReleaseIR>,
+    pub(super) items: Vec<ReleaseSummary>,
     pub(super) has_more: bool,
 }
 
@@ -28,7 +28,7 @@ pub(super) async fn find_credit_releases(
     cursor: Option<&CreditsCursor>,
     limit: u8,
     sort: ArtistCreditSort,
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
 ) -> Result<CreditReleasePage, DatabaseError> {
     if let Some(CreditsCursor::Release {
         release_date,
@@ -68,7 +68,7 @@ pub(super) async fn find_credit_releases(
 
 #[infra_db::observe("artist.credits.find_group_songs")]
 pub(super) async fn matching_group_songs(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     artist_id: i32,
     role_id: Option<i32>,
     release_ids: &[i32],
@@ -106,7 +106,7 @@ pub(super) async fn matching_group_songs(
         .order_by_asc(song::Column::Title)
         .order_by_asc(song::Column::Id)
         .into_model::<SelectedSong>()
-        .all(&repo.conn)
+        .all(tx)
         .await?;
 
     Ok(songs)
@@ -151,25 +151,25 @@ pub(super) struct SongPageModels {
 
 #[infra_db::observe("artist.credits.load_credit_roles")]
 pub(super) async fn load_credit_roles(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     role_ids: Vec<i32>,
 ) -> Result<Vec<credit_role::Model>, DatabaseError> {
     let roles = credit_role::Entity::find()
         .filter(credit_role::Column::Id.is_in(role_ids))
-        .all(&repo.conn)
+        .all(tx)
         .await?;
     Ok(roles)
 }
 
 #[infra_db::observe("artist.credits.has_orphan_songs")]
 pub(super) async fn has_orphan_songs(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     artist_id: i32,
     role_id: Option<i32>,
 ) -> Result<bool, DatabaseError> {
     orphan_song_select(artist_id, role_id)
         .limit(1)
-        .one(&repo.conn)
+        .one(tx)
         .await
         .map_err(|error| DatabaseFailure::new(error))
         .map(|song| song.is_some())

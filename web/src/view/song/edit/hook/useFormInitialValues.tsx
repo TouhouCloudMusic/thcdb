@@ -1,14 +1,16 @@
 import type { DeepPartial } from "@formisch/solid"
-import type { Song } from "@thc/api"
+
+import type { NewSong, Song } from "~/hey-api"
+import type { EntityFormProps } from "~/view/correction/pendingCorrection"
+import { creditedArtists, localizedNames } from "~/view/entity/references"
+import type { ReferenceLoader } from "~/view/entity/references"
 
 import type { SongFormInput } from "../schema"
 
-export type SongFormInitialValueProps =
-	| { type: "new" }
-	| { type: "edit"; song: Song }
+export type SongFormProps = EntityFormProps<Song, SongFormInput["data"]>
 
 export function useSongFormInitialValues(
-	input: SongFormInitialValueProps,
+	input: SongFormProps,
 ): DeepPartial<SongFormInput> {
 	return input.type === "new"
 		? {
@@ -19,25 +21,51 @@ export function useSongFormInitialValues(
 			}
 		: {
 				type: "Update",
-				data: {
-					title: input.song.title,
-					artists: input.song.artists,
-					languages: input.song.languages,
-					localized_titles: input.song.localized_titles?.map((lt) => ({
-						language: lt.language,
-						name: lt.title,
-					})),
-					credits: input.song.credits?.map((credit) => ({
-						artist: credit.artist,
-						role: credit.role ?? undefined,
-					})),
-					relations: input.song.relations?.map((relation) => ({
-						song: relation.song,
-						direction: relation.direction,
-						relation_type: relation.type,
-						description: relation.description,
-					})),
-					links: input.song.links ?? [],
-				},
+				description: input.edit.description,
+				data: input.initialData,
 			}
+}
+
+export async function prepareSongEdit(
+	data: NewSong,
+	song: Song,
+	refs: ReferenceLoader,
+) {
+	const findArtist = refs.artist([
+		...(song.artists ?? []),
+		...(song.credits ?? []).map((c) => c.artist),
+	])
+	const findRole = refs.role((song.credits ?? []).flatMap((c) => c.role ?? []))
+	const findSong = refs.song((song.relations ?? []).map((r) => r.song))
+
+	const [artists, languages, localized_titles, credits, relations] =
+		await Promise.all([
+			creditedArtists(data.artists ?? [], findArtist),
+			Promise.all((data.languages ?? []).map(refs.language)),
+			localizedNames(data.localized_titles, refs),
+			Promise.all(
+				(data.credits ?? []).map(async ({ artist_id, role_id }) => ({
+					artist: await findArtist(artist_id),
+					role: role_id == null ? undefined : await findRole(role_id),
+				})),
+			),
+			Promise.all(
+				(data.relations ?? []).map(async (relation) => ({
+					description: relation.description,
+					direction: relation.direction,
+					relation_type: relation.relation_type,
+					song: await findSong(relation.related_song_id),
+				})),
+			),
+		])
+
+	return {
+		...data,
+		artists,
+		languages,
+		localized_titles,
+		credits,
+		relations,
+		links: data.links ?? [],
+	}
 }

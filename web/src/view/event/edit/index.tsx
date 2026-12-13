@@ -1,7 +1,7 @@
 import { Form, createForm, getInput } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { useBlocker } from "@tanstack/solid-router"
+import { EventMutation, EventQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
 import { createEffect, Show } from "solid-js"
 
@@ -13,7 +13,10 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import { PendingCorrectionBoundary } from "~/view/correction/pendingCorrection"
+import {
+	createEntityFormSubmit,
+	PendingCorrectionBoundary,
+} from "~/view/correction/pendingCorrection"
 
 import { EventAlternativeNamesField } from "./comp/EventAlternativeNamesField"
 import { EventDateFields } from "./comp/EventDateFields"
@@ -23,9 +26,8 @@ import { EventLocationField } from "./comp/EventLocationField"
 import { EventNameField } from "./comp/EventNameField"
 import { EventShortDescriptionField } from "./comp/EventShortDescriptionField"
 import { EventFormProvider } from "./context"
-import type { EventWithLocation } from "./hook/init"
 import { toEventFormInitValue } from "./hook/init"
-import { createEventFormSubmission } from "./hook/submit"
+import type { EventFormProps as Props } from "./hook/init"
 
 const styles = stylex.create({
 	page: { display: "grid", gridTemplateRows: "auto 1fr auto" },
@@ -53,14 +55,6 @@ const styles = stylex.create({
 		gridColumnEnd: { default: "-1", "@media (min-width: 64rem)": "7" },
 	},
 })
-
-type Props =
-	| { type: "new" }
-	| {
-			type: "edit"
-			event: EventWithLocation
-			pendingCorrectionId?: number
-	  }
 
 export function EditEventPage(props: Props): JSX.Element {
 	return (
@@ -90,10 +84,7 @@ function PageHeader(props: { type: Props["type"] }) {
 }
 
 function FormContent(props: Props) {
-	const { t } = useLingui()
 	const initialValues = toEventFormInitValue(props)
-	const { handleSubmit, mutation, pendingCorrectionId } =
-		createEventFormSubmission(props)
 
 	const form = createForm({
 		schema: NewEventCorrection,
@@ -109,21 +100,18 @@ function FormContent(props: Props) {
 		})
 	}
 
-	useBlocker({
-		shouldBlockFn() {
-			if (form.isSubmitted || !form.isDirty) return false
-
-			const stay = confirm(
-				t({
-					message:
-						"Are you sure you want to leave this page? Your changes will be lost.",
-				}),
-			)
-			return !stay
-		},
-	})
-
-	const isSubmitting = () => mutation.isPending || form.isSubmitting
+	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Event",
+			target: props,
+			mutation: EventMutation.getInstance(),
+			onCreateSuccess(client) {
+				void client.invalidateQueries({
+					queryKey: [EventQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
+				})
+			},
+		})
 
 	return (
 		<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
@@ -131,7 +119,7 @@ function FormContent(props: Props) {
 				value={{
 					get event() {
 						if (props.type === "edit") {
-							return props.event
+							return props.entity
 						}
 					},
 					formStore: form,

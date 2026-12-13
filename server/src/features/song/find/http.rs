@@ -1,5 +1,5 @@
 use axum::extract::{Path, Query, State};
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use serde::Deserialize;
 use song_repo::list::SongListing;
 use utoipa::{IntoParams, ToSchema};
@@ -11,6 +11,7 @@ use crate::adapter::inbound::rest::state::{self, ArcAppState, AuthSession};
 use crate::adapter::inbound::rest::{AppRouter, data};
 use crate::features::song::model::{Song, SongDetail};
 use crate::infra::database::error::DatabaseError;
+use crate::shared::error::InternalError;
 use crate::shared::http::api_response::{AppError, Data, Error as ApiError};
 
 impl From<detail::DetailError> for AppError {
@@ -78,10 +79,11 @@ async fn find_song_by_id(
 async fn find_song_pending_correction(
     State(repo): State<state::SeaOrmRepository>,
     Path((id, correction_id)): Path<(i32, i32)>,
-) -> Result<Data<Option<Song>>, DatabaseError> {
+) -> Result<Data<Option<Song>>, InternalError> {
     detail::find_pending_correction(&repo, id, correction_id)
         .await
         .map(Data::from)
+        .map_err(InternalError)
 }
 
 #[derive(Deserialize, ToSchema, IntoParams)]

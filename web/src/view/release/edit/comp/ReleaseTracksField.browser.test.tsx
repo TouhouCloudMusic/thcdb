@@ -1,4 +1,4 @@
-import { createForm, getInput } from "@formisch/solid"
+import { createForm, getInput, validate } from "@formisch/solid"
 import {
 	cleanup,
 	render,
@@ -88,9 +88,26 @@ describe("release track field", () => {
 			const artistRow = within(rendered.container).getByText(name).closest("li")
 			assert(artistRow)
 
-			await userEvent.click(within(artistRow).getByRole("button"))
+			await userEvent.click(
+				within(artistRow).getByRole("button", { name: "Remove artist" }),
+			)
 		}
 
+		assert(form)
+		const firstArtistRow = screen.getByText(initialArtist.name).closest("li")
+		assert(firstArtistRow)
+		const credit = within(firstArtistRow).getByLabelText("Credit name")
+		await userEvent.fill(credit, "   ")
+		await validate(form)
+		await userEvent.click(
+			within(firstArtistRow).getByRole("button", { name: "Move item down" }),
+		)
+		expect(credit).toHaveAccessibleDescription()
+		await userEvent.fill(credit, "Guest")
+		expect(getInput(form).data.tracks[1]?.artists).toMatchObject([
+			remainingArtist,
+			{ ...initialArtist, credit_name: "Guest" },
+		])
 		await removeArtist(initialArtist.name)
 
 		const trackRow = within(rendered.container)
@@ -136,8 +153,6 @@ describe("release track field", () => {
 		await userEvent.click(removeTrackButton)
 
 		await removeArtist(remainingArtist.name)
-
-		assert(form)
 		expect(getInput(form, { path: ["data", "tracks"] })).toMatchObject([
 			{
 				song: { id: initialTrack.song.id },

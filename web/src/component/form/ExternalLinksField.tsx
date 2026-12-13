@@ -11,6 +11,7 @@ import { FieldArrayFallback } from "~/component/form"
 import { formStyles, dividerStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
+import { ReorderButtons } from "./ReorderButtons"
 import type { ArrayField } from "./types"
 
 const styles = stylex.create({
@@ -36,11 +37,11 @@ const styles = stylex.create({
 const rowStyles = stylex.create({
 	row: {
 		display: "grid",
-		gridTemplateColumns: "minmax(0,1fr) auto",
+		gridTemplateColumns: "minmax(0,1fr) auto auto",
 		columnGap: px[8],
 	},
 	error: { gridColumnStart: "1" },
-	remove: { gridColumnStart: "2", gridRow: "1 / span 2", width: "fit-content" },
+	remove: { width: "fit-content" },
 })
 
 function ExternalLinkRow(props: { field: ArrayField<string>; index: number }) {
@@ -59,13 +60,15 @@ function ExternalLinkRow(props: { field: ArrayField<string>; index: number }) {
 			<InputField.Input
 				{...field.props}
 				id={field.path.join(".")}
-				type="url"
+				inputMode="url"
 				placeholder={t`URL`}
 				value={field.input ?? ""}
 			/>
-			<InputField.Error styles={rowStyles.error}>
-				{field.errors?.[0]}
-			</InputField.Error>
+			<ReorderButtons
+				index={props.index}
+				count={props.field.items.length}
+				onMove={props.field.move}
+			/>
 			<Button
 				onClick={removeLink}
 				appearance="ghost"
@@ -77,6 +80,9 @@ function ExternalLinkRow(props: { field: ArrayField<string>; index: number }) {
 					<Cross1Icon />
 				</Button.Icon>
 			</Button>
+			<InputField.Error styles={rowStyles.error}>
+				{field.errors?.[0]}
+			</InputField.Error>
 		</InputField.Root>
 	)
 }

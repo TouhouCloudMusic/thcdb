@@ -17,12 +17,7 @@ import type { AppColor } from "~/component"
 import { Badge } from "~/component/atomic/Badge"
 import { Tab } from "~/component/atomic/Tab"
 import { Avatar } from "~/component/atomic/avatar"
-import {
-	Button,
-	buttonSizeStyles,
-	buttonStyles,
-} from "~/component/atomic/button"
-import { controlLayoutVars } from "~/component/atomic/controlSpacing.stylex"
+import { Button, buttonStyleAttrs } from "~/component/atomic/button"
 import { ToolbarSearch } from "~/component/atomic/form/ToolbarSearch"
 import type { ToolbarSelectOption } from "~/component/atomic/form/ToolbarSelect"
 import { ToolbarSelect } from "~/component/atomic/form/ToolbarSelect"
@@ -506,7 +501,6 @@ const profileStyles = stylex.create({
 		borderBottomColor: palette.slate[100],
 	},
 	action: { minWidth: "6rem", justifyContent: "center" },
-	editActionHeight: { [controlLayoutVars.targetHeight]: controlHeights.md },
 	bio: { lineHeight: 1.625, maxWidth: "none", color: colors.textPrimary },
 	parsing: { opacity: 0.5 },
 	activity: {
@@ -794,15 +788,13 @@ function ProfileActionButton(props: ProfileActionButtonProps) {
 				<Match when={props.userType === UserType.Current}>
 					<Link
 						to="/profile/edit"
-						{...stylex.attrs(
-							link.base,
-							buttonStyles.base,
-							buttonStyles.outline,
-							buttonStyles.slate,
-							buttonSizeStyles.sm,
-							profileStyles.editActionHeight,
-							profileStyles.action,
-						)}
+						{...buttonStyleAttrs({
+							appearance: "outline",
+							tone: "slate",
+							size: "sm",
+							targetHeight: controlHeights.md,
+							styles: profileStyles.action,
+						})}
 					>
 						{t`Edit profile`}
 					</Link>

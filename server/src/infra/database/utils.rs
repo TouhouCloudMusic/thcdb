@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 
-use domain::shared::{CursorResponse, PageResponse};
+use domain::pagination::{CursorResponse, PageResponse};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, Select,
 };

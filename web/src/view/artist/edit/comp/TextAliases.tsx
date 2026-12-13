@@ -1,4 +1,4 @@
-import { insert, remove, useField, useFieldArray } from "@formisch/solid"
+import { insert, move, remove, useField, useFieldArray } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
@@ -8,6 +8,7 @@ import { Button } from "~/component/atomic/button"
 import { InputField } from "~/component/atomic/form/Input"
 import { Intersperse } from "~/component/data/Intersperse"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { dividerStyles, formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
@@ -53,14 +54,14 @@ const rowStyles = stylex.create({
 	},
 	input: {
 		flexGrow: 1,
+		minWidth: 0,
 	},
 	removeButton: {
-		gridRow: "span 2 / span 2",
 		width: "fit-content",
 	},
 })
 
-function TextAliasRow(props: { index: number }) {
+function TextAliasRow(props: { index: number; count: number }) {
 	const { t } = useLingui()
 	const { formStore } = useArtistForm()
 
@@ -84,6 +85,13 @@ function TextAliasRow(props: { index: number }) {
 				/>
 				<InputField.Error>{field.errors?.[0]}</InputField.Error>
 			</InputField.Root>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(formStore, { path: ["data", "text_aliases"], from, to })
+				}
+			/>
 			<Button
 				onClick={removeTextAlias}
 				appearance="ghost"
@@ -138,7 +146,12 @@ export function ArtistFormTextAliases(props: { styles?: StyleXStyles }) {
 					}
 					fallback={<FieldArrayFallback />}
 				>
-					{(_, index) => <TextAliasRow index={index()} />}
+					{(_, index) => (
+						<TextAliasRow
+							index={index()}
+							count={textAliases.items.length}
+						/>
+					)}
 				</Intersperse>
 			</ul>
 		</div>

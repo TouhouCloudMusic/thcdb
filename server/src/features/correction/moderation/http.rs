@@ -1,34 +1,26 @@
-use auth_core::permission::Permission;
 use axum::extract::{Path, Query, State};
-use axum::response::IntoResponse;
+use correction_core::{ModerationError, SubmissionRef};
 use serde::Deserialize;
 use utoipa::IntoParams;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::adapter::inbound::rest::{AppRouter, CurrentUser, authz};
+use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
 use crate::features::correction::model::CorrectionDecision;
-use crate::features::correction::{ModerationError, service};
-use crate::shared::http::api_response::Message;
+use crate::features::correction::service;
+use crate::shared::error::{InternalError, PermissionDenied};
+use crate::shared::http::api_response::{AppError, Message};
 
-#[derive(
-    Debug, derive_more::Display, derive_more::Error, derive_more::From,
-)]
-enum Error {
-    #[display("{_0}")]
-    #[from]
-    Authz(#[error(source)] authz::Error),
-    #[display("{_0}")]
-    #[from]
-    Moderation(#[error(source)] ModerationError),
-}
-
-impl IntoResponse for Error {
-    fn into_response(self) -> axum::response::Response {
-        match self {
-            Error::Authz(source) => source.into_response(),
-            Error::Moderation(source) => source.into_response(),
+impl From<ModerationError> for AppError {
+    fn from(source: ModerationError) -> Self {
+        match source {
+            ModerationError::NotFound => Self::not_found(source.to_string()),
+            ModerationError::PermissionDenied => PermissionDenied.into(),
+            ModerationError::Conflict(conflict) => {
+                Self::conflict(conflict.to_string())
+            }
+            ModerationError::Internal(cause) => InternalError(cause).into(),
         }
     }
 }
@@ -36,6 +28,7 @@ impl IntoResponse for Error {
 #[derive(IntoParams, Deserialize)]
 struct CorrectionModerationQuery {
     decision: CorrectionDecision,
+    submission_id: i64,
 }
 
 pub fn router() -> OpenApiRouter<ArcAppState> {
@@ -53,6 +46,8 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
     ),
     responses(
         (status = 200, body = Message),
+        (status = 403),
+        (status = 409),
     ),
 )]
 async fn moderate_correction(
@@ -60,29 +55,26 @@ async fn moderate_correction(
     Path(id): Path<i32>,
     Query(query): Query<CorrectionModerationQuery>,
     State(app_state): State<ArcAppState>,
-) -> Result<Message, Error> {
-    authz::ensure_permission(
-        &app_state.sea_orm_repo.conn,
-        user.id,
-        Permission::CorrectionManage,
-    )
-    .await?;
-
+) -> Result<Message, AppError> {
+    let target = SubmissionRef {
+        correction_id: id,
+        submission_id: query.submission_id,
+    };
     match query.decision {
         CorrectionDecision::Approve => {
-            service::approve(
+            service::approve_submission(
                 &app_state.sea_orm_repo,
                 app_state.user_events.clone(),
-                id,
+                target,
                 user,
             )
             .await?;
         }
-        CorrectionDecision::Reject => {
-            service::reject(
+        CorrectionDecision::Close => {
+            service::close_submission(
                 &app_state.sea_orm_repo,
                 app_state.user_events.clone(),
-                id,
+                target,
                 user,
             )
             .await?;

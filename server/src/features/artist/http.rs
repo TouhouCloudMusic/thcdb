@@ -1,21 +1,27 @@
-use artist_repo::write::NewArtist;
+mod input;
+
+use artist_repo::mutation::NewArtist;
 use axum::Json;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::response::{IntoResponse, Response};
+use axum_extra::extract::WithRejection;
 use axum_typed_multipart::{FieldData, TryFromMultipart, TypedMultipart};
 use bytes::Bytes;
 use constants::REQUEST_BODY_MAX_SIZE;
+use correction_core::SubmissionRef;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::{credits, find, release, service};
 use crate::adapter::inbound::rest::state::{self, ArcAppState};
-use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
+use crate::adapter::inbound::rest::{
+    AppRouter, BadRequestOnJsonDataError, CurrentUser,
+};
 use crate::features::artist_image::{self, ArtistProfileImageInput};
-use crate::features::correction::service::CorrectionUpsertMode;
 use crate::features::correction::{
-    CorrectionSubmitResult, NewCorrectionRequest, SubmissionError,
+    CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
+    Submission, SubmissionError, UpdateCorrectionRequest,
 };
 use crate::features::image_metadata::CurrentImageMetadata;
 use crate::features::image_queue::description::SubmissionDescription;
@@ -57,9 +63,12 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
 async fn create_artist(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    Json(input): Json<NewCorrectionRequest<NewArtist>>,
+    WithRejection(Json(input), _): WithRejection<
+        Json<NewCorrectionRequest<input::ArtistInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service.create(input.with_author(user)).await?;
+    let result = service.create(input.into_correction(user)?).await?;
     Ok(Data::from(result))
 }
 
@@ -67,24 +76,28 @@ async fn create_artist(
     post,
     tag = TAG,
     path = "/artist/{id}",
-    request_body = NewCorrectionRequest<NewArtist>,
+    request_body = CreateCorrectionRequest<NewArtist>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn upsert_artist_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path(id): Path<i32>,
-    Json(dto): Json<NewCorrectionRequest<NewArtist>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<CreateCorrectionRequest<input::ArtistInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Create,
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: None,
+        data: NewArtist::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }
@@ -97,24 +110,31 @@ async fn upsert_artist_correction(
         ("id" = i32, Path, description = "Artist id"),
         ("correction_id" = i32, Path, description = "Pending correction id"),
     ),
-    request_body = NewCorrectionRequest<NewArtist>,
+    request_body = UpdateCorrectionRequest<NewArtist>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn update_artist_pending_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path((id, correction_id)): Path<(i32, i32)>,
-    Json(dto): Json<NewCorrectionRequest<NewArtist>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<UpdateCorrectionRequest<input::ArtistInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Update { correction_id },
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: Some(SubmissionRef {
+            correction_id,
+            submission_id: dto.submission_id,
+        }),
+        data: NewArtist::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }

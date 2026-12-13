@@ -8,12 +8,13 @@ import {
 	ArrowLeftIcon,
 	ArrowRightIcon,
 } from "@thc/icons/radix"
-import { For, Show, createMemo, createSignal, untrack } from "solid-js"
+import { For, Show, batch, createMemo, createSignal, untrack } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { InputField } from "~/component/atomic/form/Input"
 import { Dialog } from "~/component/dialog"
-import type { NewDisc } from "~/domain/release"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
+import type { DiscInput } from "~/domain/release"
 import { palette } from "~/style/color/palette.stylex"
 import { formStyles } from "~/style/primitives"
 import {
@@ -33,7 +34,11 @@ const styles = stylex.create({
 		marginBlockStart: 0,
 		marginBlockEnd: { default: null, ":not(:last-child)": px[8] },
 	},
-	field: { display: "flex", flexDirection: "column" },
+	field: {
+		containerType: "inline-size",
+		display: "flex",
+		flexDirection: "column",
+	},
 	list: {
 		display: "flex",
 		height: "100%",
@@ -79,8 +84,15 @@ const styles = stylex.create({
 		gap: px[8],
 	},
 	previousDiscButton: { height: "max-content", padding: px[8] },
-	discActions: { display: "flex", alignItems: "center", gap: px[8] },
+	discActions: {
+		display: "flex",
+		alignItems: "center",
+		justifyContent: "center",
+		flexWrap: "wrap",
+		gap: px[8],
+	},
 	discName: {
+		overflowWrap: "anywhere",
 		borderRadius: radius.sm,
 		paddingInline: px[8],
 		lineHeight: 1,
@@ -132,9 +144,24 @@ export function ReleaseTracksField(props: {
 
 	const discCount = createMemo(() => discs().length)
 
+	const onMoveDisc = (from: number, to: number) => {
+		batch(() => {
+			model.swapDiscs(from, to)
+			setSelectedDisc(to)
+		})
+	}
+
+	const onMoveTrack = (from: number, to: number) => {
+		const visible = visibleTracks()
+		model.swapTracks(
+			tracks.items.indexOf(visible[from]!),
+			tracks.items.indexOf(visible[to]!),
+		)
+	}
+
 	const onAddTrack = () => {
 		if (discCount() === 0) {
-			const initialDisc: NewDisc = { name: "" }
+			const initialDisc: DiscInput = { name: "" }
 			insert(props.of, { path: ["data", "discs"], initialInput: initialDisc })
 			setSelectedDisc(0)
 		}
@@ -164,7 +191,7 @@ export function ReleaseTracksField(props: {
 	const onAddDisc = () => {
 		const nextIndex = discCount()
 
-		const initial: NewDisc = { name: "" }
+		const initial: DiscInput = { name: "" }
 		insert(props.of, { path: ["data", "discs"], initialInput: initial })
 		setSelectedDisc(nextIndex)
 	}
@@ -229,6 +256,13 @@ export function ReleaseTracksField(props: {
 								)
 							}}
 						</Show>
+						<Show when={discCount() > 1}>
+							<ReorderButtons
+								index={selectedDisc()}
+								count={discCount()}
+								onMove={onMoveDisc}
+							/>
+						</Show>
 						<Button
 							appearance="ghost"
 							tone="gray"
@@ -262,10 +296,13 @@ export function ReleaseTracksField(props: {
 						>{t`No tracks under this disc.`}</li>
 					}
 				>
-					{(trackId) => (
+					{(trackId, index) => (
 						<li {...stylex.attrs(styles.track)}>
 							<TrackItem
 								index={tracks.items.indexOf(trackId)}
+								discTrackIndex={index()}
+								discTrackCount={visibleTracks().length}
+								onMove={onMoveTrack}
 								of={props.of}
 								model={model}
 							/>

@@ -1,9 +1,10 @@
 use entity::release;
 use entity::sea_orm_active_enums::ReleaseType;
+use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityTrait, Order, PaginatorTrait,
-    QueryFilter, QueryOrder, QuerySelect, Select,
+    ColumnTrait, EntityTrait, Order, PaginatorTrait, QueryFilter, QueryOrder,
+    QuerySelect, Select,
 };
 use sea_query::NullOrdering;
 
@@ -23,7 +24,7 @@ fn filter_release_types(
 
 #[infra_db::observe("database.load_page")]
 pub async fn find_list_page(
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
     release_types: Option<Vec<ReleaseType>>,
     release_date_order: Option<Order>,
     offset: u64,
@@ -60,7 +61,7 @@ pub async fn find_list_page(
 
 /// Fetches release list items for the given IDs. The caller applies its ID order.
 pub async fn find_list_by_ids(
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
     release_types: Option<Vec<ReleaseType>>,
     entity_ids: &[i32],
 ) -> Result<Vec<ReleaseListItem>, DatabaseError> {

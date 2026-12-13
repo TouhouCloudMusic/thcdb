@@ -4,16 +4,17 @@ use entity::sea_orm_active_enums::TagType;
 use entity::tag::Column::Name;
 use entity::{tag, tag_alternative_name, tag_relation};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
+use infra_db::{DatabaseConnection, DatabaseTransaction};
+use itertools::Itertools;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityTrait, LoaderTrait, QueryFilter,
-    QueryOrder, Select,
+    ColumnTrait, EntityTrait, LoaderTrait, QueryFilter, QueryOrder, Select,
 };
 use sea_query::extension::postgres::PgBinOper::{
     Similarity, SimilarityDistance,
 };
 use sea_query::{ExprTrait, Func};
 
-use crate::model::{AlternativeName, Tag, TagRef, TagRelation};
+use crate::model::{Tag, TagRef, TagRelation};
 
 pub fn list_select(
     entity_ids: Option<&[i32]>,
@@ -33,7 +34,7 @@ pub fn list_select(
 #[infra_db::observe("tag.load_tag_relations")]
 async fn load_tag_relations(
     tags: &[tag::Model],
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
 ) -> Result<Vec<Vec<TagRelation>>, DatabaseError> {
     let relations = tag_relation::Entity::find()
         .filter(
@@ -105,13 +106,15 @@ async fn load_tag_relations(
         .map(|relations| {
             relations
                 .into_iter()
-                .filter_map(|relation| {
-                    tag_lookup.get(&relation.related_tag_id).cloned().map(
-                        |tag| TagRelation {
-                            tag,
-                            r#type: relation.r#type,
-                        },
-                    )
+                .sorted_unstable_by_key(|row| row.position)
+                .map(|relation| {
+                    let tag = tag_lookup.get(&relation.related_tag_id).expect(
+                        "each tag referenced by a relation should be loaded",
+                    );
+                    TagRelation {
+                        tag: tag.clone(),
+                        r#type: relation.r#type,
+                    }
                 })
                 .collect()
         })
@@ -121,7 +124,7 @@ async fn load_tag_relations(
 #[infra_db::observe("tag.load_with_relations")]
 async fn find_many_impl(
     select: Select<tag::Entity>,
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
 ) -> Result<Vec<Tag>, DatabaseError> {
     let tags = select.all(db).await.db_context("load tags")?;
     let alt_names = tags
@@ -131,37 +134,27 @@ async fn find_many_impl(
     let tag_relations = load_tag_relations(&tags, db).await?;
 
     Ok(itertools::izip!(tags, alt_names, tag_relations)
-        .map(|(tag, alt_names, relations)| Tag {
-            id: tag.id,
-            name: tag.name,
-            r#type: tag.r#type,
-            short_description: tag.short_description,
-            description: tag.description,
-            alt_names: alt_names
-                .into_iter()
-                .map(|m| AlternativeName {
-                    id: m.id,
-                    name: m.name,
-                })
-                .collect(),
-            relations,
+        .map(|(tag, alt_names, relations)| {
+            Tag::from_storage(tag, alt_names, relations)
         })
         .collect())
 }
 
 #[infra_db::observe("tag.find_by_id")]
 pub async fn find_by_id(
-    db: &impl ConnectionTrait,
+    db: &DatabaseConnection,
     id: i32,
 ) -> Result<Option<Tag>, DatabaseError> {
     let select = tag::Entity::find().filter(tag::Column::Id.eq(id));
-    let mut tags = find_many_impl(select, db).await?;
+    let mut tags = db
+        .with_read_transaction(async |tx| find_many_impl(select, tx).await)
+        .await?;
     Ok(tags.pop())
 }
 
 #[infra_db::observe("tag.find_by_keyword")]
 pub async fn find_by_keyword(
-    db: &impl ConnectionTrait,
+    db: &DatabaseConnection,
     keyword: &str,
 ) -> Result<Vec<Tag>, DatabaseError> {
     let search_term = Func::lower(keyword);
@@ -176,5 +169,7 @@ pub async fn find_by_keyword(
                 .binary(SimilarityDistance, search_term),
         );
 
-    Ok(find_many_impl(select, db).await?)
+    Ok(db
+        .with_read_transaction(async |tx| find_many_impl(select, tx).await)
+        .await?)
 }

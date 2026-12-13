@@ -14,8 +14,8 @@ pub struct Model {
     pub tag_id: i32,
     #[sea_orm(primary_key, auto_increment = false)]
     pub related_tag_id: i32,
-    #[sea_orm(primary_key, auto_increment = false)]
     pub r#type: TagRelationType,
+    pub position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

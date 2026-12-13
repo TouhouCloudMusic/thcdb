@@ -19,12 +19,7 @@ macro_rules! impl_into_active_value {
     };
 }
 
-impl_into_active_value!(
-    CorrectionType,
-    CorrectionUserType,
-    DatePrecision,
-    ReleaseType
-);
+impl_into_active_value!(CorrectionType, DatePrecision, ReleaseType);
 
 impl IntoActiveValue<DatePrecision> for Option<DatePrecision> {
     fn into_active_value(self) -> ActiveValue<DatePrecision> {

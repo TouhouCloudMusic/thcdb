@@ -1,8 +1,36 @@
+use artist_repo::correction::InvalidMembershipReference;
 use serde::Serialize;
-use user_core::UserSummary;
 use utoipa::ToSchema;
 
 use crate::features::comment::CommentPage;
+use crate::features::correction::CorrectionDiffEntry;
+
+#[derive(Serialize, ToSchema)]
+pub enum CorrectionRole {
+    Author,
+    Moderator,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct CorrectionParticipant {
+    pub id: i32,
+    pub name: String,
+    pub role: CorrectionRole,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(tag = "kind")]
+pub enum ReviewIssue {
+    InvalidMembershipReference {
+        reference: InvalidMembershipReference,
+    },
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct PendingReview {
+    pub upstream_changes: Vec<CorrectionDiffEntry>,
+    pub issues: Vec<ReviewIssue>,
+}
 
 #[derive(Serialize, ToSchema)]
 pub struct CorrectionDetail {
@@ -14,7 +42,11 @@ pub struct CorrectionDetail {
     pub entity_name: String,
     pub created_at: chrono::DateTime<chrono::FixedOffset>,
     pub handled_at: Option<chrono::DateTime<chrono::FixedOffset>>,
-    pub author: UserSummary,
+    pub users: Vec<CorrectionParticipant>,
+    pub latest_submission_id: i64,
+    pub proposed_changes: Vec<CorrectionDiffEntry>,
+    #[schema(required = true)]
+    pub review: Option<PendingReview>,
     pub comments: CommentPage,
     /// Whether the querist subscribes to this correction. `None` if querist is not signed in.
     pub is_subscribed: Option<bool>,

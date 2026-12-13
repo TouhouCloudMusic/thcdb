@@ -196,13 +196,15 @@ export function Input(props: InputProps): JSX.Element {
 export function MultiInputContainer(
 	props: ComponentProps<"ul"> & { styles?: StyleXStyles },
 ): JSX.Element {
-	const [local, others] = splitProps(props, ["styles"])
+	const [local, others] = splitProps(props, ["styles", "children"])
 
 	return (
 		<ul
 			{...others}
 			{...stylex.attrs(styles.inputBase, styles.multiContainer, local.styles)}
-		></ul>
+		>
+			{local.children}
+		</ul>
 	)
 }
 

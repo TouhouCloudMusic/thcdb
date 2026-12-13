@@ -4,3 +4,4 @@ node_modules
 .env
 __pycache__
 web/.vitest-attachments/
+web/.vitest/attachments/

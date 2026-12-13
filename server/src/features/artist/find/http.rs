@@ -2,7 +2,7 @@ use artist_repo::find;
 use artist_repo::list::ArtistListItem;
 use artist_repo::model::Artist;
 use axum::extract::{Path, Query, State};
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use serde::Deserialize;
 use utoipa::IntoParams;
 use utoipa_axum::router::OpenApiRouter;

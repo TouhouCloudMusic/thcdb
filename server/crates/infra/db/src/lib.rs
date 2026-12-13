@@ -10,14 +10,20 @@ use fastrace::local::LocalSpan;
 
 mod connection;
 mod observation;
+mod rows;
 pub use connection::{DatabaseConnection, DatabaseTransaction};
 pub use infra_observability::span::trace;
 pub use observation::observe;
 pub use proc_macros::observe;
+pub use rows::{
+    AddedRow, AlternativeNameRow, ListDiff, ListEdit, MovedRow,
+    OrderedRowChanges,
+};
 
 pub mod error;
 pub mod ext;
 pub mod lookup_table;
+pub mod query;
 
 use crate::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
 

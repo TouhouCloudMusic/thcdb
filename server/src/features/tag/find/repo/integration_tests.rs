@@ -1,8 +1,7 @@
 use anyhow::Context;
 use chrono::{NaiveDate, Utc};
 use entity::{
-    artist_tag_vote, entity_popularity, release_disc, release_tag_vote,
-    release_track, song_tag_vote,
+    artist_tag_vote, entity_popularity, release_tag_vote, song_tag_vote,
 };
 use infra_db::SeaOrmRepository;
 use popularity_core::PopularityEntityKind;
@@ -37,6 +36,12 @@ async fn filtered_tags_are_paged_once_each_by_their_latest_correction()
 
     let conn = test_connection().await?;
     let tx = conn.begin().await?;
+    let author = MockUser::with_label("tag-find-correction-author")
+        .insert(&tx)
+        .await?;
+    let moderator = MockUser::with_label("tag-find-correction-moderator")
+        .insert(&tx)
+        .await?;
     let edited = MockTag::named("edited").insert(&tx).await?.id;
     let single = MockTag::named("single").insert(&tx).await?.id;
     let pending = MockTag::named("pending").insert(&tx).await?.id;
@@ -68,6 +73,8 @@ async fn filtered_tags_are_paged_once_each_by_their_latest_correction()
             entity_id: Set(id),
             created_at: Set(time(created)),
             handled_at: Set(handled.map(time)),
+            author_id: Set(author.id),
+            moderator_id: Set(handled.map(|_| moderator.id)),
             ..Default::default()
         })
         .exec(&tx)
@@ -376,30 +383,18 @@ async fn songs_are_ranked_by_their_earliest_known_release_date_with_unknown_date
         (songs[2], None),
         (songs[3], Some(2020)),
     ] {
-        let mut release =
-            MockRelease::titled("song date fixture").into_active_model();
-        release.release_date = Set(year
+        let date = year
             .map(|year| {
                 NaiveDate::from_ymd_opt(year, 1, 1)
                     .context("valid release date")
             })
-            .transpose()?);
-        let release = release.insert(&conn).await?;
-        let disc = release_disc::ActiveModel {
-            release_id: Set(release.id),
-            name: Set(None),
-            ..Default::default()
-        }
-        .insert(&conn)
-        .await?;
-
-        release_track::ActiveModel {
-            release_id: Set(release.id),
-            song_id: Set(song_id),
-            disc_id: Set(disc.id),
-            ..Default::default()
-        }
-        .insert(&conn)
+            .transpose()?;
+        infra_testing::release::insert_release_with_tracks(
+            &conn,
+            "song date fixture",
+            date,
+            [(song_id, None)],
+        )
         .await?;
     }
 

@@ -40,7 +40,8 @@ Correction:
   变更
   指创建、更新或删除资料的提交。
   变更详情中的 Edit 按钮用「编辑信息」。
-  Author 指提交这次变更的账号，用「提交者」。Submitted at 用「提交时间」。
+  Author 指最初提交这次变更的账号，用「提交者」。Submitted at 用「提交时间」。
+  Close correction 用「关闭变更」，Closed 用「已关闭」。
 
 Correction History:
   变更记录
@@ -53,6 +54,10 @@ Cover:
 Credit Role:
   署名角色
   在署名表单内，对象已明确时可简称「角色」。
+
+Credit name:
+  署名用名
+  艺术家在这份作品上使用的名字。
 
 Credits:
   署名
@@ -103,6 +108,10 @@ Image Submission:
 Instrumental:
   去人声版
   用于歌曲关系类型，指去除人声的版本。
+
+Join phrase:
+  连接词
+  紧跟在艺术家署名后的原文，包括标点和空格。
 
 Label:
   厂牌

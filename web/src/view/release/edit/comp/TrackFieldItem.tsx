@@ -1,4 +1,10 @@
-import { useField } from "@formisch/solid"
+import {
+	getDeepErrorEntries,
+	getInput,
+	move,
+	useField,
+	useFieldArray,
+} from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { SimpleArtist, SongRef } from "@thc/api"
@@ -8,6 +14,11 @@ import { For, Show } from "solid-js"
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
+import {
+	ArtistCreditRow,
+	artistListErrors,
+} from "~/component/form/ArtistCreditRow"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import {
 	ArtistSearchDialog,
 	SongSearchDialog,
@@ -24,7 +35,17 @@ import type { ReleaseFormStore } from "./types"
 const styles = stylex.create({
 	trackFields: {
 		display: "grid",
-		gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto",
+		gridTemplateColumns: {
+			default: "repeat(2,minmax(0,1fr))",
+			"@container (min-width: 28rem)": "repeat(2,minmax(0,1fr)) auto",
+		},
+		gap: px[8],
+	},
+	trackActions: {
+		gridColumn: { default: "1 / -1", "@container (min-width: 28rem)": "auto" },
+		display: "flex",
+		alignItems: "center",
+		justifyContent: "flex-end",
 		gap: px[8],
 	},
 	trackNumber: {
@@ -56,11 +77,115 @@ const styles = stylex.create({
 	label: { margin: "0rem" },
 	icon: { width: px[16], height: px[16], color: palette.slate[600] },
 	list: { display: "flex", flexDirection: "column", gap: px[4] },
-	artist: { display: "grid", gridTemplateColumns: "1fr auto", gap: px[8] },
 })
+
+function TrackSongPicker(props: {
+	song?: SongRef
+	onSelect: (s: SongRef) => void
+}) {
+	const { t } = useLingui()
+	return (
+		<div {...stylex.attrs(styles.songPicker)}>
+			<div {...stylex.attrs(styles.songName)}>
+				<Show
+					when={props.song}
+					fallback={
+						<span
+							{...stylex.attrs(styles.placeholder)}
+						>{t`No song selected`}</span>
+					}
+				>
+					<span {...stylex.attrs(entityInfoStyles.name)}>
+						{props.song?.title}
+					</span>
+				</Show>
+			</div>
+			<SongSearchDialog
+				onSelect={props.onSelect}
+				icon={<Pencil1Icon />}
+			/>
+		</div>
+	)
+}
+
+function TrackArtistsField(props: {
+	of: ReleaseFormStore
+	trackIndex: number
+	model: ReleaseTracksModel
+}) {
+	const { t } = useLingui()
+	const artists = useFieldArray(
+		() => props.of,
+		() => ({ path: ["data", "tracks", props.trackIndex, "artists"] }),
+	)
+	const selected = useField(
+		() => props.of,
+		() => ({ path: artists.path }),
+	)
+	const canAddArtist = (artist: SimpleArtist) =>
+		!props.model.hasArtist(selected, artist.id)
+	const onAddArtist = (artist: SimpleArtist) =>
+		props.model.addArtist(selected, artist)
+
+	return (
+		<div {...stylex.attrs(styles.artists)}>
+			<div {...stylex.attrs(styles.header)}>
+				<label
+					{...stylex.attrs(formStyles.label, styles.label)}
+				>{t`Track Artists`}</label>
+				<ArtistSearchDialog
+					onSelect={onAddArtist}
+					filter={canAddArtist}
+					icon={<PlusIcon {...stylex.attrs(styles.icon)} />}
+				/>
+			</div>
+
+			<ul {...stylex.attrs(styles.list)}>
+				<FormComp.ErrorList
+					errors={artistListErrors(
+						getDeepErrorEntries(props.of, { path: artists.path }),
+					)}
+				/>
+				<For each={artists.items}>
+					{(_, index) => {
+						const creditName = useField(
+							() => props.of,
+							() => ({ path: [...artists.path, index(), "credit_name"] }),
+						)
+						const joinPhrase = useField(
+							() => props.of,
+							() => ({ path: [...artists.path, index(), "join_phrase"] }),
+						)
+						return (
+							<ArtistCreditRow
+								name={getInput(props.of, {
+									path: [...artists.path, index(), "name"],
+								})}
+								creditName={creditName}
+								joinPhrase={joinPhrase}
+								index={index()}
+								count={artists.items.length}
+								onRemove={() => {
+									const id = selected.input[index()]?.id
+									if (id !== undefined) props.model.removeArtist(selected, id)
+								}}
+								onMove={(from, to) =>
+									move(props.of, { path: artists.path, from, to })
+								}
+							/>
+						)
+					}}
+				</For>
+			</ul>
+		</div>
+	)
+}
 
 export function TrackItem(props: {
 	index: number
+	discTrackIndex: number
+	discTrackCount: number
+	onMove: (from: number, to: number) => void
 	of: ReleaseFormStore
 	model: ReleaseTracksModel
 }) {
@@ -93,19 +218,7 @@ export function TrackItem(props: {
 		}),
 	)
 
-	const artists = useField(
-		() => props.of,
-		() => ({
-			path: ["data", "tracks", props.index, "artists"],
-		}),
-	)
-
 	const onRemoveTrack = () => removeTrack(props.of, props.index)
-	const canAddArtist = (artist: SimpleArtist) =>
-		!props.model.hasArtist(artists, artist.id)
-	const onAddArtist = (artist: SimpleArtist) =>
-		props.model.addArtist(artists, artist)
-	const onRemoveArtist = (id: number) => props.model.removeArtist(artists, id)
 
 	return (
 		<>
@@ -128,16 +241,23 @@ export function TrackItem(props: {
 					/>
 					<InputField.Error>{duration.errors?.[0]}</InputField.Error>
 				</InputField.Root>
-				<Button
-					onClick={onRemoveTrack}
-					appearance="ghost"
-					tone="gray"
-					size="sm"
-				>
-					<Button.Icon>
-						<Cross1Icon />
-					</Button.Icon>
-				</Button>
+				<div {...stylex.attrs(styles.trackActions)}>
+					<Button
+						onClick={onRemoveTrack}
+						appearance="ghost"
+						tone="gray"
+						size="sm"
+					>
+						<Button.Icon>
+							<Cross1Icon />
+						</Button.Icon>
+					</Button>
+					<ReorderButtons
+						index={props.discTrackIndex}
+						count={props.discTrackCount}
+						onMove={props.onMove}
+					/>
+				</div>
 			</div>
 			<InputField.Root>
 				<InputField.Input
@@ -155,85 +275,10 @@ export function TrackItem(props: {
 				{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
 			</For>
 			<TrackArtistsField
-				artists={artists.input}
-				onAdd={onAddArtist}
-				onRemove={onRemoveArtist}
-				canAddArtist={canAddArtist}
+				of={props.of}
+				trackIndex={props.index}
+				model={props.model}
 			/>
 		</>
-	)
-}
-
-function TrackSongPicker(props: {
-	song?: SongRef
-	onSelect: (s: SongRef) => void
-}) {
-	const { t } = useLingui()
-	return (
-		<div {...stylex.attrs(styles.songPicker)}>
-			<div {...stylex.attrs(styles.songName)}>
-				<Show
-					when={props.song}
-					fallback={
-						<span
-							{...stylex.attrs(styles.placeholder)}
-						>{t`No song selected`}</span>
-					}
-				>
-					<span {...stylex.attrs(entityInfoStyles.name)}>
-						{props.song?.title}
-					</span>
-				</Show>
-			</div>
-			<SongSearchDialog
-				onSelect={props.onSelect}
-				icon={<Pencil1Icon />}
-			/>
-		</div>
-	)
-}
-
-function TrackArtistsField(props: {
-	artists: SimpleArtist[]
-	onAdd: (a: SimpleArtist) => void
-	onRemove: (id: number) => void
-	canAddArtist: (a: SimpleArtist) => boolean
-}) {
-	const { t } = useLingui()
-	return (
-		<div {...stylex.attrs(styles.artists)}>
-			<div {...stylex.attrs(styles.header)}>
-				<label
-					{...stylex.attrs(formStyles.label, styles.label)}
-				>{t`Track Artists`}</label>
-				<ArtistSearchDialog
-					onSelect={props.onAdd}
-					filter={props.canAddArtist}
-					icon={<PlusIcon {...stylex.attrs(styles.icon)} />}
-				/>
-			</div>
-
-			<ul {...stylex.attrs(styles.list)}>
-				<For each={props.artists}>
-					{(artist) => (
-						<li {...stylex.attrs(styles.artist)}>
-							<span {...stylex.attrs(entityInfoStyles.name)}>
-								{artist.name}
-							</span>
-							<Button
-								onClick={() => props.onRemove(artist.id)}
-								appearance="ghost"
-								tone="gray"
-								size="sm"
-							>
-								<Button.Icon>
-									<Cross1Icon />
-								</Button.Icon>
-							</Button>
-						</li>
-					)}
-				</For>
-			</ul>
-		</div>
 	)
 }

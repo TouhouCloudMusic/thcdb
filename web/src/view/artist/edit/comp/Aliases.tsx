@@ -1,6 +1,8 @@
 import {
+	getDeepErrors,
 	getInput,
 	insert,
+	move,
 	remove,
 	useField,
 	useFieldArray,
@@ -14,8 +16,10 @@ import { Nil } from "@thc/toolkit/data"
 import { createMemo } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
+import { FormComp } from "~/component/atomic/form"
 import { Intersperse } from "~/component/data/Intersperse"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { ArtistSearchDialog } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
 import { dividerStyles, formStyles } from "~/style/primitives"
@@ -61,11 +65,12 @@ const rowStyles = stylex.create({
 	entry: {
 		display: "grid",
 		height: "fit-content",
-		gridTemplateColumns: "1fr auto",
+		gridTemplateColumns: "minmax(0,1fr) auto auto",
+		overflowWrap: "anywhere",
 	},
 })
 
-function AliasRow(props: { index: number }) {
+function AliasRow(props: { index: number; count: number }) {
 	const { formStore } = useArtistForm()
 
 	const field = useField(formStore, () => ({
@@ -81,6 +86,13 @@ function AliasRow(props: { index: number }) {
 	return (
 		<li {...stylex.attrs(rowStyles.entry)}>
 			<div>{field.input?.name}</div>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(formStore, { path: ["data", "aliases"], from, to })
+				}
+			/>
 			<Button
 				onClick={removeAlias}
 				appearance="ghost"
@@ -123,10 +135,8 @@ export function ArtistFormAliasesField(props: { styles?: StyleXStyles }) {
 
 		if (context.artistId !== undefined) exclusion.push(context.artistId)
 
-		const type = getInput(formStore, { path: ["data", "artist_type"] })
-
 		return {
-			artist_type: Nil.map((value) => [value], type),
+			artist_type: Nil.map((value) => [value], context.artistType.input),
 			exclusion,
 		}
 	})
@@ -147,12 +157,20 @@ export function ArtistFormAliasesField(props: { styles?: StyleXStyles }) {
 				</div>
 			</div>
 			<ul {...stylex.attrs(styles.entries)}>
+				<FormComp.ErrorList
+					errors={getDeepErrors(formStore, { path: aliases.path })}
+				/>
 				<Intersperse
 					of={aliases.items}
 					with={<span {...stylex.attrs(dividerStyles.horizontal)}></span>}
 					fallback={<FieldArrayFallback />}
 				>
-					{(_, index) => <AliasRow index={index()} />}
+					{(_, index) => (
+						<AliasRow
+							index={index()}
+							count={aliases.items.length}
+						/>
+					)}
 				</Intersperse>
 			</ul>
 		</div>

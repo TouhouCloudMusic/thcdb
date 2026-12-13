@@ -1,12 +1,24 @@
+use artist_repo::model::CreditedArtist;
+use catalog_model::read::LocalizedTitle;
 use domain::credit_role::CreditRoleRef;
-use domain::shared::{
-    DateWithPrecision, LocalizedTitle, SimpleEvent, SimpleLabel,
-};
+use domain::date::DateWithPrecision;
 use entity::sea_orm_active_enums::ReleaseType;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::write::CreditScope;
+use crate::mutation::CreditScope;
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
+pub struct SimpleLabel {
+    pub id: i32,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, ToSchema)]
+pub struct SimpleEvent {
+    pub id: i32,
+    pub name: String,
+}
 
 #[derive(Clone, Debug, ToSchema, Serialize, Deserialize)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
@@ -52,7 +64,7 @@ pub struct ReleaseTrack {
     /// Milliseconds of this track
     pub duration: Option<i32>,
     pub song: SongRef,
-    pub artists: Vec<ReleaseArtist>,
+    pub artists: Vec<CreditedArtist>,
 }
 
 #[serde_with::apply(
@@ -80,7 +92,7 @@ pub struct Release {
     pub recording_date_end: Option<DateWithPrecision>,
     pub cover_art_url: Option<String>,
     pub links: Vec<String>,
-    pub artists: Vec<ReleaseArtist>,
+    pub artists: Vec<CreditedArtist>,
     pub credits: Vec<ReleaseCredit>,
     pub catalog_nums: Vec<CatalogNumber>,
     pub localized_titles: Vec<LocalizedTitle>,

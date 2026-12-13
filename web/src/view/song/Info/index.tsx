@@ -166,7 +166,7 @@ export function SongInfoPageView(props: SongInfoPageViewProps) {
 						onActiveTabChange={props.onActiveTabChange}
 					/>
 					<EntityCorrectionMetadataSection
-						entityType="song"
+						entityType="Song"
 						entityId={props.song.id}
 						correctionHistory={props.correctionHistory}
 					/>

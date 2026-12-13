@@ -4,7 +4,7 @@ mod model;
 use auth_core::permission::{Permission, user_has_permission};
 use comment_repo::CommentTarget;
 pub use comment_repo::CommentTargetKind;
-use domain::shared::Cursor;
+use domain::pagination::Cursor;
 use entity::comment as comment_entity;
 pub use error::{Error, ErrorKind};
 use infra_db::SeaOrmRepository;

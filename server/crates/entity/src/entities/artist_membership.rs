@@ -12,6 +12,8 @@ pub struct Model {
     pub id: i32,
     pub member_id: i32,
     pub group_id: i32,
+    pub member_position: i32,
+    pub group_position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

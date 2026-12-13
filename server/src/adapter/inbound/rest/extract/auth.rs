@@ -2,7 +2,7 @@ use axum::extract::FromRequestParts;
 use axum::http::header;
 use axum::http::request::Parts;
 use axum_extra::typed_header::TypedHeader;
-use domain::shared::MessageError;
+use domain::error::MessageError;
 use headers::Authorization;
 use headers::authorization::Basic;
 

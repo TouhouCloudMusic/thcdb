@@ -13,6 +13,7 @@ pub struct Model {
     pub role_id: Option<i32>,
     #[sea_orm(primary_key)]
     pub id: i32,
+    pub position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

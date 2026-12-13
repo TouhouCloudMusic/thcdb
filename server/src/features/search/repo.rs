@@ -1,12 +1,12 @@
 use artist_repo::list::{ArtistListItem, ArtistRow};
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use entity::{
     artist, artist_localized_name, event, event_alternative_name, label,
     label_localized_name, release, release_localized_title, song,
     song_localized_title, tag, tag_alternative_name,
 };
 use event_repo::{EventListItem, EventRow};
-use infra_db::SeaOrmRepository;
+use infra_db::DatabaseTransaction;
 use label_repo::{LabelListItem, LabelRow};
 use release_repo::ReleaseListItem;
 use sea_orm::{
@@ -164,14 +164,13 @@ macro_rules! define_search {
         }
     ) => {
         pub async fn $function(
-            repo: &SeaOrmRepository,
+            tx: &DatabaseTransaction,
             search_term: &str,
             limit: u32,
             cursor: i32,
         ) -> Result<CursorResponse<SearchResult<$item>>, DatabaseError> {
-            let db = &repo.conn;
             let matches = search_matches::<$entity::Entity, $row, _>(
-                db,
+                tx,
                 search_term,
                 ($entity::Column::Id, $entity::Column::$name),
                 (
@@ -187,7 +186,7 @@ macro_rules! define_search {
                 .into_iter()
                 .map(|SearchResult { item, matched_name }| (item, matched_name))
                 .unzip();
-            let items = $load_items(rows, db).await?;
+            let items = $load_items(rows, tx).await?;
 
             Ok(CursorResponse {
                 items: std::iter::zip(items, matched_names)
@@ -215,7 +214,7 @@ define_search! {
 }
 
 pub async fn search_releases(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     search_term: &str,
     limit: u32,
     cursor: i32,
@@ -233,7 +232,7 @@ pub async fn search_releases(
         matched_name,
         limit,
         cursor,
-        &repo.conn,
+        tx,
     )
     .await?;
     Ok(page.map(|(item, matched_name)| SearchResult { item, matched_name }))
@@ -253,13 +252,13 @@ define_search! {
 
 #[infra_db::observe("search.find_events")]
 pub async fn search_events(
-    repo: &SeaOrmRepository,
+    db: &impl ConnectionTrait,
     search_term: &str,
     limit: u32,
     cursor: i32,
 ) -> Result<CursorResponse<SearchResult<EventListItem>>, DatabaseError> {
     let matches = search_matches::<event::Entity, EventRow, _>(
-        &repo.conn,
+        db,
         search_term,
         (event::Column::Id, event::Column::Name),
         (

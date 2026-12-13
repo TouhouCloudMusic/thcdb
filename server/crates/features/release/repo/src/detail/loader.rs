@@ -1,19 +1,39 @@
 use std::collections::HashMap;
 use std::future::Future;
 
-use domain::shared::{Language, SimpleEvent};
-use entity::enums::ReleaseImageType;
-use entity::release;
+use artist_repo::credits::load_artist_credits;
+use artist_repo::model::CreditedArtist;
+use domain::language::Language;
+use entity::{event, release, release_event};
+use infra_db::DatabaseTransaction;
+use infra_db::error::DatabaseFailure;
 use itertools::Itertools;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, LoaderTrait, QueryFilter,
-    QueryOrder, QuerySelect,
+    ColumnTrait, DbErr, EntityTrait, JoinType, LoaderTrait, QueryFilter,
+    QueryOrder, QuerySelect, RelationTrait,
 };
 
-use super::{ReleaseArtist, SongRef};
+use crate::associations::{RELEASE_ARTIST_COLUMNS, TRACK_ARTIST_COLUMNS};
+use crate::detail::{SimpleEvent, SongRef};
+
+struct BaseEntities {
+    artists: HashMap<i32, Vec<CreditedArtist>>,
+    catalog_numbers: Vec<Vec<entity::release_catalog_number::Model>>,
+    localized_titles: Vec<Vec<entity::release_localized_title::Model>>,
+    links: Vec<Vec<entity::release_link::Model>>,
+    discs: Vec<Vec<entity::release_disc::Model>>,
+    tracks: Vec<Vec<entity::release_track::Model>>,
+    credits: Vec<Vec<entity::release_credit::Model>>,
+    events: HashMap<i32, Vec<SimpleEvent>>,
+}
+
+struct TrackDetails {
+    songs: HashMap<i32, SongRef>,
+    artists: HashMap<i32, Vec<CreditedArtist>>,
+}
 
 pub(super) struct RelatedEntities<'a> {
-    pub(super) artists: Vec<Vec<entity::release_artist::Model>>,
+    pub(super) artists: HashMap<i32, Vec<CreditedArtist>>,
     pub(super) catalog_numbers: Vec<Vec<entity::release_catalog_number::Model>>,
     pub(super) localized_titles:
         Vec<Vec<entity::release_localized_title::Model>>,
@@ -22,32 +42,28 @@ pub(super) struct RelatedEntities<'a> {
     pub(super) discs: Vec<Vec<entity::release_disc::Model>>,
     pub(super) tracks: Vec<Vec<entity::release_track::Model>>,
     pub(super) track_songs: HashMap<i32, SongRef>,
-    pub(super) track_artists: HashMap<i32, Vec<i32>>,
+    pub(super) track_artists: HashMap<i32, Vec<CreditedArtist>>,
     pub(super) credits: Vec<Vec<entity::release_credit::Model>>,
-    pub(super) artists_by_id: HashMap<i32, ReleaseArtist>,
-    pub(super) credit_roles: Vec<entity::credit_role::Model>,
-    pub(super) cover_arts: Vec<Option<entity::image::Model>>,
-    pub(super) events: Vec<Vec<entity::release_event::Model>>,
-    pub(super) events_by_id: HashMap<i32, SimpleEvent>,
-    pub(super) labels: Vec<entity::label::Model>,
-}
-
-struct TrackDetails {
-    songs: HashMap<i32, SongRef>,
-    artists: HashMap<i32, Vec<i32>>,
+    pub(super) credit_artists: HashMap<i32, crate::detail::ReleaseArtist>,
+    pub(super) credit_roles: HashMap<i32, entity::credit_role::Model>,
+    pub(super) cover_art_urls: HashMap<i32, String>,
+    pub(super) events: HashMap<i32, Vec<SimpleEvent>>,
+    pub(super) labels: HashMap<i32, entity::label::Model>,
 }
 
 impl<'a> RelatedEntities<'a> {
     pub(super) async fn load<F>(
         releases: &[release::Model],
-        db: &impl ConnectionTrait,
+        db: &DatabaseTransaction,
         load_languages: impl FnOnce() -> F,
-    ) -> Result<Self, DbErr>
+    ) -> Result<Self, DatabaseFailure>
     where
         F: Future<Output = Result<&'a HashMap<i32, Language>, DbErr>>,
     {
         infra_db::trace("release.load_relations", async {
-            let (
+            let release_ids =
+                releases.iter().map(|release| release.id).collect_vec();
+            let BaseEntities {
                 artists,
                 catalog_numbers,
                 localized_titles,
@@ -56,72 +72,42 @@ impl<'a> RelatedEntities<'a> {
                 tracks,
                 credits,
                 events,
-            ) = tokio::try_join!(
-                releases.load_many(entity::release_artist::Entity, db),
-                releases.load_many(entity::release_catalog_number::Entity, db),
-                releases.load_many(entity::release_localized_title::Entity, db),
-                releases.load_many(entity::release_link::Entity, db),
-                releases.load_many(
-                    entity::release_disc::Entity::find()
-                        .order_by_asc(entity::release_disc::Column::Id),
-                    db
-                ),
-                releases.load_many(
-                    entity::release_track::Entity::find()
-                        .order_by_asc(entity::release_track::Column::Id),
-                    db
-                ),
-                releases.load_many(entity::release_credit::Entity, db),
-                releases.load_many(entity::release_event::Entity, db),
-            )?;
-            let (credit_roles, track_details, events_by_id, cover_arts) = tokio::try_join!(
-                Self::load_credit_details(&credits, db),
-                Self::load_track_details(&tracks, db),
-                Self::load_events(&events, db),
-                Self::load_cover_arts(releases, db),
-            )?;
+            } = Self::load_base_entities(releases, &release_ids, db).await?;
             let TrackDetails {
                 songs: track_songs,
                 artists: track_artists,
-            } = track_details;
-            let artist_ids = artists
-                .iter().flatten().map(|a| a.artist_id)
-                .chain(credits.iter().flatten().map(|c| c.artist_id))
-                .chain(track_artists.values().flatten().copied())
-                .unique()
-                .collect_vec();
-            let artists_by_id = if artist_ids.is_empty() {
-                HashMap::new()
-            } else {
-                entity::artist::Entity::find()
-                    .select_only()
-                    .column(entity::artist::Column::Id)
-                    .column(entity::artist::Column::Name)
-                    .filter(entity::artist::Column::Id.is_in(artist_ids))
-                    .into_tuple::<(i32, String)>()
-                    .all(db)
-                    .await?
-                    .into_iter()
-                    .map(|(id, name)| (id, ReleaseArtist { id, name }))
-                    .collect()
-            };
+            } = Self::load_track_details(&tracks, db).await?;
+            let (credit_artists, credit_roles) = Self::load_credit_details(
+                &credits,
+                &artists,
+                &track_artists,
+                db,
+            )
+            .await?;
+            let cover_art_urls = infra_db::trace(
+                "release.load_cover_arts",
+                crate::load_cover_art_urls(&release_ids, db),
+            )
+            .await?;
             // Keep lazy language loading between cover art and label queries.
             let languages = load_languages().await?;
 
-            let labels = {
-                let ids = catalog_numbers
-                    .iter()
-                    .flatten()
-                    .filter_map(|cn| cn.label_id)
-                    .unique()
-                    .collect_vec();
-                if ids.is_empty() {
-                    Vec::new()
-                } else {
-                    entity::label::Entity::find()
-                        .filter(entity::label::Column::Id.is_in(ids))
-                        .all(db).await?
-                }
+            let label_ids = catalog_numbers
+                .iter()
+                .flatten()
+                .filter_map(|cn| cn.label_id)
+                .unique()
+                .collect_vec();
+            let labels = if label_ids.is_empty() {
+                HashMap::new()
+            } else {
+                entity::label::Entity::find()
+                    .filter(entity::label::Column::Id.is_in(label_ids))
+                    .all(db)
+                    .await?
+                    .into_iter()
+                    .map(|label| (label.id, label))
+                    .collect()
             };
 
             Ok(Self {
@@ -135,12 +121,107 @@ impl<'a> RelatedEntities<'a> {
                 track_songs,
                 track_artists,
                 credits,
-                artists_by_id,
+                credit_artists,
                 credit_roles,
-                cover_arts,
+                cover_art_urls,
                 events,
-                events_by_id,
                 labels,
+            })
+        })
+        .await
+    }
+
+    async fn load_base_entities(
+        releases: &[release::Model],
+        release_ids: &[i32],
+        db: &DatabaseTransaction,
+    ) -> Result<BaseEntities, DatabaseFailure> {
+        infra_db::trace("release.load_base_entities", async {
+            let artists = load_artist_credits(
+                db,
+                (entity::release_artist::Column::ReleaseId, release_ids),
+                RELEASE_ARTIST_COLUMNS,
+            )
+            .await?;
+
+            let catalog_numbers = releases
+                .load_many(
+                    entity::release_catalog_number::Entity::find()
+                        .order_by_asc(
+                            entity::release_catalog_number::Column::Id,
+                        ),
+                    db,
+                )
+                .await?;
+
+            let localized_titles = releases
+                .load_many(entity::release_localized_title::Entity, db)
+                .await?;
+
+            let links = releases
+                .load_many(
+                    entity::release_link::Entity::find()
+                        .order_by_asc(entity::release_link::Column::Position),
+                    db,
+                )
+                .await?;
+
+            let discs = releases
+                .load_many(
+                    entity::release_disc::Entity::find()
+                        .order_by_asc(entity::release_disc::Column::Position),
+                    db,
+                )
+                .await?;
+
+            let tracks = releases
+                .load_many(
+                    entity::release_track::Entity::find()
+                        .order_by_asc(entity::release_track::Column::Position),
+                    db,
+                )
+                .await?;
+
+            let credits = releases
+                .load_many(
+                    entity::release_credit::Entity::find()
+                        .order_by_asc(entity::release_credit::Column::Id),
+                    db,
+                )
+                .await?;
+
+            let event_rows = release_event::Entity::find()
+                .select_only()
+                .column(release_event::Column::ReleaseId)
+                .column(release_event::Column::EventId)
+                .column(event::Column::Name)
+                .join(JoinType::InnerJoin, release_event::Relation::Event.def())
+                .filter(
+                    release_event::Column::ReleaseId
+                        .is_in(release_ids.iter().copied()),
+                )
+                .order_by_asc(release_event::Column::Position)
+                .into_tuple::<(i32, i32, String)>()
+                .all(db)
+                .await?;
+
+            let mut events: HashMap<i32, Vec<SimpleEvent>> = HashMap::new();
+            for (release_id, id, name) in event_rows {
+                events
+                    .entry(release_id)
+                    .or_default()
+                    .push(SimpleEvent { id, name });
+            }
+
+            Ok(BaseEntities {
+                artists,
+                catalog_numbers,
+                localized_titles,
+                links,
+                discs,
+                tracks,
+                credits,
+                events,
             })
         })
         .await
@@ -148,137 +229,117 @@ impl<'a> RelatedEntities<'a> {
 
     async fn load_credit_details(
         credits: &[Vec<entity::release_credit::Model>],
-        db: &impl ConnectionTrait,
-    ) -> Result<Vec<entity::credit_role::Model>, DbErr> {
-        let role_ids = credits
-            .iter()
-            .flatten()
-            .map(|c| c.role_id)
-            .unique()
-            .collect_vec();
-        if role_ids.is_empty() {
-            return Ok(Vec::new());
-        }
+        release_artists: &HashMap<i32, Vec<CreditedArtist>>,
+        track_artists: &HashMap<i32, Vec<CreditedArtist>>,
+        db: &DatabaseTransaction,
+    ) -> Result<
+        (
+            HashMap<i32, crate::detail::ReleaseArtist>,
+            HashMap<i32, entity::credit_role::Model>,
+        ),
+        DatabaseFailure,
+    > {
+        infra_db::trace("release.load_credit_details", async {
+            let flatten_credits =
+                credits.iter().flatten().cloned().collect_vec();
+            if flatten_credits.is_empty() {
+                return Ok((HashMap::new(), HashMap::new()));
+            }
 
-        infra_db::trace(
-            "release.load_credit_details",
-            entity::credit_role::Entity::find()
+            let mut credit_artists = release_artists
+                .values()
+                .flatten()
+                .chain(track_artists.values().flatten())
+                .map(|artist| {
+                    (
+                        artist.id,
+                        crate::detail::ReleaseArtist {
+                            id: artist.id,
+                            name: artist.name.clone(),
+                        },
+                    )
+                })
+                .collect::<HashMap<_, _>>();
+
+            let missing_artist_ids = flatten_credits
+                .iter()
+                .map(|credit| credit.artist_id)
+                .filter(|id| !credit_artists.contains_key(id))
+                .unique()
+                .collect_vec();
+            if !missing_artist_ids.is_empty() {
+                let artists = entity::artist::Entity::find()
+                    .select_only()
+                    .column(entity::artist::Column::Id)
+                    .column(entity::artist::Column::Name)
+                    .filter(
+                        entity::artist::Column::Id.is_in(missing_artist_ids),
+                    )
+                    .into_tuple::<(i32, String)>()
+                    .all(db)
+                    .await?;
+                credit_artists.extend(artists.into_iter().map(|(id, name)| {
+                    (id, crate::detail::ReleaseArtist { id, name })
+                }));
+            }
+
+            let role_ids = flatten_credits
+                .iter()
+                .map(|credit| credit.role_id)
+                .unique()
+                .collect_vec();
+            let credit_roles = entity::credit_role::Entity::find()
                 .filter(entity::credit_role::Column::Id.is_in(role_ids))
-                .all(db),
-        )
+                .all(db)
+                .await?
+                .into_iter()
+                .map(|role| (role.id, role))
+                .collect();
+
+            Ok((credit_artists, credit_roles))
+        })
         .await
     }
 
     async fn load_track_details(
         tracks: &[Vec<entity::release_track::Model>],
-        db: &impl ConnectionTrait,
-    ) -> Result<TrackDetails, DbErr> {
+        db: &DatabaseTransaction,
+    ) -> Result<TrackDetails, DatabaseFailure> {
         infra_db::trace("release.load_track_details", async {
-            let tracks = tracks.iter().flatten();
-            let track_ids = tracks.clone().map(|t| t.id).collect_vec();
-            if track_ids.is_empty() {
+            let flatten_tracks = tracks.iter().flatten().collect_vec();
+            if flatten_tracks.is_empty() {
                 return Ok(TrackDetails {
                     songs: HashMap::new(),
                     artists: HashMap::new(),
                 });
             }
-            let song_ids = tracks.map(|t| t.song_id).unique();
+
+            let track_ids =
+                flatten_tracks.iter().map(|track| track.id).collect_vec();
+            let song_ids =
+                flatten_tracks.iter().map(|track| track.song_id).unique();
             let songs = entity::song::Entity::find()
                 .select_only()
                 .column(entity::song::Column::Id)
                 .column(entity::song::Column::Title)
                 .filter(entity::song::Column::Id.is_in(song_ids))
                 .into_tuple::<(i32, String)>()
-                .all(db);
-            let artists = entity::release_track_artist::Entity::find()
-                .filter(
-                    entity::release_track_artist::Column::TrackId
-                        .is_in(track_ids),
-                )
-                .all(db);
-            let (songs, artists) = tokio::try_join!(songs, artists)?;
+                .all(db)
+                .await?;
 
-            Ok(TrackDetails {
-                songs: songs
-                    .into_iter()
-                    .map(|(id, title)| (id, SongRef { id, title }))
-                    .collect(),
-                artists: artists
-                    .into_iter()
-                    .map(|a| (a.track_id, a.artist_id))
-                    .into_group_map(),
-            })
-        })
-        .await
-    }
-
-    async fn load_events(
-        events: &[Vec<entity::release_event::Model>],
-        db: &impl ConnectionTrait,
-    ) -> Result<HashMap<i32, SimpleEvent>, DbErr> {
-        let ids = events
-            .iter()
-            .flatten()
-            .map(|e| e.event_id)
-            .unique()
-            .collect_vec();
-        if ids.is_empty() {
-            return Ok(HashMap::new());
-        }
-        let rows = entity::event::Entity::find()
-            .select_only()
-            .column(entity::event::Column::Id)
-            .column(entity::event::Column::Name)
-            .filter(entity::event::Column::Id.is_in(ids))
-            .into_tuple::<(i32, String)>()
-            .all(db)
+            let artists = load_artist_credits(
+                db,
+                (entity::release_track_artist::Column::TrackId, &track_ids),
+                TRACK_ARTIST_COLUMNS,
+            )
             .await?;
-        Ok(rows
-            .into_iter()
-            .map(|(id, name)| (id, SimpleEvent { id, name }))
-            .collect())
-    }
 
-    async fn load_cover_arts(
-        releases: &[release::Model],
-        db: &impl ConnectionTrait,
-    ) -> Result<Vec<Option<entity::image::Model>>, DbErr> {
-        if releases.is_empty() {
-            return Ok(Vec::new());
-        }
-        infra_db::trace("release.load_cover_arts", async {
-            let release_ids =
-                releases.iter().map(|release| release.id).collect_vec();
+            let songs = songs
+                .into_iter()
+                .map(|(id, title)| (id, SongRef { id, title }))
+                .collect();
 
-            let mut cover_art_by_release =
-                entity::release_image::Entity::find()
-                    .filter(
-                        entity::release_image::Column::ReleaseId
-                            .is_in(release_ids.iter().copied()),
-                    )
-                    .filter(
-                        entity::release_image::Column::Type
-                            .eq(ReleaseImageType::Cover),
-                    )
-                    .find_also_related(entity::image::Entity)
-                    .order_by_desc(entity::image::Column::UploadedAt)
-                    .order_by_desc(entity::image::Column::Id)
-                    .all(db)
-                    .await?
-                    .into_iter()
-                    .fold(HashMap::new(), |mut acc, (release_image, image)| {
-                        let Some(image) = image else {
-                            return acc;
-                        };
-
-                        acc.entry(release_image.release_id).or_insert(image);
-                        acc
-                    });
-
-            Ok(releases
-                .iter()
-                .map(|release| cover_art_by_release.remove(&release.id))
-                .collect())
+            Ok(TrackDetails { songs, artists })
         })
         .await
     }

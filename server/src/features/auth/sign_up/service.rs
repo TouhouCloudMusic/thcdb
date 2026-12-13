@@ -1,7 +1,7 @@
 use auth_service::repo::NewUser;
 use auth_service::secret;
 use chrono::{Duration, Utc};
-use domain::shared::MessageError;
+use domain::error::MessageError;
 use lettre::message::Mailbox;
 use sea_orm::{ActiveModelTrait, Set};
 

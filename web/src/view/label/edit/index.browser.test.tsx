@@ -1,11 +1,18 @@
 import { getInput } from "@formisch/solid"
 import { describe, expect, it, vi } from "vitest"
 
+import type { NewLabel } from "~/hey-api"
 import { createMockLabel } from "~/mock/label"
 import { createMockNamedReference } from "~/mock/reference"
 import { renderEditor } from "~/view/entity/test/edit_form"
+import {
+	mockCorrectionEdit,
+	mockEditorReferences,
+} from "~/view/entity/test/editor"
 import { getCapturedForm } from "~/view/entity/test/form_mock"
 import { EditLabelPage } from "~/view/label/edit"
+
+import { prepareLabelEdit } from "./hook/init"
 
 await vi.hoisted(() => import("~/view/entity/test/form_mock"))
 
@@ -23,11 +30,26 @@ const label = createMockLabel(9, {
 describe("label editor", () => {
 	it("opening an existing entity for editing preserves its editable values in the form", async () => {
 		expect.hasAssertions()
+		const candidate: NewLabel = {
+			name: label.name,
+			localized_names: [{ language_id: language.id, name: "レーベル" }],
+			founded_date: label.founded_date,
+			dissolved_date: label.dissolved_date,
+			founders: [founder.id],
+			links: label.links,
+		}
+		const initialData = await prepareLabelEdit(
+			candidate,
+			label,
+			mockEditorReferences([language]),
+		)
 		await renderEditor(
 			() => (
 				<EditLabelPage
 					type="edit"
-					label={label}
+					entity={label}
+					edit={mockCorrectionEdit(candidate)}
+					initialData={initialData}
 				/>
 			),
 			[language],

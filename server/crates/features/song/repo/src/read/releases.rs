@@ -1,12 +1,11 @@
 use std::collections::HashMap;
 
-use domain::shared::DateWithPrecision;
+use domain::date::DateWithPrecision;
 use entity::sea_orm_active_enums::ReleaseImageType;
 use entity::{
     image, release, release_disc, release_image, release_track, song,
 };
-use futures_util::FutureExt;
-use infra_db::error::{DatabaseError, DatabaseResultExt};
+use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
 use itertools::Itertools;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, FromQueryResult, JoinType,
@@ -20,6 +19,7 @@ use utoipa::ToSchema;
 )]
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct ReleaseTrackPosition {
+    #[schema(minimum = 1)]
     pub disc_number: i32,
     pub track_number: Option<String>,
 }
@@ -41,55 +41,50 @@ struct ReleaseTrackRow {
     id: i32,
     song_id: i32,
     release_id: i32,
-    disc_number: i64,
+    disc_position: i32,
+    track_position: i32,
     track_number: Option<String>,
 }
 
 fn select_release_tracks(
     song_ids: impl IntoIterator<Item = i32>,
 ) -> Select<release_track::Entity> {
-    let mut tracks = release_track::Entity::find()
+    release_track::Entity::find()
         .select_only()
         .column(release_track::Column::Id)
         .column(release_track::Column::SongId)
         .column(release_track::Column::ReleaseId)
+        .column_as(release_disc::Column::Position, "disc_position")
+        .column_as(release_track::Column::Position, "track_position")
         .column(release_track::Column::TrackNumber)
-        .expr_as(release_disc::Column::Id.count(), "disc_number")
         .filter(release_track::Column::SongId.is_in(song_ids))
-        .group_by(release_track::Column::Id);
-
-    // Count every disc up to this track's disc, even those without this song.
-    QuerySelect::query(&mut tracks).inner_join(
-        release_disc::Entity,
-        release_disc::Column::ReleaseId
-            .into_expr()
-            .eq(release_track::Column::ReleaseId.into_expr())
-            .and(
-                release_disc::Column::Id
-                    .into_expr()
-                    .lte(release_track::Column::DiscId.into_expr()),
-            ),
-    );
-    tracks
+        .join(
+            JoinType::InnerJoin,
+            release_track::Relation::ReleaseDisc.def(),
+        )
 }
 
 fn group_track_positions(
     mut tracks: Vec<ReleaseTrackRow>,
-) -> HashMap<(i32, i32), Vec<ReleaseTrackPosition>> {
-    tracks.sort_unstable_by_key(|track| (track.disc_number, track.id));
-    tracks
+) -> Result<HashMap<(i32, i32), Vec<ReleaseTrackPosition>>, DatabaseFailure> {
+    tracks.sort_unstable_by_key(|track| {
+        (track.disc_position, track.track_position, track.id)
+    });
+    let tracks = tracks
         .into_iter()
         .map(|track| {
-            (
+            let disc_number =
+                i32::try_from(i64::from(track.disc_position) + 1)?;
+            Ok((
                 (track.song_id, track.release_id),
                 ReleaseTrackPosition {
-                    disc_number: i32::try_from(track.disc_number)
-                        .expect("release disc count fits in i32"),
+                    disc_number,
                     track_number: track.track_number,
                 },
-            )
+            ))
         })
-        .into_group_map()
+        .collect::<Result<Vec<_>, DatabaseFailure>>()?;
+    Ok(tracks.into_iter().into_group_map())
 }
 
 pub(super) async fn load_song_releases(
@@ -111,13 +106,12 @@ pub(super) async fn load_song_releases(
         .map(|track| track.release_id)
         .unique()
         .collect_vec();
-    let (releases, cover_art_urls) = tokio::try_join!(
-        release::Entity::find()
-            .filter(release::Column::Id.is_in(release_ids.iter().copied()))
-            .all(db)
-            .map(|result| result.db_context("load song releases")),
-        load_release_cover_art_urls(&release_ids, db),
-    )?;
+    let releases = release::Entity::find()
+        .filter(release::Column::Id.is_in(release_ids.iter().copied()))
+        .all(db)
+        .await
+        .db_context("load song releases")?;
+    let cover_art_urls = load_release_cover_art_urls(&release_ids, db).await?;
     let releases = releases
         .into_iter()
         .map(|release| (release.id, release))
@@ -127,13 +121,16 @@ pub(super) async fn load_song_releases(
         .map(|track| (track.song_id, track.release_id))
         .unique()
         .collect_vec();
-    let mut positions = group_track_positions(tracks);
+    let mut positions = group_track_positions(tracks)
+        .db_context("group song release track positions")?;
 
     Ok(song_releases
         .into_iter()
-        .filter_map(|(song_id, id)| {
-            let release = releases.get(&id)?;
-            Some((
+        .map(|(song_id, id)| {
+            let release = releases
+                .get(&id)
+                .expect("each selected song track should reference a loaded release");
+            (
                 song_id,
                 SongRelease {
                     id,
@@ -144,14 +141,17 @@ pub(super) async fn load_song_releases(
                     ),
                     track_positions: positions
                         .remove(&(song_id, id))
-                        .unwrap_or_default(),
+                        .expect(
+                            "each selected song release should have loaded track positions",
+                        ),
                     cover_art_url: cover_art_urls.get(&id).cloned(),
                 },
-            ))
+            )
         })
         .into_group_map())
 }
 
+#[infra_db::observe("song.load_release_track_positions")]
 pub(super) async fn load_release_track_positions(
     song_ids: &[i32],
     release_ids: &[i32],
@@ -167,9 +167,8 @@ pub(super) async fn load_release_track_positions(
         )
         .into_model::<ReleaseTrackRow>()
         .all(db)
-        .await
-        .db_context("load release track positions")?;
-    Ok(group_track_positions(tracks))
+        .await?;
+    group_track_positions(tracks)
 }
 
 // Details keep the existing cover lookup; list items select the latest cover.

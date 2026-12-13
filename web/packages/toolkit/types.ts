@@ -1,5 +1,7 @@
 export type VoidFn<Args extends unknown[] = []> = (...args: Args) => void
 
+export type ArrayElement<T extends readonly unknown[]> = T[number]
+
 type KeyOfArrayOfRecord<T extends Record<string, unknown>[]> =
 	T[number] extends infer U
 		? U extends Record<string, unknown>

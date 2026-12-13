@@ -9,12 +9,16 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 
 use super::{EventFilter, explore_event};
+use crate::infra::integration_test::fixture::MockUser;
 use crate::infra::integration_test::test_connection;
 
 #[tokio::test]
 async fn exploring_events_includes_both_start_date_bounds_in_the_page_and_count()
 -> anyhow::Result<()> {
     let conn = test_connection().await?;
+    let author = MockUser::with_label("event-find-correction-author")
+        .insert(&conn)
+        .await?;
     let first = NaiveDate::from_ymd_opt(2125, 1, 1).context("first date")?;
     let last = NaiveDate::from_ymd_opt(2125, 1, 31).context("last date")?;
     let dates = [
@@ -40,6 +44,7 @@ async fn exploring_events_includes_both_start_date_bounds_in_the_page_and_count(
             r#type: Set(CorrectionType::Update),
             entity_type: Set(EntityType::Event),
             entity_id: Set(id),
+            author_id: Set(author.id),
             ..Default::default()
         }
     }))

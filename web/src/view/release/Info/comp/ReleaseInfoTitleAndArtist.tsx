@@ -1,10 +1,9 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { Link } from "@tanstack/solid-router"
 import { createMemo, Show } from "solid-js"
 
 import { DropdownMenu } from "~/component/atomic"
-import { Intersperse } from "~/component/data/Intersperse"
+import { ArtistCredit } from "~/component/display/credit"
 import { getPreferredLocalizedTitle } from "~/domain/localized_title"
 import { colors, lineHeights, fontSizes } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
@@ -20,12 +19,7 @@ const styles = stylex.create({
 		lineHeight: lineHeights.lg,
 		color: colors.textTertiary,
 	},
-	artists: {
-		display: "flex",
-		flexWrap: "wrap",
-		alignItems: "center",
-	},
-	separator: { whiteSpace: "pre" },
+	artists: { whiteSpace: "pre-wrap" },
 	artistLink: {
 		color: "inherit",
 		textUnderlineOffset: "4px",
@@ -85,20 +79,10 @@ export function ReleaseInfoTitleAndArtist() {
 					styles.artists,
 				)}
 			>
-				<Intersperse
-					of={ctx.release.artists}
-					with={<span {...stylex.attrs(styles.separator)}>, </span>}
-				>
-					{(artist) => (
-						<Link
-							to="/artist/$id"
-							params={{ id: artist.id.toString() }}
-							{...stylex.attrs(styles.artistLink)}
-						>
-							{artist.name}
-						</Link>
-					)}
-				</Intersperse>
+				<ArtistCredit
+					artists={ctx.release.artists}
+					styles={styles.artistLink}
+				/>
 			</div>
 		</div>
 	)

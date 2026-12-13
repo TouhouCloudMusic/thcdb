@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use domain::image::Image;
-use domain::shared::Cursor;
+use domain::pagination::Cursor;
 use entity::enums::CommentState;
 use entity::{comment, comment_target, comment_thread, image, user};
 use infra_db::error::{

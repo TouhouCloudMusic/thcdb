@@ -1,19 +1,15 @@
 import { Trans } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { useQuery } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
-import type { CorrectionHistoryItem } from "@thc/api"
-import { CorrectionQueryOption } from "@thc/query"
 import { pipe } from "@thc/toolkit"
 import { ArrExt } from "@thc/toolkit/data"
-import { untrack } from "solid-js"
 
-import { buttonSizeStyles, buttonStyles } from "~/component/atomic/button"
-import { link } from "~/style/link"
+import { buttonStyleAttrs } from "~/component/atomic/button"
+import type { CorrectionHistoryItem } from "~/hey-api"
 import { px } from "~/style/tokens.stylex"
 
 import { EntityContributors } from "./EntityContributors"
-import { ENTITY_PAGE_ROUTE_MAP } from "./entityMap"
+import { entityCorrectionsRoute } from "./entityMap"
 import type { EntityDetailType } from "./entityMap"
 
 const styles = stylex.create({
@@ -37,38 +33,22 @@ const styles = stylex.create({
 	},
 })
 
-const linkStyles = [
-	buttonStyles.base,
-	buttonStyles.outline,
-	buttonStyles.gray,
-	buttonSizeStyles.sm,
-]
-
 type EntityCorrectionMetadataSectionProps = {
 	entityType: EntityDetailType
 	entityId: number
-	correctionHistory?: CorrectionHistoryItem[]
+	correctionHistory: CorrectionHistoryItem[]
 }
 
 export function EntityCorrectionMetadataSection(
 	props: EntityCorrectionMetadataSectionProps,
 ) {
-	const providedCorrectionHistory = untrack(() => props.correctionHistory)
-	const correctionHistoryQuery = providedCorrectionHistory
-		? undefined
-		: useQuery(() =>
-				CorrectionQueryOption.history(props.entityType, props.entityId),
-			)
-	const correctionsRoute = () =>
-		ENTITY_PAGE_ROUTE_MAP[props.entityType].corrections
-	const correctionHistory = () =>
-		providedCorrectionHistory ?? correctionHistoryQuery?.data ?? []
+	const correctionsRoute = () => entityCorrectionsRoute(props.entityType)
 
 	return (
 		<div {...stylex.attrs(styles.root)}>
 			<EntityContributors
 				contributors={pipe(
-					correctionHistory(),
+					props.correctionHistory,
 					ArrExt.mapOrDefault((item) => item.author),
 					ArrExt.dedupeByKey("id"),
 				)}
@@ -78,9 +58,13 @@ export function EntityCorrectionMetadataSection(
 				<Link
 					to={correctionsRoute()}
 					params={{ id: props.entityId.toString() }}
-					class={stylex.attrs(link.base, linkStyles, styles.action).class}
+					{...buttonStyleAttrs({
+						appearance: "outline",
+						size: "sm",
+						styles: styles.action,
+					})}
 				>
-					<Trans>Corrections · {correctionHistory().length}</Trans>
+					<Trans>Corrections · {props.correctionHistory.length}</Trans>
 				</Link>
 			</div>
 		</div>

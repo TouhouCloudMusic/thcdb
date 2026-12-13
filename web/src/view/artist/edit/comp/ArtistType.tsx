@@ -1,4 +1,3 @@
-import { useField } from "@formisch/solid"
 import { Trans, useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
@@ -51,9 +50,7 @@ type ArtistTypeOption = {
 
 export function ArtistFormArtistTypeField(props: { styles?: StyleXStyles }) {
 	const { t } = useLingui()
-	const { formStore } = useArtistForm()
-
-	const field = useField(formStore, { path: ["data", "artist_type"] })
+	const { artistType, changeArtistType } = useArtistForm()
 
 	const options = (): ArtistTypeOption[] => [
 		{ value: undefined, label: t`-- Please select artist type --` },
@@ -64,17 +61,14 @@ export function ArtistFormArtistTypeField(props: { styles?: StyleXStyles }) {
 	]
 
 	const selectedOption = () =>
-		options().find((option) => option.value === field.input)
-
-	const selectOption = (option: ArtistTypeOption | undefined) =>
-		field.onInput(option?.value)
+		options().find((option) => option.value === artistType.input)
 
 	return (
 		<Select.Root
 			value={selectedOption()}
-			onChange={selectOption}
-			fieldProps={field.props}
-			errors={field.errors}
+			onChange={(option) => changeArtistType(option?.value)}
+			fieldProps={artistType.props}
+			errors={artistType.errors}
 			options={options()}
 			optionValue={(option) => option.value ?? option.label}
 			optionTextValue="label"

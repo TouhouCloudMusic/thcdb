@@ -2,16 +2,12 @@ use std::collections::{HashMap, HashSet};
 
 use entity::correction::{Column, Entity, Model};
 use entity::enums::{CorrectionStatus, EntityType};
-use infra_db::error::{
-    BrokenEntityReference, DatabaseFailure, DatabaseResultExt,
-};
-use sea_orm::sea_query::{Expr, Func, NullOrdering};
+use infra_db::error::{DatabaseFailure, DatabaseResultExt};
+use sea_orm::sea_query::{Expr, Func};
 use sea_orm::{
-    ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, Order,
-    QueryFilter, QueryOrder,
+    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, Order, QueryFilter,
+    QueryOrder,
 };
-
-use crate::latest_revision;
 
 pub enum CorrectionSortField {
     CreatedAt,
@@ -59,38 +55,6 @@ pub async fn correction_sorted_entity_ids(
     Ok(entity_ids)
 }
 
-pub async fn find_pending_history_id(
-    db: &impl ConnectionTrait,
-    entity_id: i32,
-    entity_type: EntityType,
-    correction_id: i32,
-) -> Result<Option<i32>, DatabaseFailure> {
-    let Some(correction) = Entity::find()
-        .filter(Column::Id.eq(correction_id))
-        .filter(Column::EntityId.eq(entity_id))
-        .filter(Column::EntityType.eq(entity_type))
-        .filter(Column::Status.eq(CorrectionStatus::Pending))
-        .one(db)
-        .await
-        .db_context("find pending correction")?
-    else {
-        return Ok(None);
-    };
-
-    latest_revision(db, correction.id)
-        .await
-        .db_context("find latest pending correction revision")?
-        .map(|revision| revision.entity_history_id)
-        .ok_or_else(|| {
-            BrokenEntityReference {
-                entity: "correction revision",
-                id: correction.id,
-            }
-            .into()
-        })
-        .map(Some)
-}
-
 pub async fn find_correction(
     conn: &impl ConnectionTrait,
     correction_id: i32,
@@ -113,39 +77,6 @@ pub async fn find_by_id(
     id: i32,
 ) -> Result<Option<Model>, DbErr> {
     infra_db::trace("correction.find_by_id", find_correction(db, id)).await
-}
-
-pub async fn find_base(
-    db: &impl ConnectionTrait,
-    current: &Model,
-) -> Result<Option<Model>, DbErr> {
-    infra_db::trace("correction.find_base", async {
-        let mut query = Entity::find()
-            .filter(Column::EntityId.eq(current.entity_id))
-            .filter(Column::EntityType.eq(current.entity_type))
-            .filter(Column::Status.eq(CorrectionStatus::Approved))
-            .filter(Column::Id.ne(current.id));
-        if let Some(handled_at) = current.handled_at {
-            query = query.filter(
-                Condition::any().add(Column::HandledAt.lt(handled_at)).add(
-                    Column::HandledAt
-                        .is_null()
-                        .and(Column::CreatedAt.lt(current.created_at)),
-                ),
-            );
-        }
-        query
-            .order_by_with_nulls(
-                Column::HandledAt,
-                Order::Desc,
-                NullOrdering::Last,
-            )
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id)
-            .one(db)
-            .await
-    })
-    .await
 }
 
 pub async fn list_approved_corrections(

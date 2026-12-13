@@ -1,0 +1,19 @@
+[package]
+edition = "2024"
+name    = "thcdb-sorted-vec"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "sorted_vec"
+
+[dependencies]
+itertools.workspace = true
+serde.workspace     = true
+
+[dev-dependencies]
+hegel.workspace      = true
+serde_json.workspace = true

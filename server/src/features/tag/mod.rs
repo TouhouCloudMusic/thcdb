@@ -5,7 +5,9 @@ pub mod find;
 
 pub use http::router;
 
-impl crate::features::correction::CorrectionEntity for tag_repo::write::NewTag {
+impl crate::features::correction::CorrectionEntity
+    for tag_repo::mutation::NewTag
+{
     fn entity_type() -> entity::enums::EntityType {
         entity::enums::EntityType::Tag
     }

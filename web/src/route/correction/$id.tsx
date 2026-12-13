@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/solid-router"
-import { CorrectionQueryOption } from "@thc/query"
 import * as v from "valibot"
 
+import {
+	compareCorrectionsOptions,
+	getCorrectionOptions,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { CorrectionDetailPage } from "~/view/correction/Detail"
@@ -18,14 +21,18 @@ export const Route = createFileRoute("/correction/$id")({
 		compareId: search.compare,
 	}),
 	loader: async ({ context: { entityId: parsedId }, deps }) => {
-		await QUERY_CLIENT.ensureQueryData(CorrectionQueryOption.detail(parsedId))
+		await QUERY_CLIENT.ensureQueryData(
+			getCorrectionOptions({ path: { id: parsedId } }),
+		)
 
 		const compareId = deps.compareId
-		await QUERY_CLIENT.ensureQueryData(
-			compareId && compareId !== parsedId
-				? CorrectionQueryOption.compare(compareId, parsedId)
-				: CorrectionQueryOption.diff(parsedId),
-		)
+		if (compareId && compareId !== parsedId) {
+			await QUERY_CLIENT.ensureQueryData(
+				compareCorrectionsOptions({
+					path: { id1: compareId, id2: parsedId },
+				}),
+			)
+		}
 	},
 })
 

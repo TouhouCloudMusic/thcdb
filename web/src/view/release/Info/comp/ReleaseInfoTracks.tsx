@@ -4,8 +4,9 @@ import { Link } from "@tanstack/solid-router"
 import { createMemo, For, Show } from "solid-js"
 
 import { Intersperse } from "~/component/data/Intersperse"
+import { ArtistCredit } from "~/component/display/credit"
 import { Duration } from "~/domain/shared"
-import type { Release, ReleaseArtist, ReleaseTrack } from "~/hey-api"
+import type { Release, ReleaseTrack } from "~/hey-api"
 import { link } from "~/style/link"
 import { dividerStyles, infoStyles } from "~/style/primitives"
 import { colors, fontSizes, lineHeights, px } from "~/style/tokens.stylex"
@@ -38,6 +39,7 @@ const styles = stylex.create({
 		alignItems: "baseline",
 		columnGap: px[8],
 	},
+	artists: { whiteSpace: "pre-wrap" },
 	creditsList: {
 		display: "flex",
 		flexDirection: "column",
@@ -83,26 +85,10 @@ function TrackItem(props: {
 	index: number
 	credits?: ReleaseCredit[] | null
 }) {
-	const credits = createMemo(() => {
-		const grouped = new Map<
-			number,
-			{ artist: ReleaseCredit["artist"]; roles: ReleaseCredit["role"][] }
-		>()
-		for (const credit of props.credits ?? []) {
-			if (!credit.on?.includes(props.index)) continue
-
-			const group = grouped.get(credit.artist.id)
-			if (group) {
-				group.roles.push(credit.role)
-			} else {
-				grouped.set(credit.artist.id, {
-					artist: credit.artist,
-					roles: [credit.role],
-				})
-			}
-		}
-		return [...grouped.values()]
-	})
+	const credits = createMemo(
+		() =>
+			props.credits?.filter((credit) => credit.on?.includes(props.index)) ?? [],
+	)
 
 	return (
 		<li {...stylex.attrs(styles.track)}>
@@ -121,11 +107,12 @@ function TrackItem(props: {
 					>
 						{props.track.display_title ?? props.track.song.title}
 					</Link>
-					<Show when={props.track.artists && props.track.artists.length > 0}>
-						<div {...stylex.attrs(infoStyles.label)}>
-							{props.track
-								.artists!.map((artist: ReleaseArtist) => artist.name)
-								.join(", ")}
+					<Show when={props.track.artists?.length}>
+						<div {...stylex.attrs(infoStyles.label, styles.artists)}>
+							<ArtistCredit
+								artists={props.track.artists}
+								plain
+							/>
 						</div>
 					</Show>
 				</div>
@@ -147,9 +134,7 @@ function TrackItem(props: {
 									>
 										{credit.artist.name}
 									</Link>{" "}
-									<span>
-										{credit.roles.map((role) => role.name).join(", ")}
-									</span>
+									<span>{credit.role.name}</span>
 								</li>
 							)}
 						</For>

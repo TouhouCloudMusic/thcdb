@@ -1,4 +1,5 @@
 use anyhow::Context;
+use correction_core::SubmissionRef;
 use entity::{user, user_role};
 use fastrace::collector::TraceId;
 use fastrace::future::FutureExt;
@@ -6,7 +7,7 @@ use fastrace::prelude::{Span, SpanContext};
 use infra_db::SeaOrmRepository;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
-use super::reject;
+use super::close_submission;
 use crate::features::correction::ModerationError;
 use crate::features::user_event::UserEventSender;
 use crate::infra::integration_test::fixture::MockUser;
@@ -25,14 +26,22 @@ async fn missing_corrections_are_rejected_after_a_successful_lookup()
     let repo = SeaOrmRepository::new(conn.clone());
     let trace_id = TraceId::random();
 
-    let error = reject(&repo, UserEventSender::new(1), -1, approver.into())
-        .in_span(Span::root(
-            "test.correction.missing_correction",
-            SpanContext::new(trace_id, fastrace::collector::SpanId::random()),
-        ))
-        .await
-        .err()
-        .context("the correction should not exist")?;
+    let error = close_submission(
+        &repo,
+        UserEventSender::new(1),
+        SubmissionRef {
+            correction_id: -1,
+            submission_id: -1,
+        },
+        approver.into(),
+    )
+    .in_span(Span::root(
+        "test.correction.missing_correction",
+        SpanContext::new(trace_id, fastrace::collector::SpanId::random()),
+    ))
+    .await
+    .err()
+    .context("the correction should not exist")?;
 
     assert!(matches!(error, ModerationError::NotFound));
 
@@ -42,7 +51,7 @@ async fn missing_corrections_are_rejected_after_a_successful_lookup()
         .iter()
         .find(|record| {
             record.trace_id == trace_id
-                && record.name == "correction.service.reject"
+                && record.name == "correction.service.close"
         })
         .context("missing correction service span")?;
     let lookup = records
