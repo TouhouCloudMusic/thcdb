@@ -221,18 +221,6 @@ export function showToast(options: ShowToastOptions) {
 	))
 }
 
-export function showNotificationToast(options: Omit<ShowToastOptions, "tone">) {
-	return showToast({ ...options, tone: "notification" })
-}
-
-export function showSuccessToast(options: Omit<ShowToastOptions, "tone">) {
-	return showToast({ ...options, tone: "success" })
-}
-
-export function showErrorToast(options: Omit<ShowToastOptions, "tone">) {
-	return showToast({ ...options, tone: "error" })
-}
-
 export function AppToastRegion() {
 	const { t } = useLingui()
 	return (

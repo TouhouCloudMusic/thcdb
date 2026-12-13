@@ -1,6 +1,8 @@
 import {
+	getDeepErrorEntries,
 	getInput,
 	insert,
+	move,
 	remove,
 	useField,
 	useFieldArray,
@@ -8,15 +10,17 @@ import {
 import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
-import type { Artist } from "@thc/api"
+import type { Artist, ArtistType } from "@thc/api"
 import { Cross1Icon, PlusIcon } from "@thc/icons/radix"
 import { Nil } from "@thc/toolkit/data"
 import { createMemo } from "solid-js"
 import type { JSX } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
+import { FormComp } from "~/component/atomic/form"
 import { Intersperse } from "~/component/data/Intersperse"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { ArtistSearchDialog } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
 import { dividerStyles, formStyles } from "~/style/primitives"
@@ -31,7 +35,7 @@ const styles = stylex.create({
 		display: "grid",
 		minHeight: px[128],
 		width: px[384],
-		minWidth: "fit-content",
+		maxWidth: "100%",
 		gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
 	},
 	fieldHeader: {
@@ -72,15 +76,16 @@ const itemStyles = stylex.create({
 	},
 	entryHeader: {
 		display: "grid",
-		gridTemplateColumns: "1fr auto",
+		gridTemplateColumns: "minmax(0, 1fr) auto auto",
 		alignItems: "center",
+		overflowWrap: "anywhere",
 	},
 	removeButton: {
 		padding: px[6],
 	},
 })
 
-function MembershipRow(props: { membershipIndex: number }) {
+function MembershipRow(props: { membershipIndex: number; count: number }) {
 	const { formStore } = useArtistForm()
 
 	const artist = useField(formStore, () => ({
@@ -97,6 +102,13 @@ function MembershipRow(props: { membershipIndex: number }) {
 		<li {...stylex.attrs(itemStyles.entry)}>
 			<div {...stylex.attrs(itemStyles.entryHeader)}>
 				<div>{artist.input?.name}</div>
+				<ReorderButtons
+					index={props.membershipIndex}
+					count={props.count}
+					onMove={(from, to) =>
+						move(formStore, { path: ["data", "memberships"], from, to })
+					}
+				/>
 				<Button
 					onClick={removeMembership}
 					appearance="ghost"
@@ -120,26 +132,32 @@ export function ArtistFormMembership(props: {
 }): JSX.Element {
 	const { t } = useLingui()
 	const context = useArtistForm()
-	const { formStore } = context
+	const { formStore, artistType } = context
 
 	const memberships = useFieldArray(formStore, {
 		path: ["data", "memberships"],
 	})
 
-	const artistType = useField(formStore, {
-		path: ["data", "artist_type"],
-	})
+	const artistErrors = () =>
+		getDeepErrorEntries(formStore, { path: memberships.path })
+			.filter(({ path }) => path.at(-1) === "artist")
+			.flatMap(({ errors }) => errors)
+
+	const targetArtistType = (): ArtistType | undefined => {
+		if (artistType.input === "Solo") return "Multiple"
+		if (artistType.input === "Multiple") return "Solo"
+		return undefined
+	}
 
 	const selectedMemberships = () =>
 		getInput(formStore, { path: memberships.path })
 
 	const isAvailableArtist = (artist: Artist) =>
-		artist.id !== context.artistId
+		artist.artist_type === targetArtistType()
+		&& artist.id !== context.artistId
 		&& !selectedMemberships().some(
 			(membership) => membership.artist?.id === artist.id,
 		)
-
-	const isDisabled = () => !artistType.input || artistType.input === "Unknown"
 
 	const artistSearchFilter = createMemo(() => {
 		const exclusion = selectedMemberships().map(({ artist }) => artist!.id)
@@ -147,7 +165,7 @@ export function ArtistFormMembership(props: {
 		if (context.artistId !== undefined) exclusion.push(context.artistId)
 
 		return {
-			artist_type: Nil.map((value) => [value], artistType.input),
+			artist_type: Nil.map((value) => [value], targetArtistType()),
 			exclusion,
 		}
 	})
@@ -169,13 +187,14 @@ export function ArtistFormMembership(props: {
 				>{t`Membership`}</label>
 				<ArtistSearchDialog
 					onSelect={addMembership}
-					disabled={isDisabled()}
+					disabled={targetArtistType() === undefined}
 					queryFilter={artistSearchFilter()}
 					filter={isAvailableArtist}
 					icon={<PlusIcon {...stylex.attrs(styles.actionIcon)} />}
 				/>
 			</div>
 			<ul {...stylex.attrs(styles.entries)}>
+				<FormComp.ErrorList errors={artistErrors()} />
 				<span
 					{...stylex.attrs(dividerStyles.horizontal, styles.firstDivider)}
 				></span>
@@ -188,7 +207,12 @@ export function ArtistFormMembership(props: {
 					}
 					fallback={<FieldArrayFallback />}
 				>
-					{(_, index) => <MembershipRow membershipIndex={index()} />}
+					{(_, index) => (
+						<MembershipRow
+							membershipIndex={index()}
+							count={memberships.items.length}
+						/>
+					)}
 				</Intersperse>
 				<span
 					{...stylex.attrs(dividerStyles.horizontal, styles.lastDivider)}

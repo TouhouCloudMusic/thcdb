@@ -1,4 +1,4 @@
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use entity::enums::{ArtistImageType, ImageQueueStatus, ReleaseImageType};
 use entity::{
     artist_image as artist_image_entity, image as image_entity,

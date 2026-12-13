@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/solid-query"
 import { createFileRoute, notFound } from "@tanstack/solid-router"
-import { ArtistQueryOption, CorrectionQueryOption } from "@thc/query"
+import { ArtistQueryOption } from "@thc/query"
 import { Option as O } from "effect"
 import { Show } from "solid-js"
 
+import { entityCorrectionsOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { EntityCorrectionListPage } from "~/view/correction/EntityCorrectionListPage"
+import { entityPath } from "~/view/correction/entityMap"
 
 export const Route = createFileRoute("/artist/$id_/corrections")({
 	component: RouteComponent,
@@ -20,7 +22,9 @@ export const Route = createFileRoute("/artist/$id_/corrections")({
 		}
 
 		await QUERY_CLIENT.ensureQueryData(
-			CorrectionQueryOption.history("artist", parsedId),
+			entityCorrectionsOptions({
+				path: entityPath("Artist", parsedId),
+			}),
 		)
 
 		return data
@@ -35,7 +39,7 @@ function RouteComponent() {
 		<Show when={query.data && O.getOrUndefined(query.data)}>
 			{(artist) => (
 				<EntityCorrectionListPage
-					entityType="artist"
+					entityType="Artist"
 					entityId={artist().id}
 					entityName={artist().name}
 				/>

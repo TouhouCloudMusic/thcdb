@@ -4,7 +4,7 @@ import type { ButtonRootProps } from "@kobalte/core/button"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
 import type { ParentProps } from "solid-js"
-import { createMemo, mergeProps, splitProps } from "solid-js"
+import { createMemo, splitProps } from "solid-js"
 
 import { buttonVars } from "~/component/atomic/button/button.stylex"
 import { palette } from "~/style/color/palette.stylex"
@@ -44,30 +44,7 @@ const sizeStyles = stylex.create({
 	},
 })
 
-export const buttonSizeStyles = {
-	xs: [
-		controlSizeStyles.spacing,
-		controlSizeStyles.inferredHeight,
-		sizeStyles.xs,
-	],
-	sm: [
-		controlSizeStyles.spacing,
-		controlSizeStyles.inferredHeight,
-		sizeStyles.sm,
-	],
-	md: [
-		controlSizeStyles.spacing,
-		controlSizeStyles.inferredHeight,
-		sizeStyles.md,
-	],
-	lg: [
-		controlSizeStyles.spacing,
-		controlSizeStyles.inferredHeight,
-		sizeStyles.lg,
-	],
-} as const
-
-export const buttonStyles = stylex.create({
+const buttonStyles = stylex.create({
 	gray: {
 		[buttonVars.solidFocusRing]: palette.slate[600],
 		[buttonVars.solidBackground]: palette.slate[900],
@@ -282,46 +259,52 @@ function Icon(props: ParentProps) {
 	return <span {...stylex.attrs(controlIconStyles.slot)}>{props.children}</span>
 }
 
+type ButtonStyleOptions = {
+	appearance?: "solid" | "soft" | "ghost" | "surface" | "outline"
+	tone?: "gray" | "slate" | "blue" | "reimu" | "marisa" | "green"
+	size?: keyof typeof sizeStyles
+	targetHeight?: string
+	styles?: StyleXStyles
+}
+
+export function buttonStyleAttrs(options: ButtonStyleOptions = {}) {
+	const {
+		appearance = "soft",
+		tone = "gray",
+		size,
+		targetHeight,
+		styles,
+	} = options
+	const { className, ...attrs } = stylex.props(
+		buttonStyles.base,
+		buttonStyles[appearance],
+		buttonStyles[tone],
+		size && sizeStyles[size],
+		size !== undefined || targetHeight !== undefined
+			? controlSizeStyles.spacing
+			: controlSizeStyles.containerSpacing,
+		targetHeight === undefined
+			? controlSizeStyles.inferredHeight
+			: controlSizeStyles.targetHeight(targetHeight),
+		styles,
+	)
+	return { class: className, ...attrs }
+}
+
 export type ButtonProps = PolymorphicProps<
 	"button",
-	ButtonRootProps<"button"> & {
-		appearance?: "solid" | "soft" | "ghost" | "surface" | "outline"
-		tone?: "gray" | "slate" | "blue" | "reimu" | "marisa" | "green"
-		size?: keyof typeof buttonSizeStyles
-		targetHeight?: string
-		styles?: StyleXStyles
-	}
+	ButtonRootProps<"button"> & ButtonStyleOptions
 >
 
 function Root(props: ButtonProps) {
-	const merged = mergeProps(
-		{ appearance: "soft", tone: "gray" } satisfies ButtonProps,
-		props,
-	)
-	const [local, others] = splitProps(merged, [
+	const [local, others] = splitProps(props, [
 		"appearance",
 		"tone",
 		"size",
 		"targetHeight",
 		"styles",
 	])
-	const attrs = createMemo(() => {
-		const size = local.size
-		const targetHeight = local.targetHeight
-		return stylex.attrs(
-			buttonStyles.base,
-			buttonStyles[local.appearance],
-			buttonStyles[local.tone],
-			size && sizeStyles[size],
-			size !== undefined || targetHeight !== undefined
-				? controlSizeStyles.spacing
-				: controlSizeStyles.containerSpacing,
-			targetHeight === undefined
-				? controlSizeStyles.inferredHeight
-				: controlSizeStyles.targetHeight(targetHeight),
-			local.styles,
-		)
-	})
+	const attrs = createMemo(() => buttonStyleAttrs(local))
 
 	return (
 		<KobalteButton

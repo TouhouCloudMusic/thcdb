@@ -5,6 +5,7 @@ import { ArrowDownIcon, ArrowUpIcon } from "@thc/icons/radix"
 import { Match, Show, Switch } from "solid-js"
 
 import { AlertDialog } from "~/component/dialog/AlertDialog"
+import { ArtistCredit } from "~/component/display/credit"
 import { Image } from "~/component/image"
 import { DateWithPrecision } from "~/domain/shared"
 import { TAG_TYPE_LABELS } from "~/domain/tag/constants"
@@ -15,7 +16,6 @@ import type {
 	LabelSummary,
 	PageResponseUserCollectionItemDetail,
 	ReleaseSummary,
-	SimpleArtist,
 	SongSummary,
 	TagSummary,
 } from "~/hey-api"
@@ -94,6 +94,7 @@ const styles = stylex.create({
 		borderColor: palette.slate[200],
 	},
 	artistNames: {
+		whiteSpace: "pre-wrap",
 		fontSize: fontSizes.xs,
 		lineHeight: lineHeights.xs,
 		color: palette.slate[500],
@@ -307,9 +308,6 @@ function ArtistCard(props: { id: number; summary: ArtistSummary }) {
 }
 
 function ReleaseCard(props: { id: number; summary: ReleaseSummary }) {
-	const artistNames = () =>
-		props.summary.artists?.map((a: SimpleArtist) => a.name).join(", ")
-
 	return (
 		<Link
 			to="/release/$id"
@@ -337,10 +335,13 @@ function ReleaseCard(props: { id: number; summary: ReleaseSummary }) {
 			</div>
 			<div {...stylex.attrs(styles.entitySummary)}>
 				<span {...stylex.attrs(styles.entityName)}>{props.summary.title}</span>
-				<Show when={artistNames()}>
-					{(names) => (
-						<span {...stylex.attrs(styles.artistNames)}>{names()}</span>
-					)}
+				<Show when={props.summary.artists?.length}>
+					<span {...stylex.attrs(styles.artistNames)}>
+						<ArtistCredit
+							artists={props.summary.artists}
+							plain
+						/>
+					</span>
 				</Show>
 				<Show when={props.summary.release_date}>
 					{(date) => (
@@ -355,9 +356,6 @@ function ReleaseCard(props: { id: number; summary: ReleaseSummary }) {
 }
 
 function SongCard(props: { id: number; summary: SongSummary }) {
-	const artistNames = () =>
-		props.summary.artists?.map((a: SimpleArtist) => a.name).join(", ")
-
 	return (
 		<Link
 			to="/song/$id"
@@ -385,10 +383,13 @@ function SongCard(props: { id: number; summary: SongSummary }) {
 			</div>
 			<div {...stylex.attrs(styles.entitySummary)}>
 				<span {...stylex.attrs(styles.entityName)}>{props.summary.title}</span>
-				<Show when={artistNames()}>
-					{(names) => (
-						<span {...stylex.attrs(styles.artistNames)}>{names()}</span>
-					)}
+				<Show when={props.summary.artists?.length}>
+					<span {...stylex.attrs(styles.artistNames)}>
+						<ArtistCredit
+							artists={props.summary.artists}
+							plain
+						/>
+					</span>
 				</Show>
 			</div>
 		</Link>

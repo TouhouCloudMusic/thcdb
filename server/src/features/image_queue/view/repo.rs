@@ -1,4 +1,4 @@
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use entity::relation::ImageQueueRelationExt;
 use entity::{image_queue, user};
 use infra_db::SeaOrmRepository;

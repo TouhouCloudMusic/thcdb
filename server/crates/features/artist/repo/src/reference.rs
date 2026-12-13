@@ -1,5 +1,6 @@
-use domain::shared::SimpleArtist;
 use sea_orm::DerivePartialModel;
+
+use crate::model::SimpleArtist;
 
 #[derive(DerivePartialModel)]
 #[sea_orm(entity = "entity::artist::Entity", from_query_result)]

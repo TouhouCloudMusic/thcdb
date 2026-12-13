@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/solid-query"
 import { createFileRoute, notFound } from "@tanstack/solid-router"
 import type { Discography, InitDiscography, ReleaseType } from "@thc/api"
 import { ArtistApi } from "@thc/api"
-import { ArtistQueryOption, CorrectionQueryOption } from "@thc/query"
+import { ArtistQueryOption } from "@thc/query"
 import { ObjExt } from "@thc/toolkit/data"
 import { Either, Option as O } from "effect"
 import { createMemo, createSignal, Show } from "solid-js"
@@ -11,6 +11,7 @@ import { createStore } from "solid-js/store"
 import { RELEASE_TYPES } from "~/domain/release"
 import type { ArtistCreditScope, ArtistCreditSort } from "~/hey-api"
 import {
+	entityCorrectionsOptions,
 	findManyCreditRolesSummaryOptions,
 	getArtistCreditsInfiniteOptions,
 } from "~/hey-api/@tanstack/solid-query.gen"
@@ -18,6 +19,7 @@ import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { createEntityVisit } from "~/state/visit"
 import { ArtistProfilePage } from "~/view/artist/profile"
+import { entityPath } from "~/view/correction/entityMap"
 
 const DISCOGRAPHY_PAGE_LIMIT = 10
 const CREDIT_PAGE_LIMIT = 10
@@ -38,7 +40,9 @@ export const Route = createFileRoute("/artist/$id/")({
 		const [data] = await Promise.all([
 			QUERY_CLIENT.ensureQueryData(ArtistQueryOption.findById(parsedId)),
 			QUERY_CLIENT.ensureQueryData(
-				CorrectionQueryOption.history("artist", parsedId),
+				entityCorrectionsOptions({
+					path: entityPath("Artist", parsedId),
+				}),
 			),
 		])
 		if (O.isNone(data)) {
@@ -60,9 +64,14 @@ function RouteComponent() {
 		"artist",
 		() => query.data && O.getOrUndefined(query.data)?.id,
 	)
-	const correctionHistoryQuery = useQuery(() =>
-		CorrectionQueryOption.history("artist", artistId()),
-	)
+	const correctionHistoryQuery = useQuery(() => ({
+		...entityCorrectionsOptions({
+			path: entityPath("Artist", artistId()),
+		}),
+		select: (response) => response.data,
+		reconcile: false,
+		throwOnError: true,
+	}))
 
 	const appearances = useInfiniteQuery(() =>
 		ArtistQueryOption.appearances(artistId()),

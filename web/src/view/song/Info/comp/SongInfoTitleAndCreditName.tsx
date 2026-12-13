@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 /* @refresh skip */
-import { Link } from "@tanstack/solid-router"
-import { createMemo, For, Match, Show, Switch } from "solid-js"
+import { createMemo, Show } from "solid-js"
 
 import { DropdownMenu } from "~/component/atomic"
+import { ArtistCredit } from "~/component/display/credit"
 import { infoStyles } from "~/style/primitives"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 import { assertContext } from "~/utils/solid/assertContext"
@@ -25,16 +25,14 @@ const styles = stylex.create({
 		color: colors.textTertiary,
 	},
 	values: {
-		display: "flex",
-		flexWrap: "wrap",
-		columnGap: px[16],
-		rowGap: px[4],
-	},
-	artist: {
+		whiteSpace: "pre-wrap",
 		fontSize: fontSizes.lg,
 		lineHeight: lineHeights.lg,
 		fontWeight: 300,
 		color: colors.textSecondary,
+	},
+	artist: {
+		color: "inherit",
 		textUnderlineOffset: "4px",
 		transitionProperty: "all",
 		transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
@@ -79,30 +77,18 @@ export function SongInfoTitleAndCreditName() {
 				</Show>
 			</div>
 
-			<Switch>
-				{/* TODO: Credit name */}
-				<Match when={context.song.artists?.length}>
-					<div {...stylex.attrs(styles.section)}>
-						{/* TODO: use Info.Label */}
-						<div {...stylex.attrs(infoStyles.label)}>{t`Artist`}</div>
-						<ul {...stylex.attrs(styles.values)}>
-							<For each={context.song.artists}>
-								{(artist) => (
-									<li>
-										<Link
-											to="/artist/$id"
-											params={{ id: artist.id.toString() }}
-											{...stylex.attrs(styles.artist)}
-										>
-											{artist.name}
-										</Link>
-									</li>
-								)}
-							</For>
-						</ul>
+			<Show when={context.song.artists?.length}>
+				<div {...stylex.attrs(styles.section)}>
+					{/* TODO: use Info.Label */}
+					<div {...stylex.attrs(infoStyles.label)}>{t`Artist`}</div>
+					<div {...stylex.attrs(styles.values)}>
+						<ArtistCredit
+							artists={context.song.artists}
+							styles={styles.artist}
+						/>
 					</div>
-				</Match>
-			</Switch>
+				</div>
+			</Show>
 		</header>
 	)
 }

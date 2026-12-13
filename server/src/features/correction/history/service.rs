@@ -3,7 +3,7 @@ use infra_db::SeaOrmRepository;
 use super::model::CorrectionHistoryItem;
 use super::repo;
 use crate::features::correction::ReadError;
-use crate::infra::database::error::DatabaseResultExt;
+use crate::infra::database::error::{BrokenEntityReference, DatabaseResultExt};
 
 #[derive(Clone)]
 pub(super) struct Service {
@@ -34,26 +34,33 @@ impl Service {
 
         let correction_ids =
             corrections.iter().map(|model| model.id).collect::<Vec<_>>();
-        let revision_map =
-            repo::load_latest_revision_authors(&self.repo.conn, correction_ids)
-                .await
-                .db_context("find correction history revisions")?;
+        let submission_map = repo::load_latest_submission_authors(
+            &self.repo.conn,
+            correction_ids,
+        )
+        .await
+        .db_context("find correction history submissions")?;
 
         corrections
             .into_iter()
             .map(|correction| {
-                let revision =
-                    revision_map.get(&correction.id).ok_or_else(|| {
-                        ReadError::NotFound("Correction revision not found")
-                    })?;
+                let submission = submission_map
+                    .get(&correction.id)
+                    .ok_or(BrokenEntityReference {
+                        entity: "correction submission",
+                        id: correction.id,
+                    })
+                    .db_context(
+                        "resolve latest correction history submission",
+                    )?;
 
                 Ok(CorrectionHistoryItem {
                     id: correction.id,
                     r#type: correction.r#type,
                     created_at: correction.created_at,
                     handled_at: correction.handled_at,
-                    author: revision.author.clone(),
-                    description: revision.description.clone(),
+                    author: submission.author.clone(),
+                    description: submission.description.clone(),
                 })
             })
             .collect()

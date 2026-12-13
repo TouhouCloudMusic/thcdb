@@ -1,48 +1,13 @@
 use std::collections::BTreeSet;
 
-use entity::enums::{CorrectionUserType, EntityType};
+use entity::enums::EntityType;
 use entity::{
-    artist, correction_user, credit_role, event, label, release, song,
-    song_lyrics, tag, user,
+    artist, credit_role, event, label, release, song, song_lyrics, tag,
 };
-use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, JoinType, QueryFilter,
-    QuerySelect, RelationTrait,
-};
-use serde_json::{Map, Value};
-use user_core::UserSummary;
+use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
+use serde_json::Value;
 
 use crate::features::correction::CorrectionDiffEntry;
-use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
-
-pub async fn find_author(
-    conn: &impl ConnectionTrait,
-    correction_id: i32,
-) -> Result<UserSummary, DbErr> {
-    infra_db::trace("correction.find_author", async {
-        let Some((id, name)) = correction_user::Entity::find()
-            .select_only()
-            .column(user::Column::Id)
-            .column(user::Column::Name)
-            .join(JoinType::InnerJoin, correction_user::Relation::User.def())
-            .filter(correction_user::Column::CorrectionId.eq(correction_id))
-            .filter(
-                correction_user::Column::UserType
-                    .eq(CorrectionUserType::Author),
-            )
-            .into_tuple::<(i32, String)>()
-            .one(conn)
-            .await?
-        else {
-            return Err(DbErr::Custom(format!(
-                "Correction {correction_id} author not found"
-            )));
-        };
-
-        Ok(UserSummary { id, name })
-    })
-    .await
-}
 
 pub async fn find_entity_name(
     conn: &impl ConnectionTrait,
@@ -98,65 +63,6 @@ pub async fn find_entity_name(
         Ok(name)
     })
     .await
-}
-
-#[infra_db::observe("correction.snapshot_for_history")]
-pub async fn snapshots_for_history(
-    db: &impl ConnectionTrait,
-    entity_type: EntityType,
-    base_history_id: Option<i32>,
-    target_history_id: i32,
-) -> Result<(Value, Value), DatabaseError> {
-    let (base, target) = match entity_type {
-        EntityType::Release => release_repo::load_history_snapshots(
-            db,
-            base_history_id,
-            target_history_id,
-        )
-        .await
-        .db_context("load correction history snapshot")?,
-        EntityType::Song => song_repo::load_history_snapshots(
-            db,
-            base_history_id,
-            target_history_id,
-        )
-        .await
-        .db_context("load correction history snapshot")?,
-        _ => {
-            let load = async |id| {
-                match entity_type {
-                    EntityType::Artist => {
-                        artist_repo::load_history_snapshot(db, id).await
-                    }
-                    EntityType::Label => {
-                        label_repo::load_history_snapshot(db, id).await
-                    }
-                    EntityType::Tag => {
-                        tag_repo::load_history_snapshot(db, id).await
-                    }
-                    EntityType::Event => {
-                        event_repo::load_history_snapshot(db, id).await
-                    }
-                    EntityType::SongLyrics => {
-                        song_lyrics_repo::load_history_snapshot(db, id).await
-                    }
-                    EntityType::CreditRole => {
-                        credit_role_repo::load_history_snapshot(db, id).await
-                    }
-                    EntityType::Release | EntityType::Song => {
-                        unreachable!("these snapshots are loaded in batches")
-                    }
-                }
-                .db_context("load correction history snapshot")
-            };
-            let base = match base_history_id {
-                Some(id) => Some(load(id).await?),
-                None => None,
-            };
-            (base, load(target_history_id).await?)
-        }
-    };
-    Ok((base.unwrap_or_else(|| Value::Object(Map::new())), target))
 }
 
 pub fn diff_snapshots(
@@ -231,136 +137,79 @@ mod diff_tests {
 
 #[cfg(all(test, feature = "integration-test"))]
 mod tests {
-    use entity::enums::EntityType;
-    use entity::sea_orm_active_enums::{DatePrecision, ReleaseType};
-    use entity::{
-        credit_role, label, release_catalog_number_history,
-        release_credit_history, release_disc_history, release_history,
-        release_track_history, song_artist_history, song_history,
-    };
+    use anyhow::Context;
+    use domain::correction::{ApplyOutcome, SubmittedChanges};
+    use entity::enums::{DatePrecision, ReleaseType};
+    use entity::{credit_role, label};
     use googletest::assert_that;
-    use googletest::matchers::{elements_are, pat};
     use json_matcher::matches_json;
+    use release_repo::mutation::{
+        self, CatalogNumberInput, CreditInput, DiscInput, NewRelease,
+        TrackInput,
+    };
     use sea_orm::ActiveValue::{NotSet, Set};
-    use sea_orm::{ConnectionTrait, EntityTrait};
+    use sea_orm::EntityTrait;
     use serde_json::json;
 
-    use super::{CorrectionDiffEntry, diff_snapshots, snapshots_for_history};
+    use super::diff_snapshots;
     use crate::infra::integration_test::fixture::{MockArtist, MockSong};
     use crate::infra::integration_test::test_connection;
 
-    #[tokio::test]
-    async fn credit_role_comparisons_use_the_requested_base_or_an_empty_object()
-    -> anyhow::Result<()> {
-        use entity::credit_role_history;
-
-        let conn = test_connection().await?;
-        let tx = conn.begin().await?;
-        let insert = |name: &str| {
-            credit_role_history::Entity::insert(
-                credit_role_history::ActiveModel {
-                    name: Set(name.to_owned()),
-                    short_description: Set(String::new()),
-                    description: Set(String::new()),
-                    ..Default::default()
-                },
+    fn release() -> NewRelease {
+        NewRelease {
+            title: catalog_model::input::EntityIdent::try_new(
+                "Snapshot test release",
             )
-            .exec(&tx)
-        };
-        let old = insert("Old").await?.last_insert_id;
-        let new = insert("New").await?.last_insert_id;
-        let (empty, original) =
-            snapshots_for_history(&tx, EntityType::CreditRole, None, old)
-                .await?;
-        let (base, target) =
-            snapshots_for_history(&tx, EntityType::CreditRole, Some(old), new)
-                .await?;
-        assert_eq!(empty, json!({}));
-        assert_eq!(base, original);
-        assert_eq!(base["name"], "Old");
-        assert_eq!(target["name"], "New");
-        tx.rollback().await?;
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn song_snapshots_match_the_requested_base_and_target_versions()
-    -> anyhow::Result<()> {
-        let conn = test_connection().await?;
-        let tx = conn.begin().await?;
-        let insert_history = |title: &str| {
-            song_history::Entity::insert(song_history::ActiveModel {
-                id: NotSet,
-                title: Set(title.to_owned()),
-            })
-            .exec(&tx)
-        };
-        let older_id = insert_history("Older").await?.last_insert_id;
-        let newer_id = insert_history("Newer").await?.last_insert_id;
-        let artist = MockArtist::named("New artist").insert(&tx).await?;
-        song_artist_history::Entity::insert(song_artist_history::ActiveModel {
-            history_id: Set(newer_id),
-            artist_id: Set(artist.id),
-        })
-        .exec(&tx)
-        .await?;
-
-        let older = json!({
-            "title": "Older",
-            "artists": [],
-            "credits": [],
-            "localized_titles": [],
-            "languages": [],
-            "links": [],
-            "relations": [],
-        });
-        let mut newer = older.clone();
-        newer["title"] = json!("Newer");
-        newer["artists"] = json!([artist.id]);
-
-        for (base_id, target_id, expected_base, expected_target) in [
-            (Some(newer_id), older_id, &newer, &older),
-            (Some(newer_id), newer_id, &newer, &newer),
-            (None, newer_id, &json!({}), &newer),
-        ] {
-            let (base, target) = snapshots_for_history(
-                &tx,
-                EntityType::Song,
-                base_id,
-                target_id,
-            )
-            .await?;
-            assert_eq!((&base, &target), (expected_base, expected_target));
+            .expect("a short nonblank release title is valid"),
+            release_type: ReleaseType::Album,
+            release_date: None,
+            recording_date_start: None,
+            recording_date_end: None,
+            artists: Vec::new(),
+            catalog_nums: Vec::new(),
+            credits: Vec::new(),
+            discs: vec![DiscInput {
+                id: None,
+                name: None,
+            }],
+            events: Vec::new(),
+            localized_titles: Vec::new(),
+            links: Vec::new().into(),
+            tracks: Vec::new(),
         }
-
-        tx.rollback().await?;
-        Ok(())
     }
 
-    async fn insert_release_history(
-        conn: &impl ConnectionTrait,
-    ) -> anyhow::Result<i32> {
-        let history =
-            release_history::Entity::insert(release_history::ActiveModel {
-                id: NotSet,
-                title: Set("Snapshot test release".to_owned()),
-                release_type: Set(ReleaseType::Album),
-                release_date: Set(None),
-                release_date_precision: Set(DatePrecision::Day),
-                recording_date_start: Set(None),
-                recording_date_start_precision: Set(DatePrecision::Day),
-                recording_date_end: Set(None),
-                recording_date_end_precision: Set(DatePrecision::Day),
-            })
-            .exec_with_returning(conn)
-            .await?;
-
-        Ok(history.id)
+    async fn edit_release(
+        tx: &infra_db::DatabaseTransaction,
+        release: NewRelease,
+        edit: impl FnOnce(&mut mutation::Snapshot),
+    ) -> anyhow::Result<(serde_json::Value, serde_json::Value)> {
+        let id = mutation::create(tx, release).await?;
+        let mut proposed = mutation::Snapshot::load(tx, id)
+            .await?
+            .context("created release should have a snapshot")?;
+        let before = serde_json::to_value(&proposed)?;
+        edit(&mut proposed);
+        let changes = SubmittedChanges {
+            entity_id: id,
+            baseline_snapshot: before.clone(),
+            proposed_snapshot: serde_json::to_value(proposed)?,
+        };
+        assert_eq!(
+            release_repo::correction::apply(tx, changes)
+                .await
+                .map_err(anyhow::Error::from_boxed)?,
+            ApplyOutcome::Applied
+        );
+        let after = mutation::Snapshot::load(tx, id)
+            .await?
+            .context("updated release should have a snapshot")?;
+        Ok((before, serde_json::to_value(after)?))
     }
 
     #[tokio::test]
-    async fn track_references_are_preserved_in_snapshots() -> anyhow::Result<()>
-    {
+    async fn reordering_release_tracks_preserves_disc_references_and_appears_in_the_diff()
+    -> anyhow::Result<()> {
         let conn = test_connection().await?;
         let tx = conn.begin().await?;
         let artist = MockArtist::named("Snapshot credit artist")
@@ -376,57 +225,34 @@ mod tests {
         .await?;
         let song_a = MockSong::titled("Track A").insert(&tx).await?;
         let song_b = MockSong::titled("Track B").insert(&tx).await?;
-        let tracks = [(song_a.id, 0), (song_b.id, 1)];
-        let mut reordered_tracks = tracks;
-        reordered_tracks.reverse();
-        let before_history_id = insert_release_history(&tx).await?;
-        let after_history_id = insert_release_history(&tx).await?;
+        let mut release = release();
+        release.discs.resize(
+            257,
+            DiscInput {
+                id: None,
+                name: None,
+            },
+        );
+        release.tracks = [(song_a.id, 0), (song_b.id, 256)]
+            .map(|(song_id, disc_index)| TrackInput {
+                id: None,
+                song_id,
+                disc_index,
+                track_number: None,
+                display_title: None,
+                duration: None,
+                artists: Vec::new(),
+            })
+            .into();
+        release.credits.push(CreditInput {
+            artist_id: artist.id,
+            role_id: role.id,
+            on: Some(vec![0]).into(),
+        });
 
-        for (history_id, tracks) in [
-            (before_history_id, &tracks),
-            (after_history_id, &reordered_tracks),
-        ] {
-            let discs = release_disc_history::Entity::insert_many(
-                [None, None].map(|name| release_disc_history::ActiveModel {
-                    id: NotSet,
-                    history_id: Set(history_id),
-                    name: Set(name),
-                }),
-            )
-            .exec_with_returning_many(&tx)
-            .await?;
-            release_track_history::Entity::insert_many(tracks.iter().map(
-                |&(song_id, disc_index)| release_track_history::ActiveModel {
-                    id: NotSet,
-                    history_id: Set(history_id),
-                    song_id: Set(song_id),
-                    track_number: Set(None),
-                    display_title: Set(None),
-                    duration: Set(None),
-                    disc_history_id: Set(discs[disc_index].id),
-                },
-            ))
-            .exec(&tx)
-            .await?;
-            release_credit_history::Entity::insert(
-                release_credit_history::ActiveModel {
-                    id: NotSet,
-                    history_id: Set(history_id),
-                    artist_id: Set(artist.id),
-                    role_id: Set(role.id),
-                    on: Set(Some(vec![0])),
-                },
-            )
-            .exec(&tx)
-            .await?;
-        }
-
-        let (before, after) = snapshots_for_history(
-            &tx,
-            EntityType::Release,
-            Some(before_history_id),
-            after_history_id,
-        )
+        let (before, after) = edit_release(&tx, release, |proposed| {
+            proposed.tracks.reverse();
+        })
         .await?;
         let diff = diff_snapshots(&before, &after);
 
@@ -436,7 +262,7 @@ mod tests {
                 "credits": [{"on": [0]}],
                 "tracks": [
                     {"song_id": song_a.id, "disc_index": 0},
-                    {"song_id": song_b.id, "disc_index": 1},
+                    {"song_id": song_b.id, "disc_index": 256},
                 ],
             }),
         );
@@ -446,13 +272,9 @@ mod tests {
             json!([before["tracks"][1], before["tracks"][0]]);
         assert_eq!(after, expected_after);
 
-        assert_that!(
-            &diff,
-            elements_are![pat!(CorrectionDiffEntry {
-                path: "tracks",
-                before: &Some(before["tracks"].clone()),
-                after: &Some(after["tracks"].clone()),
-            })],
+        assert_eq!(
+            serde_json::to_value(diff)?,
+            json!([{"path": "tracks", "before": before["tracks"], "after": after["tracks"]}]),
         );
 
         tx.rollback().await?;
@@ -463,6 +285,7 @@ mod tests {
     async fn changing_only_a_catalog_number_label_appears_in_the_release_diff()
     -> anyhow::Result<()> {
         let conn = test_connection().await?;
+        let tx = conn.begin().await?;
         let label = label::Entity::insert(label::ActiveModel {
             id: NotSet,
             name: Set("Snapshot test label".to_owned()),
@@ -471,58 +294,30 @@ mod tests {
             dissolved_date: Set(None),
             dissolved_date_precision: Set(DatePrecision::Day),
         })
-        .exec_with_returning(&conn)
+        .exec_with_returning(&tx)
         .await?;
-        let before_history_id = insert_release_history(&conn).await?;
-        let after_history_id = insert_release_history(&conn).await?;
+        let mut release = release();
+        release.catalog_nums.push(CatalogNumberInput {
+            catalog_number: "CAT-001".to_owned(),
+            label_id: None,
+        });
 
-        release_catalog_number_history::Entity::insert(
-            release_catalog_number_history::ActiveModel {
-                id: NotSet,
-                history_id: Set(before_history_id),
-                catalog_number: Set("CAT-001".to_owned()),
-                label_id: Set(None),
-            },
-        )
-        .exec(&conn)
-        .await?;
-        release_catalog_number_history::Entity::insert(
-            release_catalog_number_history::ActiveModel {
-                id: NotSet,
-                history_id: Set(after_history_id),
-                catalog_number: Set("CAT-001".to_owned()),
-                label_id: Set(Some(label.id)),
-            },
-        )
-        .exec(&conn)
-        .await?;
-
-        let (before, after) = snapshots_for_history(
-            &conn,
-            EntityType::Release,
-            Some(before_history_id),
-            after_history_id,
-        )
+        let (before, after) = edit_release(&tx, release, |proposed| {
+            proposed.catalog_numbers[0].label_id = Some(label.id);
+        })
         .await?;
         let diff = diff_snapshots(&before, &after);
 
-        assert_eq!(diff.len(), 1);
-        assert_eq!(diff[0].path, "catalog_numbers");
         assert_eq!(
-            diff[0].before,
-            Some(json!([{
-                "catalog_number": "CAT-001",
-                "label_id": null,
-            }])),
-        );
-        assert_eq!(
-            diff[0].after,
-            Some(json!([{
-                "catalog_number": "CAT-001",
-                "label_id": label.id,
-            }])),
+            serde_json::to_value(diff)?,
+            json!([{
+                "path": "catalog_numbers",
+                "before": [{"catalog_number": "CAT-001", "label_id": null}],
+                "after": [{"catalog_number": "CAT-001", "label_id": label.id}],
+            }]),
         );
 
+        tx.rollback().await?;
         Ok(())
     }
 }

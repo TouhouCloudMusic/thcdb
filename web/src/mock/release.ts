@@ -2,7 +2,7 @@ import { faker } from "@faker-js/faker"
 import type { Release } from "@thc/api"
 
 import { RELEASE_TYPES } from "~/domain/release/constants"
-import type { NewRelease } from "~/domain/release/schema"
+import type { ReleaseInput } from "~/domain/release/schema"
 import type { ReleaseListItem } from "~/hey-api"
 
 const RELEASE_COVER_URL = "/img/cover/release/1.png"
@@ -49,16 +49,16 @@ export function createMockReleaseListItem(
 	}
 }
 
-export function createMockNewRelease(
+export function createMockReleaseInput(
 	id: number,
-	override?: Partial<NewRelease>,
-): NewRelease {
+	override?: Partial<ReleaseInput>,
+): ReleaseInput {
 	faker.seed(id)
 
 	return {
 		title: faker.music.album(),
 		release_type: faker.helpers.arrayElement(RELEASE_TYPES),
-		artists: [faker.number.int({ min: 1, max: 1000 })],
+		artists: [{ artist_id: faker.number.int({ min: 1, max: 1000 }) }],
 		release_date: undefined,
 		recording_date_start: undefined,
 		recording_date_end: undefined,

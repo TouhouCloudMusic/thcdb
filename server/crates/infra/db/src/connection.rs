@@ -11,6 +11,8 @@ use sea_orm::{
     QueryResult, Statement, TransactionTrait,
 };
 
+use crate::error::{DatabaseError, DatabaseResultExt};
+
 #[cfg(test)]
 mod tests;
 
@@ -103,6 +105,26 @@ impl<C: TransactionTrait + Sync> ObservedConnection<C> {
 }
 
 impl DatabaseConnection {
+    /// Runs all queries in the callback against one read-only snapshot.
+    pub async fn with_read_transaction<T, E>(
+        &self,
+        read: impl AsyncFnOnce(&DatabaseTransaction) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<DatabaseError>,
+    {
+        let tx = self
+            .begin_with_config(
+                Some(IsolationLevel::RepeatableRead),
+                Some(AccessMode::ReadOnly),
+            )
+            .await
+            .db_context("begin read transaction")?;
+        let result = read(&tx).await?;
+        tx.commit().await.db_context("commit read transaction")?;
+        Ok(result)
+    }
+
     pub async fn close(self) -> Result<(), DbErr> {
         self.inner.close().await
     }

@@ -2,14 +2,14 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { useQuery } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
-import { CorrectionQueryOption } from "@thc/query"
 
+import { entityCorrectionsOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
 import { link } from "~/style/link"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 import { CorrectionHistorySection } from "./CorrectionHistorySection"
-import { ENTITY_PAGE_ROUTE_MAP } from "./entityMap"
+import { entityDetailRoute, entityEditRoute, entityPath } from "./entityMap"
 import type { EntityDetailType } from "./entityMap"
 
 const styles = stylex.create({
@@ -56,22 +56,27 @@ type EntityCorrectionListPageProps = {
 
 export function EntityCorrectionListPage(props: EntityCorrectionListPageProps) {
 	const { t } = useLingui()
-	const detailRoute = () => ENTITY_PAGE_ROUTE_MAP[props.entityType].detail
-	const editRoute = () => ENTITY_PAGE_ROUTE_MAP[props.entityType].edit
+	const detailRoute = () => entityDetailRoute(props.entityType)
+	const editRoute = () => entityEditRoute(props.entityType)
 	const entityLabel = () =>
 		(
 			{
-				artist: t`Artist`,
-				label: t`Label`,
-				release: t`Release`,
-				song: t`Song`,
-				tag: t`Tag`,
-				event: t`Event`,
+				Artist: t`Artist`,
+				Label: t`Label`,
+				Release: t`Release`,
+				Song: t`Song`,
+				Tag: t`Tag`,
+				Event: t`Event`,
 			} satisfies Record<EntityDetailType, string>
 		)[props.entityType]
-	const historyQuery = useQuery(() =>
-		CorrectionQueryOption.history(props.entityType, props.entityId),
-	)
+	const historyQuery = useQuery(() => ({
+		...entityCorrectionsOptions({
+			path: entityPath(props.entityType, props.entityId),
+		}),
+		select: (response) => response.data,
+		reconcile: false,
+		throwOnError: true,
+	}))
 
 	return (
 		<PageLayout styles={styles.pageLayout}>

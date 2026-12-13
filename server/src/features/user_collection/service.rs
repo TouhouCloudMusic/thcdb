@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
-use domain::shared::{NonEmptyString, PageResponse};
+use domain::pagination::PageResponse;
+use domain::text::NonEmptyString;
 use entity::enums::EntityType;
 use entity::{
     user_collection as user_collection_entity,

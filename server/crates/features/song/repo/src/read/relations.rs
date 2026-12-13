@@ -1,33 +1,53 @@
 use std::collections::HashMap;
 
-use domain::shared::{DatePrecision, DateWithPrecision, SimpleArtist};
+use artist_repo::model::CreditedArtist;
+use catalog_model::diagnostics::warn_invalid_ident;
+use domain::date::{DatePrecision, DateWithPrecision};
 use entity::enums::SongRelationType;
-use entity::{
-    artist, release, release_track, song, song_artist, song_relation,
-    song_relation_history,
+use entity::{release, release_track, song};
+use infra_db::DatabaseTransaction;
+use infra_db::error::{
+    BrokenEntityReference, DatabaseError, DatabaseFailure, DatabaseResultExt,
 };
-use futures_util::FutureExt;
-use infra_db::error::{DatabaseError, DatabaseResultExt};
 use itertools::Itertools;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityTrait, FromQueryResult, JoinType,
-    QueryFilter, QueryOrder, QuerySelect, RelationTrait,
+    ColumnTrait, EntityTrait, FromQueryResult, JoinType, QueryFilter,
+    QueryOrder, QuerySelect, RelationTrait,
 };
 use sea_query::NullOrdering;
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::load_artists;
 use super::releases::{
     SongRelease, load_release_cover_art_urls, load_release_track_positions,
 };
-use crate::write::SongRelationDirection;
+use crate::correction::{Relation, load_relations};
+use crate::mutation::{NewSongRelation, SongRelationDirection};
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct SongRelationSummary {
     pub id: i32,
     pub title: String,
-    pub artists: Vec<SimpleArtist>,
+    pub artists: Vec<CreditedArtist>,
     pub release: Option<SongRelease>,
+}
+
+impl SongRelationSummary {
+    fn from_storage(
+        id: i32,
+        title: String,
+        artists: Vec<CreditedArtist>,
+        release: Option<SongRelease>,
+    ) -> Self {
+        warn_invalid_ident("song", id, "title", &title);
+        Self {
+            id,
+            title,
+            artists,
+            release,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -37,6 +57,31 @@ pub struct SongRelation {
     #[serde(rename = "type")]
     pub r#type: SongRelationType,
     pub description: String,
+}
+
+impl SongRelation {
+    fn resolve(
+        NewSongRelation {
+            related_song_id,
+            direction,
+            relation_type,
+            description,
+        }: NewSongRelation,
+        songs: &HashMap<i32, SongRelationSummary>,
+    ) -> Result<Self, BrokenEntityReference> {
+        let song = songs.get(&related_song_id).cloned().ok_or(
+            BrokenEntityReference {
+                entity: "song",
+                id: related_song_id,
+            },
+        )?;
+        Ok(Self {
+            song,
+            direction,
+            r#type: relation_type,
+            description,
+        })
+    }
 }
 
 #[derive(FromQueryResult)]
@@ -51,7 +96,7 @@ struct RelationReleaseRow {
 #[infra_db::observe("song.load_relation_releases")]
 async fn load_relation_releases(
     song_ids: &[i32],
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
 ) -> Result<HashMap<i32, SongRelease>, DatabaseError> {
     let releases = release_track::Entity::find()
         .select_only()
@@ -79,10 +124,9 @@ async fn load_relation_releases(
         .map(|release| release.id)
         .unique()
         .collect::<Vec<_>>();
-    let (cover_art_urls, mut track_positions) = tokio::try_join!(
-        load_release_cover_art_urls(&release_ids, db),
-        load_release_track_positions(song_ids, &release_ids, db),
-    )?;
+    let cover_art_urls = load_release_cover_art_urls(&release_ids, db).await?;
+    let mut track_positions =
+        load_release_track_positions(song_ids, &release_ids, db).await?;
 
     Ok(releases
         .into_iter()
@@ -98,7 +142,7 @@ async fn load_relation_releases(
                     ),
                     track_positions: track_positions
                         .remove(&(release.song_id, release.id))
-                        .unwrap_or_default(),
+                        .expect("each release loaded through a song track should have a track position"),
                     cover_art_url: cover_art_urls.get(&release.id).cloned(),
                 },
             )
@@ -108,168 +152,83 @@ async fn load_relation_releases(
 
 #[infra_db::observe("song.load_relation_summaries")]
 async fn load_relation_summaries(
-    song_ids: &[i32],
-    db: &impl ConnectionTrait,
+    song_ids: impl Iterator<Item = i32>,
+    db: &DatabaseTransaction,
 ) -> Result<HashMap<i32, SongRelationSummary>, DatabaseError> {
-    let (songs, artist_rows, mut releases) = tokio::try_join!(
-        song::Entity::find()
-            .select_only()
-            .column(song::Column::Id)
-            .column(song::Column::Title)
-            .filter(song::Column::Id.is_in(song_ids.iter().copied()))
-            .into_tuple::<(i32, String)>()
-            .all(db)
-            .map(|result| result.db_context("load related songs")),
-        song_artist::Entity::find()
-            .select_only()
-            .column(song_artist::Column::SongId)
-            .column(artist::Column::Id)
-            .column(artist::Column::Name)
-            .join(JoinType::InnerJoin, song_artist::Relation::Artist.def())
-            .filter(
-                song_artist::Column::SongId.is_in(song_ids.iter().copied()),
-            )
-            .order_by_asc(song_artist::Column::ArtistId)
-            .into_tuple::<(i32, i32, String)>()
-            .all(db)
-            .map(|result| result.db_context("load related song artists")),
-        load_relation_releases(song_ids, db),
-    )
-    .db_context("load related song summaries")?;
-
-    let mut artists = HashMap::<_, Vec<_>>::new();
-    for (song_id, id, name) in artist_rows {
-        artists
-            .entry(song_id)
-            .or_default()
-            .push(SimpleArtist { id, name });
+    let song_ids = song_ids.unique().collect_vec();
+    if song_ids.is_empty() {
+        return Ok(HashMap::new());
     }
+
+    let songs = song::Entity::find()
+        .select_only()
+        .column(song::Column::Id)
+        .column(song::Column::Title)
+        .filter(song::Column::Id.is_in(song_ids.iter().copied()))
+        .into_tuple::<(i32, String)>()
+        .all(db)
+        .await
+        .db_context("load related songs")?;
+
+    let mut artists = load_artists(&song_ids, db)
+        .await
+        .db_context("load related song artists")?;
+    let mut releases = load_relation_releases(&song_ids, db).await?;
+
     Ok(songs
         .into_iter()
         .map(|(id, title)| {
-            (
-                id,
-                SongRelationSummary {
-                    id,
-                    title,
-                    artists: artists.remove(&id).unwrap_or_default(),
-                    release: releases.remove(&id),
-                },
-            )
+            let artists = artists.remove(&id).unwrap_or_default();
+            let release = releases.remove(&id);
+            let summary =
+                SongRelationSummary::from_storage(id, title, artists, release);
+            (id, summary)
         })
         .collect())
-}
-
-fn build_song_relations(
-    song_id: i32,
-    relations: Vec<song_relation::Model>,
-    related_song_map: &HashMap<i32, SongRelationSummary>,
-) -> Vec<SongRelation> {
-    relations
-        .into_iter()
-        .filter_map(|relation| {
-            let (related_song_id, direction) = if relation.source_id == song_id
-            {
-                (relation.derived_id, SongRelationDirection::Source)
-            } else {
-                (relation.source_id, SongRelationDirection::Derived)
-            };
-            let song = related_song_map.get(&related_song_id).cloned()?;
-            Some(SongRelation {
-                song,
-                direction,
-                r#type: relation.relation_type,
-                description: relation.description,
-            })
-        })
-        .collect()
 }
 
 #[infra_db::observe("song.load_song_relations")]
 pub async fn load_song_relations(
     song_id: i32,
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
 ) -> Result<Vec<SongRelation>, DatabaseError> {
-    let relations = song_relation::Entity::find()
-        .filter(
-            song_relation::Column::SourceId
-                .eq(song_id)
-                .or(song_relation::Column::DerivedId.eq(song_id)),
-        )
-        .order_by_asc(song_relation::Column::SourceId)
-        .order_by_asc(song_relation::Column::DerivedId)
-        .order_by_asc(song_relation::Column::RelationType)
-        .all(db)
+    let relations = load_relations(db, song_id)
         .await
         .db_context("load song relation rows")?;
-
-    if relations.is_empty() {
-        return Ok(vec![]);
-    }
-
-    let related_song_ids = relations
-        .iter()
+    let relations = relations
+        .into_iter()
         .map(|relation| {
-            if relation.source_id == song_id {
-                relation.derived_id
-            } else {
-                relation.source_id
-            }
+            relation.relative_to(song_id)
+                .expect("each stored relation selected by song ID should match exactly one endpoint")
         })
         .collect::<Vec<_>>();
-
-    let related_song_map =
-        load_relation_summaries(&related_song_ids, db).await?;
-
-    Ok(build_song_relations(song_id, relations, &related_song_map))
+    let song_ids = relations.iter().map(|relation| relation.related_song_id);
+    let songs = load_relation_summaries(song_ids, db).await?;
+    Ok(relations
+        .into_iter()
+        .map(|relation| {
+            SongRelation::resolve(relation, &songs)
+                .expect("each stored relation should reference a loaded song")
+        })
+        .collect())
 }
 
 #[infra_db::observe("song.load_snapshot_relations")]
 pub async fn load_snapshot_relations(
     song_id: i32,
-    relations: Vec<song_relation_history::Model>,
-    db: &impl ConnectionTrait,
+    relations: Vec<Relation>,
+    db: &DatabaseTransaction,
 ) -> Result<Vec<SongRelation>, DatabaseError> {
-    if relations.is_empty() {
-        return Ok(vec![]);
-    }
+    let relations = relations
+        .into_iter()
+        .map(|relation| relation.relative_to(song_id))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(DatabaseFailure::broken_reference)?;
+    let song_ids = relations.iter().map(|relation| relation.related_song_id);
+    let songs = load_relation_summaries(song_ids, db).await?;
 
-    let related_song_ids = relations
-        .iter()
-        .filter_map(|relation| {
-            if relation.source_id == song_id {
-                Some(relation.derived_id)
-            } else if relation.derived_id == song_id {
-                Some(relation.source_id)
-            } else {
-                None
-            }
-        })
-        .collect::<Vec<_>>();
-    if related_song_ids.is_empty() {
-        return Ok(vec![]);
-    }
-
-    let related_song_map =
-        load_relation_summaries(&related_song_ids, db).await?;
     Ok(relations
         .into_iter()
-        .filter_map(|relation| {
-            let (related_song_id, direction) = if relation.source_id == song_id
-            {
-                (relation.derived_id, SongRelationDirection::Source)
-            } else if relation.derived_id == song_id {
-                (relation.source_id, SongRelationDirection::Derived)
-            } else {
-                return None;
-            };
-            let song = related_song_map.get(&related_song_id).cloned()?;
-            Some(SongRelation {
-                song,
-                direction,
-                r#type: relation.relation_type,
-                description: relation.description,
-            })
-        })
-        .collect())
+        .map(|relation| SongRelation::resolve(relation, &songs))
+        .collect::<Result<_, _>>()?)
 }

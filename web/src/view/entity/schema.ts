@@ -1,5 +1,6 @@
 import * as v from "valibot"
 
+import { ArtistCredit, UniqueArtists } from "~/domain/shared/artistCredit"
 import { EntityId, NewLocalizedName } from "~/domain/shared/schema"
 import type {
 	CreditRoleRef,
@@ -14,11 +15,27 @@ import {
 	vSongRef,
 } from "~/hey-api/valibot.gen"
 
+export const StoredLinks = v.array(v.string())
+
 interface Artist extends SimpleArtist {
 	id: SimpleArtist["id"]
 }
 const artist = v.object({ ...vSimpleArtist.entries, id: EntityId })
 export const ArtistReference = v.custom<Artist>((value) => v.is(artist, value))
+
+const selectedArtist = v.pipe(
+	v.object({
+		...artist.entries,
+		credit_name: ArtistCredit.entries.credit_name,
+		join_phrase: ArtistCredit.entries.join_phrase,
+	}),
+	v.transform(({ id, credit_name, join_phrase }): ArtistCredit => ({
+		artist_id: id,
+		credit_name,
+		join_phrase,
+	})),
+)
+export const SelectedArtists = v.pipe(v.array(selectedArtist), UniqueArtists)
 
 interface CreditRole extends CreditRoleRef {
 	id: CreditRoleRef["id"]

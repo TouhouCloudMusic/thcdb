@@ -1,102 +1,119 @@
 use std::collections::HashMap;
 
+use artist_repo::model::CreditedArtist;
+use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
+use catalog_model::read::LocalizedTitle;
 use domain::credit_role::CreditRoleRef;
-use domain::shared::{
-    DateWithPrecision, Language, LocalizedTitle, SimpleLabel,
-};
+use domain::date::DateWithPrecision;
+use domain::language::Language;
 use entity::release;
-use itertools::Itertools;
+use infra_db::error::{BrokenEntityReference, DatabaseFailure};
 
 use super::{
     CatalogNumber, RelatedEntities, Release, ReleaseArtist, ReleaseCredit,
     ReleaseDisc, ReleaseTrack, SongRef,
 };
+use crate::detail::SimpleLabel;
 
 #[cfg(test)]
 mod tests;
 
-pub(super) fn conv_to_domain_model(
-    release_model: &release::Model,
-    related: &RelatedEntities<'_>,
-    index: usize,
-) -> Release {
-    Release {
-        id: release_model.id,
-        title: release_model.title.clone(),
-        release_type: release_model.release_type,
-        release_date: DateWithPrecision::from_option(
-            release_model.release_date,
-            release_model.release_date_precision,
-        ),
-        recording_date_start: DateWithPrecision::from_option(
-            release_model.recording_date_start,
-            release_model.recording_date_start_precision,
-        ),
-        recording_date_end: DateWithPrecision::from_option(
-            release_model.recording_date_end,
-            release_model.recording_date_end_precision,
-        ),
-        artists: conv_artists(
-            related.artists[index].iter().map(|a| a.artist_id),
-            &related.artists_by_id,
-        ),
-        catalog_nums: conv_catalog_numbers(
-            &related.catalog_numbers[index],
-            &related.labels,
-        ),
-        localized_titles: conv_localized_titles(
-            &related.localized_titles[index],
-            related.languages,
-        ),
-        links: related.links[index]
+impl Release {
+    pub(super) fn from_storage(
+        release_model: &release::Model,
+        related: &RelatedEntities<'_>,
+        index: usize,
+    ) -> Result<Self, DatabaseFailure> {
+        warn_invalid_ident(
+            "release",
+            release_model.id,
+            "title",
+            &release_model.title,
+        );
+        let links = related.links[index]
             .iter()
-            .map(|link| link.url.clone())
-            .collect(),
-        discs: conv_discs(&related.discs[index]),
-        tracks: conv_tracks(
-            &related.tracks[index],
-            &related.track_songs,
-            &related.track_artists,
-            &related.artists_by_id,
-        ),
-        credits: conv_credits(
-            &related.credits[index],
-            &related.artists_by_id,
-            &related.credit_roles,
-        ),
-        events: related.events[index]
-            .iter()
-            .filter_map(|event| related.events_by_id.get(&event.event_id))
-            .cloned()
-            .collect(),
-        cover_art_url: related.cover_arts[index]
-            .clone()
-            .map(|image| image.object_key),
-    }
-}
+            .enumerate()
+            .map(|(index, link)| {
+                warn_invalid_link(
+                    "release",
+                    release_model.id,
+                    index,
+                    &link.url,
+                );
+                link.url.clone()
+            })
+            .collect();
 
-fn conv_artists(
-    ids: impl Iterator<Item = i32>,
-    artists: &HashMap<i32, ReleaseArtist>,
-) -> Vec<ReleaseArtist> {
-    ids.filter_map(|id| artists.get(&id)).cloned().collect()
+        Ok(Self {
+            id: release_model.id,
+            title: release_model.title.clone(),
+            release_type: release_model.release_type,
+            release_date: DateWithPrecision::from_option(
+                release_model.release_date,
+                release_model.release_date_precision,
+            ),
+            recording_date_start: DateWithPrecision::from_option(
+                release_model.recording_date_start,
+                release_model.recording_date_start_precision,
+            ),
+            recording_date_end: DateWithPrecision::from_option(
+                release_model.recording_date_end,
+                release_model.recording_date_end_precision,
+            ),
+            artists: related
+                .artists
+                .get(&release_model.id)
+                .cloned()
+                .unwrap_or_default(),
+            catalog_nums: conv_catalog_numbers(
+                &related.catalog_numbers[index],
+                &related.labels,
+            ),
+            localized_titles: conv_localized_titles(
+                &related.localized_titles[index],
+                related.languages,
+            )?,
+            links,
+            discs: conv_discs(&related.discs[index]),
+            tracks: conv_tracks(
+                &related.tracks[index],
+                &related.track_songs,
+                &related.track_artists,
+            ),
+            credits: conv_credits(
+                &related.credits[index],
+                &related.credit_artists,
+                &related.credit_roles,
+            ),
+            events: related
+                .events
+                .get(&release_model.id)
+                .cloned()
+                .unwrap_or_default(),
+            cover_art_url: related
+                .cover_art_urls
+                .get(&release_model.id)
+                .cloned(),
+        })
+    }
 }
 
 fn conv_catalog_numbers(
     catalog_nums: &[entity::release_catalog_number::Model],
-    labels: &[entity::label::Model],
+    labels: &HashMap<i32, entity::label::Model>,
 ) -> Vec<CatalogNumber> {
     catalog_nums
         .iter()
         .map(|cn| {
-            let label = cn
-                .label_id
-                .and_then(|id| labels.iter().find(|l| l.id == id))
-                .map(|l| SimpleLabel {
-                    id: l.id,
-                    name: l.name.clone(),
-                });
-
+            let label = cn.label_id.map(|id| {
+                let label = labels.get(&id).expect(
+                    "each label referenced by a catalog number should be loaded",
+                );
+                SimpleLabel {
+                    id,
+                    name: label.name.clone(),
+                }
+            });
             CatalogNumber {
                 catalog_number: cn.catalog_number.clone(),
                 label,
@@ -108,44 +125,47 @@ fn conv_catalog_numbers(
 fn conv_localized_titles(
     loc_titles: &[entity::release_localized_title::Model],
     languages: &HashMap<i32, Language>,
-) -> Vec<LocalizedTitle> {
+) -> Result<Vec<LocalizedTitle>, BrokenEntityReference> {
     loc_titles
         .iter()
         .map(|lt| {
             let language = languages
                 .get(&lt.language_id)
-                .unwrap_or_else(|| {
-                    panic!("Language with id {} not found", lt.language_id)
-                })
+                .ok_or(BrokenEntityReference {
+                    entity: "language",
+                    id: lt.language_id,
+                })?
                 .clone();
 
-            LocalizedTitle {
+            warn_invalid_ident(
+                "release",
+                lt.release_id,
+                "localized_title",
+                &lt.title,
+            );
+            Ok(LocalizedTitle {
                 language,
                 title: lt.title.clone(),
-            }
+            })
         })
         .collect()
 }
 
 fn conv_credits(
     credits: &[entity::release_credit::Model],
-    artists_by_id: &HashMap<i32, ReleaseArtist>,
-    credit_roles: &[entity::credit_role::Model],
+    credit_artists: &HashMap<i32, ReleaseArtist>,
+    credit_roles: &HashMap<i32, entity::credit_role::Model>,
 ) -> Vec<ReleaseCredit> {
     credits
         .iter()
         .map(|credit| {
-            let artist =
-                artists_by_id.get(&credit.artist_id).unwrap_or_else(|| {
-                    panic!("Artist with id {} not found", credit.artist_id)
-                });
+            let artist = credit_artists.get(&credit.artist_id).expect(
+                "each artist referenced by a release credit should be loaded",
+            );
 
-            let role = credit_roles
-                .iter()
-                .find(|r| r.id == credit.role_id)
-                .unwrap_or_else(|| {
-                    panic!("Role with id {} not found", credit.role_id)
-                });
+            let role = credit_roles.get(&credit.role_id).expect(
+                "each role referenced by a release credit should be loaded",
+            );
 
             ReleaseCredit {
                 artist: artist.clone(),
@@ -162,15 +182,14 @@ fn conv_credits(
 fn conv_tracks(
     tracks: &[entity::release_track::Model],
     songs: &HashMap<i32, SongRef>,
-    track_artists: &HashMap<i32, Vec<i32>>,
-    artists_by_id: &HashMap<i32, ReleaseArtist>,
+    track_artists: &HashMap<i32, Vec<CreditedArtist>>,
 ) -> Vec<ReleaseTrack> {
     tracks
         .iter()
         .map(|track| {
-            let song = songs
-                .get(&track.song_id)
-                .expect("Song should exist for track");
+            let song = songs.get(&track.song_id).expect(
+                "each song referenced by a release track should be loaded",
+            );
 
             ReleaseTrack {
                 id: track.id,
@@ -179,10 +198,10 @@ fn conv_tracks(
                 display_title: track.display_title.clone(),
                 duration: track.duration,
                 song: song.clone(),
-                artists: conv_artists(
-                    track_artists.get(&track.id).into_iter().flatten().copied(),
-                    artists_by_id,
-                ),
+                artists: track_artists
+                    .get(&track.id)
+                    .cloned()
+                    .unwrap_or_default(),
             }
         })
         .collect()
@@ -191,7 +210,6 @@ fn conv_tracks(
 fn conv_discs(discs: &[entity::release_disc::Model]) -> Vec<ReleaseDisc> {
     discs
         .iter()
-        .sorted_by_key(|disc| disc.id)
         .map(|disc| ReleaseDisc {
             id: disc.id,
             name: disc.name.clone(),

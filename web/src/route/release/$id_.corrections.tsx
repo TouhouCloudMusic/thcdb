@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/solid-query"
 import { createFileRoute, notFound } from "@tanstack/solid-router"
-import { CorrectionQueryOption } from "@thc/query"
 import { Show } from "solid-js"
 
-import { findReleaseByIdOptions } from "~/hey-api/@tanstack/solid-query.gen"
+import {
+	entityCorrectionsOptions,
+	findReleaseByIdOptions,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { ReleaseCorrectionHistoryPage } from "~/view/correction/ReleaseCorrectionHistoryPage"
+import { entityPath } from "~/view/correction/entityMap"
 
 export const Route = createFileRoute("/release/$id_/corrections")({
 	component: RouteComponent,
@@ -20,7 +23,9 @@ export const Route = createFileRoute("/release/$id_/corrections")({
 		}
 
 		await QUERY_CLIENT.ensureQueryData(
-			CorrectionQueryOption.history("release", parsedId),
+			entityCorrectionsOptions({
+				path: entityPath("Release", parsedId),
+			}),
 		)
 
 		return data
@@ -35,9 +40,14 @@ function RouteComponent() {
 		...findReleaseByIdOptions({ path: { id: releaseId() } }),
 		throwOnError: true,
 	}))
-	const historyQuery = useQuery(() =>
-		CorrectionQueryOption.history("release", releaseId()),
-	)
+	const historyQuery = useQuery(() => ({
+		...entityCorrectionsOptions({
+			path: entityPath("Release", releaseId()),
+		}),
+		select: (response) => response.data,
+		reconcile: false,
+		throwOnError: true,
+	}))
 
 	return (
 		<Show when={query.data?.data}>

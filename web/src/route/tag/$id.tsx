@@ -11,6 +11,7 @@ import {
 } from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
+import { entityPath } from "~/view/correction/entityMap"
 import { TagInfoPage } from "~/view/tag/Info"
 import type { TagEntitySort } from "~/view/tag/Info"
 
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/tag/$id")({
 			),
 			QUERY_CLIENT.ensureQueryData(
 				entityCorrectionsOptions({
-					path: { entity_type: "tag", id: parsedId },
+					path: entityPath("Tag", parsedId),
 				}),
 			),
 		])
@@ -43,7 +44,7 @@ function RouteComponent() {
 	const query = useQuery(() => findTagByIdOptions({ path: { id: tagId() } }))
 	const correctionHistoryQuery = useQuery(() =>
 		entityCorrectionsOptions({
-			path: { entity_type: "tag", id: tagId() },
+			path: entityPath("Tag", tagId()),
 		}),
 	)
 

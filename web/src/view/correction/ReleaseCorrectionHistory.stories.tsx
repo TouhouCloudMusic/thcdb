@@ -8,13 +8,8 @@ import {
 	Link,
 	RouterProvider,
 } from "@tanstack/solid-router"
-import type {
-	CorrectionDetail,
-	CorrectionDiff,
-	CorrectionHistoryItem,
-} from "@thc/api"
 import { ArrowLeftIcon } from "@thc/icons/radix"
-import { CorrectionQueryOption } from "@thc/query"
+import type { ArrayElement } from "@thc/toolkit/types"
 import {
 	createRenderEffect,
 	lazy,
@@ -26,6 +21,16 @@ import {
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
 import { controlIconStyles } from "~/component/atomic/controlSpacing"
+import type {
+	CorrectionDetail,
+	CorrectionDiff,
+	CorrectionHistoryItem,
+} from "~/hey-api"
+import {
+	compareCorrectionsOptions,
+	entityCorrectionsOptions,
+	getCorrectionOptions,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
 import { Route as CorrectionRoute } from "~/route/correction/$id"
 import { withStoryApi } from "~/storybook/api"
@@ -38,15 +43,17 @@ import { withStoryState } from "~/utils/adapter/storybook-state"
 import { CorrectionDetailPage } from "./Detail"
 import { EntityCorrectionListPage } from "./EntityCorrectionListPage"
 import { ReleaseCorrectionHistoryPage } from "./ReleaseCorrectionHistoryPage"
+import { entityPath } from "./entityMap"
 
 const ScootchInspector = lazy(async () => {
 	const { ScootchPreview } = await import("~/storybook/ScootchPreview")
 	return { default: ScootchPreview }
 })
 
-const history: CorrectionHistoryItem[] = [
+const history: (CorrectionHistoryItem & { submission_id: number })[] = [
 	{
 		id: 104,
+		submission_id: 5012,
 		type: "Update",
 		created_at: "2025-12-29T09:12:00+08:00",
 		handled_at: "2025-12-29T10:03:00+08:00",
@@ -56,6 +63,7 @@ const history: CorrectionHistoryItem[] = [
 	},
 	{
 		id: 98,
+		submission_id: 4977,
 		type: "Update",
 		created_at: "2025-12-12T16:45:00+08:00",
 		handled_at: "2025-12-14T11:03:00+08:00",
@@ -65,6 +73,7 @@ const history: CorrectionHistoryItem[] = [
 	},
 	{
 		id: 90,
+		submission_id: 4890,
 		type: "Update",
 		created_at: "2025-11-14T15:37:00+08:00",
 		handled_at: "2025-11-16T08:30:00+08:00",
@@ -74,6 +83,7 @@ const history: CorrectionHistoryItem[] = [
 	},
 	{
 		id: 82,
+		submission_id: 4831,
 		type: "Create",
 		created_at: "2025-11-02T10:18:00+08:00",
 		handled_at: "2025-11-05T08:30:00+08:00",
@@ -171,24 +181,25 @@ const releaseChanges: Record<number, CorrectionDiff["changes"]> = {
 	],
 }
 
+function changesForCorrection(id: number) {
+	const changes = releaseChanges[id]
+	if (!changes) {
+		throw new Error(`Missing release diff fixture for correction ${id}`)
+	}
+	return changes
+}
+
 function releaseDiff(
-	baseId: number | undefined,
-	targetId: number,
+	base: ArrayElement<typeof history>,
+	target: ArrayElement<typeof history>,
 ): CorrectionDiff {
-	const targetIndex = history.findIndex((item) => item.id === targetId)
-	const baseIndex =
-		baseId === undefined
-			? history.length
-			: history.findIndex((item) => item.id === baseId)
+	const targetIndex = history.indexOf(target)
+	const baseIndex = history.indexOf(base)
 	const changes = new Map<string, CorrectionDiff["changes"][number]>()
 	for (const item of history
 		.slice(Math.min(targetIndex, baseIndex), Math.max(targetIndex, baseIndex))
 		.toReversed()) {
-		const itemChanges = releaseChanges[item.id]
-		if (!itemChanges) {
-			throw new Error(`Missing release diff fixture for correction ${item.id}`)
-		}
-		for (const change of itemChanges) {
+		for (const change of changesForCorrection(item.id)) {
 			const existing = changes.get(change.path)
 			changes.set(change.path, {
 				...change,
@@ -199,10 +210,10 @@ function releaseDiff(
 	return {
 		entity_id: CRADLE_RELEASE.id,
 		entity_type: "Release",
-		base_correction_id: baseId,
-		base_history_id: baseId,
-		target_correction_id: targetId,
-		target_history_id: targetId,
+		base_correction_id: base.id,
+		base_submission_id: base.submission_id,
+		target_correction_id: target.id,
+		target_submission_id: target.submission_id,
 		changes: Array.from(changes.values(), (change) =>
 			baseIndex < targetIndex
 				? { ...change, before: change.after, after: change.before }
@@ -265,8 +276,10 @@ function CurrentHistory(props: HistoryArgs) {
 	})
 	createRenderEffect(() => {
 		queryClient.setQueryData(
-			CorrectionQueryOption.history("release", CRADLE_RELEASE.id).queryKey,
-			historyDatasets[props.dataset],
+			entityCorrectionsOptions({
+				path: entityPath("Release", CRADLE_RELEASE.id),
+			}).queryKey,
+			{ status: "Ok", data: historyDatasets[props.dataset] },
 		)
 	})
 
@@ -274,7 +287,7 @@ function CurrentHistory(props: HistoryArgs) {
 		<>
 			<QueryClientProvider client={queryClient}>
 				<EntityCorrectionListPage
-					entityType="release"
+					entityType="Release"
 					entityId={CRADLE_RELEASE.id}
 					entityName={CRADLE_RELEASE.title}
 				/>
@@ -301,31 +314,42 @@ function RedesignHistory(props: HistoryArgs) {
 	createRenderEffect(() => {
 		const entries = items()
 		queryClient.setQueryData(
-			CorrectionQueryOption.history("release", CRADLE_RELEASE.id).queryKey,
-			entries,
+			entityCorrectionsOptions({
+				path: entityPath("Release", CRADLE_RELEASE.id),
+			}).queryKey,
+			{ status: "Ok", data: entries },
 		)
-		for (const [index, item] of history.entries()) {
+		for (const item of history) {
+			const { author } = entries.find((entry) => entry.id === item.id) ?? item
 			const detail: CorrectionDetail = {
-				...(entries.find((entry) => entry.id === item.id) ?? item),
+				id: item.id,
+				type: item.type,
+				created_at: item.created_at,
+				handled_at: item.handled_at,
 				status: "Approved",
+				users: [
+					{ ...author, role: "Author" },
+					{ ...author, role: "Moderator" },
+				],
+				latest_submission_id: item.submission_id,
+				review: null,
+				proposed_changes: changesForCorrection(item.id),
 				entity_id: CRADLE_RELEASE.id,
 				entity_type: "Release",
 				entity_name: CRADLE_RELEASE.title,
 				comments: { items: [], next_cursor: null, active_count: 0 },
 			}
 			queryClient.setQueryData(
-				CorrectionQueryOption.detail(item.id).queryKey,
-				detail,
-			)
-			queryClient.setQueryData(
-				CorrectionQueryOption.diff(item.id).queryKey,
-				releaseDiff(history[index + 1]?.id, item.id),
+				getCorrectionOptions({ path: { id: item.id } }).queryKey,
+				{ status: "Ok", data: detail },
 			)
 			for (const base of history) {
 				if (base.id === item.id) continue
 				queryClient.setQueryData(
-					CorrectionQueryOption.compare(base.id, item.id).queryKey,
-					releaseDiff(base.id, item.id),
+					compareCorrectionsOptions({
+						path: { id1: base.id, id2: item.id },
+					}).queryKey,
+					{ status: "Ok", data: releaseDiff(base, item) },
 				)
 			}
 		}

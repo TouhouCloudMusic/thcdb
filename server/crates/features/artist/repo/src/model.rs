@@ -1,38 +1,73 @@
+pub(crate) mod membership;
+
+use catalog_model::diagnostics::{warn_invalid_credit, warn_invalid_ident};
 use domain::credit_role::CreditRoleRef;
-use domain::shared::{Cursor, DateWithPrecision};
+use domain::date::DateWithPrecision;
+use domain::pagination::Cursor;
 use entity::enums::ReleaseType;
+use macros::AutoMapper;
+pub use membership::Tenure;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 pub use crate::read_model::{Artist, Membership};
 
-pub type Appearance = Discography;
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, ToSchema, AutoMapper)]
+#[mapper(from(entity::artist::Model))]
+pub struct SimpleArtist {
+    pub id: i32,
+    pub name: String,
+}
+
+#[serde_with::apply(
+    Option => #[serde(skip_serializing_if = "Option::is_none")],
+)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct CreditedArtist {
+    pub id: i32,
+    pub name: String,
+    pub credit_name: Option<String>,
+    pub join_phrase: Option<String>,
+}
+
+impl CreditedArtist {
+    pub(super) fn from_storage(
+        id: i32,
+        name: String,
+        credit_name: Option<String>,
+        join_phrase: Option<String>,
+    ) -> Self {
+        warn_invalid_ident("artist", id, "name", &name);
+        warn_invalid_credit(id, credit_name.as_deref());
+
+        Self {
+            id,
+            name,
+            credit_name,
+            join_phrase,
+        }
+    }
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = Discography)]
+pub struct ReleaseSummary {
+    pub release_id: i32,
+    pub title: String,
+    pub cover_url: Option<String>,
+    pub artist: Vec<CreditedArtist>,
+    pub release_date: Option<DateWithPrecision>,
+    pub release_type: ReleaseType,
+}
+
+pub type Discography = ReleaseSummary;
+pub type Appearance = ReleaseSummary;
 
 #[derive(Serialize, ToSchema)]
 pub struct Credit {
-    pub release_id: i32,
-    pub title: String,
-    pub artist: Vec<ArtistReleaseArtist>,
-    pub cover_url: Option<String>,
-    pub release_date: Option<DateWithPrecision>,
-    pub release_type: ReleaseType,
+    #[serde(flatten)]
+    pub release: ReleaseSummary,
     pub roles: Vec<CreditRoleRef>,
-}
-
-#[derive(Serialize, ToSchema)]
-pub struct Discography {
-    pub release_id: i32,
-    pub title: String,
-    pub cover_url: Option<String>,
-    pub artist: Vec<ArtistReleaseArtist>,
-    pub release_date: Option<DateWithPrecision>,
-    pub release_type: ReleaseType,
-}
-
-#[derive(Serialize, ToSchema)]
-pub struct ArtistReleaseArtist {
-    pub id: i32,
-    pub name: String,
 }
 
 pub struct AppearanceQuery {
@@ -72,7 +107,8 @@ pub struct ArtistSongCredit {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Disc {
-    pub index: u8,
+    #[schema(minimum = 1)]
+    pub index: i32,
     pub name: Option<String>,
 }
 

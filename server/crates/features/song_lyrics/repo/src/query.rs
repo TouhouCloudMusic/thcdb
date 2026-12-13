@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use domain::shared::Language;
+use domain::language::Language;
 use entity::song_lyrics;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};

@@ -1,23 +1,14 @@
+use entity::correction as correction_entity;
 use entity::correction::{Column, Entity};
-use entity::enums::{CorrectionStatus, CorrectionUserType, EntityType};
-use entity::{
-    correction as correction_entity, correction_revision, correction_user,
-};
+use entity::enums::{CorrectionStatus, EntityType};
 use fastrace::prelude::LocalSpan;
-use infra_db::{SeaOrmRepository, SeaOrmTxRepo};
-use sea_orm::ActiveValue::{NotSet, Set};
+use infra_db::SeaOrmRepository;
 use sea_orm::{
-    ActiveEnum, ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
-    IntoActiveModel, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
-    QueryTrait, Select,
+    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
+    QuerySelect, QueryTrait, Select,
 };
-use sea_query::{Expr, OnConflict, Query, all};
+use sea_query::{Expr, all};
 
-use crate::features::correction::{
-    Correction, CorrectionEntity, CorrectionFilter, CorrectionFilterStatus,
-    NewCorrectionMeta,
-};
-use crate::features::user::User;
 use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
 use crate::shared::http::CorrectionSortField;
 
@@ -73,221 +64,6 @@ pub(crate) async fn correction_sorted_entity_ids(
     .await
 }
 
-#[infra_db::observe("correction.find_pending_history_id")]
-pub(crate) async fn find_pending_history_id(
-    db: &impl ConnectionTrait,
-    entity_id: i32,
-    entity_type: EntityType,
-    correction_id: i32,
-) -> Result<Option<i32>, DatabaseError> {
-    correction_core::find_pending_history_id(
-        db,
-        entity_id,
-        entity_type,
-        correction_id,
-    )
-    .await
-}
-
-pub enum CreateResult {
-    Created(i32),
-    Conflict(i32),
-}
-
-#[infra_db::observe("correction.find_one")]
-pub async fn find_one(
-    db: &impl ConnectionTrait,
-    filter: CorrectionFilter,
-) -> Result<Option<Correction>, DatabaseError> {
-    let ret = Entity::find()
-        .filter(all![
-            Column::EntityId.eq(filter.entity_id),
-            Column::EntityType.eq(filter.entity_type),
-        ])
-        .apply_if(filter.status, |query, status| match status {
-            CorrectionFilterStatus::Many(many) => {
-                query.filter(Column::Status.is_in(many))
-            }
-            CorrectionFilterStatus::One(one) => {
-                query.filter(Column::Status.eq(one))
-            }
-        })
-        .order_by_desc(Column::CreatedAt)
-        .one(db)
-        .await
-        .db_context("find correction")?
-        .map(Into::into);
-    Ok(ret)
-}
-
-#[infra_db::observe("correction.lock_pending_correction")]
-pub async fn lock_pending_correction(
-    tx_repo: &SeaOrmTxRepo,
-    entity_id: i32,
-    entity_type: EntityType,
-) -> Result<Option<Correction>, DatabaseError> {
-    let correction = Entity::find()
-        .filter(all![
-            Column::EntityId.eq(entity_id),
-            Column::EntityType.eq(entity_type),
-            Column::Status.eq(CorrectionStatus::Pending),
-        ])
-        .lock_exclusive()
-        .one(tx_repo.conn())
-        .await?;
-    Ok(correction.map(Into::into))
-}
-
-#[infra_db::observe("correction.is_author")]
-pub async fn is_author(
-    db: &impl ConnectionTrait,
-    user: &User,
-    correction: &Correction,
-) -> Result<bool, DatabaseError> {
-    let count = correction_user::Entity::find()
-        .filter(all![
-            correction_user::Column::CorrectionId.eq(correction.id),
-            correction_user::Column::UserId.eq(user.id),
-            correction_user::Column::UserType.eq(CorrectionUserType::Author),
-        ])
-        .count(db)
-        .await
-        .db_context("check correction author")?;
-    Ok(count != 0)
-}
-
-#[infra_db::observe("correction.create_approved")]
-pub async fn create_approved(
-    tx_repo: &SeaOrmTxRepo,
-    meta: NewCorrectionMeta<impl CorrectionEntity>,
-) -> Result<i32, DatabaseError> {
-    let entity_type = meta.entity_type();
-
-    let correction = entity::correction::ActiveModel {
-        id: NotSet,
-        status: Set(CorrectionStatus::Approved),
-        r#type: Set(meta.r#type),
-        entity_type: Set(entity_type),
-        entity_id: Set(meta.entity_id),
-        created_at: NotSet,
-        handled_at: NotSet,
-    }
-    .insert(tx_repo.conn())
-    .await
-    .db_context("insert approved correction")?;
-
-    insert_author_and_revision(tx_repo.conn(), correction.id, meta).await?;
-
-    Ok(correction.id)
-}
-
-#[infra_db::observe("correction.create_pending")]
-pub async fn create_pending(
-    conn: &impl ConnectionTrait,
-    meta: NewCorrectionMeta<impl CorrectionEntity>,
-) -> Result<CreateResult, DatabaseError> {
-    let entity_type = meta.entity_type();
-
-    let query = Query::insert()
-        .into_table(Entity)
-        .columns([
-            Column::Status,
-            Column::Type,
-            Column::EntityType,
-            Column::EntityId,
-        ])
-        .values_panic([
-            CorrectionStatus::Pending.as_enum(),
-            meta.r#type.as_enum(),
-            entity_type.as_enum(),
-            Expr::value(meta.entity_id),
-        ])
-        .on_conflict(
-            OnConflict::columns([Column::EntityType, Column::EntityId])
-                .target_and_where(Expr::cust(
-                    r#""status" = 'Pending'::"CorrectionStatus""#,
-                ))
-                .value(
-                    Column::EntityId,
-                    Expr::column((Entity, Column::EntityId)),
-                )
-                .to_owned(),
-        )
-        .returning(
-            Query::returning()
-                .exprs([Expr::column(Column::Id), Expr::cust("old.id")]),
-        )
-        .to_owned();
-    let statement = conn.get_database_backend().build(&query);
-    let row = conn
-        .query_one(statement)
-        .await
-        .db_context("insert correction")?
-        .expect("INSERT ON CONFLICT DO UPDATE always returns a row");
-    let (correction_id, previous_correction_id): (i32, Option<i32>) = row
-        .try_get_many_by_index()
-        .db_context("decode inserted correction")?;
-
-    if let Some(previous_correction_id) = previous_correction_id {
-        return Ok(CreateResult::Conflict(previous_correction_id));
-    }
-
-    insert_author_and_revision(conn, correction_id, meta).await?;
-
-    Ok(CreateResult::Created(correction_id))
-}
-
-#[infra_db::observe("correction.insert_author_and_revision")]
-async fn insert_author_and_revision(
-    conn: &impl ConnectionTrait,
-    correction_id: i32,
-    meta: NewCorrectionMeta<impl CorrectionEntity>,
-) -> Result<(), DatabaseError> {
-    // TODO: remove dupelicate correction user table
-    entity::correction_user::Model {
-        correction_id,
-        user_id: meta.author.id,
-        user_type: CorrectionUserType::Author,
-    }
-    .into_active_model()
-    .insert(conn)
-    .await
-    .db_context("insert correction author")?;
-
-    correction_revision::Model {
-        correction_id,
-        entity_history_id: meta.history_id,
-        description: meta.description,
-        author_id: meta.author.id,
-    }
-    .into_active_model()
-    .insert(conn)
-    .await
-    .db_context("insert correction revision")?;
-
-    Ok(())
-}
-
-#[infra_db::observe("correction.update")]
-pub async fn update(
-    tx_repo: &SeaOrmTxRepo,
-    id: i32,
-    meta: NewCorrectionMeta<impl CorrectionEntity>,
-) -> Result<(), DatabaseError> {
-    correction_revision::Model {
-        correction_id: id,
-        entity_history_id: meta.history_id,
-        description: meta.description,
-        author_id: meta.author.id,
-    }
-    .into_active_model()
-    .insert(tx_repo.conn())
-    .await
-    .db_context("insert correction revision")?;
-
-    Ok(())
-}
-
 #[infra_db::observe("correction.find_pending_id")]
 pub async fn find_pending_id(
     repo: &SeaOrmRepository,
@@ -325,219 +101,71 @@ pub async fn find_pending_id(
 
 #[cfg(all(test, feature = "integration-test"))]
 mod tests {
-    use std::future::Future;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::task::Poll;
+    use std::time::Duration;
 
     use anyhow::{Context, Result, bail};
-    use async_trait::async_trait;
-    use entity::enums::{
-        CorrectionStatus, CorrectionType, CorrectionUserType, EntityType,
-    };
-    use entity::{
-        correction, correction_revision, correction_user, song_history,
-    };
-    use infra_db::DatabaseTransaction;
+    use correction_core::{CreateResult, NewSubmission};
+    use entity::correction;
+    use entity::enums::{CorrectionStatus, CorrectionType, EntityType};
+    use futures_util::TryFutureExt;
+    use infra_testing::MockUser;
     use sea_orm::ActiveValue::{NotSet, Set};
     use sea_orm::{
-        ActiveModelTrait, ConnectionTrait, DbBackend, DbErr, EntityTrait,
-        ExecResult, IntoActiveModel, QueryResult, QuerySelect, RuntimeErr,
-        SqlxError, Statement,
+        ActiveModelTrait, ConnectionTrait, DbErr, EntityTrait, IntoActiveModel,
+        QuerySelect, RuntimeErr, SqlxError,
     };
     use sea_query::{LockBehavior, LockType};
-    use tokio::sync::Barrier;
+    use tokio::time::timeout;
 
-    use super::{CreateResult, create_pending};
-    use crate::features::correction::{CorrectionEntity, NewCorrectionMeta};
-    use crate::infra::integration_test::fixture::{MockSong, MockUser};
+    use crate::features::correction::test_support::wait_for_waiter;
+    use crate::infra::integration_test::fixture::MockSong;
     use crate::infra::integration_test::test_connection;
-
-    struct SongCorrection;
-
-    impl CorrectionEntity for SongCorrection {
-        fn entity_type() -> EntityType {
-            EntityType::Song
-        }
-    }
-
-    struct ConflictBarrierConnection {
-        conn: DatabaseTransaction,
-        insert_observed: AtomicBool,
-        insert_returned: Arc<Barrier>,
-        submission_release: Arc<Barrier>,
-    }
-
-    impl ConflictBarrierConnection {
-        const fn new(
-            conn: DatabaseTransaction,
-            insert_returned: Arc<Barrier>,
-            submission_release: Arc<Barrier>,
-        ) -> Self {
-            Self {
-                conn,
-                insert_observed: AtomicBool::new(false),
-                insert_returned,
-                submission_release,
-            }
-        }
-
-        fn into_inner(self) -> DatabaseTransaction {
-            self.conn
-        }
-    }
-
-    #[async_trait]
-    impl ConnectionTrait for ConflictBarrierConnection {
-        fn get_database_backend(&self) -> DbBackend {
-            self.conn.get_database_backend()
-        }
-
-        async fn execute(&self, stmt: Statement) -> Result<ExecResult, DbErr> {
-            self.conn.execute(stmt).await
-        }
-
-        async fn execute_unprepared(
-            &self,
-            sql: &str,
-        ) -> Result<ExecResult, DbErr> {
-            self.conn.execute_unprepared(sql).await
-        }
-
-        async fn query_one(
-            &self,
-            stmt: Statement,
-        ) -> Result<Option<QueryResult>, DbErr> {
-            let row = self.conn.query_one(stmt).await?;
-
-            if !self.insert_observed.swap(true, Ordering::AcqRel) {
-                self.insert_returned.wait().await;
-                self.submission_release.wait().await;
-            }
-
-            Ok(row)
-        }
-
-        async fn query_all(
-            &self,
-            stmt: Statement,
-        ) -> Result<Vec<QueryResult>, DbErr> {
-            self.conn.query_all(stmt).await
-        }
-    }
-
-    async fn insert_song_history(
-        conn: &impl ConnectionTrait,
-        title: &str,
-    ) -> Result<song_history::Model> {
-        Ok(song_history::Entity::insert(song_history::ActiveModel {
-            id: NotSet,
-            title: Set(title.to_owned()),
-        })
-        .exec_with_returning(conn)
-        .await?)
-    }
 
     async fn insert_pending_correction(
         conn: &impl ConnectionTrait,
-        author_id: i32,
         entity_id: i32,
-        history_id: i32,
     ) -> Result<correction::Model> {
-        let correction = correction::Entity::insert(correction::ActiveModel {
+        let author = MockUser::with_label("correction_author")
+            .insert(conn)
+            .await?;
+        Ok(correction::Entity::insert(correction::ActiveModel {
             id: NotSet,
             status: Set(CorrectionStatus::Pending),
             r#type: Set(CorrectionType::Update),
             entity_type: Set(EntityType::Song),
             entity_id: Set(entity_id),
+            author_id: Set(author.id),
+            moderator_id: Set(None),
             created_at: NotSet,
             handled_at: NotSet,
         })
         .exec_with_returning(conn)
-        .await?;
-
-        correction_user::Entity::insert(correction_user::ActiveModel {
-            correction_id: Set(correction.id),
-            user_id: Set(author_id),
-            user_type: Set(CorrectionUserType::Author),
-        })
-        .exec(conn)
-        .await?;
-        correction_revision::Entity::insert(correction_revision::ActiveModel {
-            correction_id: Set(correction.id),
-            entity_history_id: Set(history_id),
-            author_id: Set(author_id),
-            description: Set("existing correction".to_owned()),
-        })
-        .exec(conn)
-        .await?;
-
-        Ok(correction)
+        .await?)
     }
 
     #[tokio::test]
-    async fn create_pending_holds_conflicting_row_lock_until_transaction_ends()
+    async fn inserting_a_pending_correction_holds_the_conflicting_row_lock_until_the_transaction_ends()
     -> Result<()> {
         let conn = test_connection().await?;
-        let author = MockUser::with_label("correction_race_author")
-            .insert(&conn)
-            .await?;
         let song = MockSong::titled("correction race song")
             .insert(&conn)
             .await?;
-        let existing_history =
-            insert_song_history(&conn, "existing correction").await?;
-        let replacement_history =
-            insert_song_history(&conn, "replacement correction").await?;
-        let existing = insert_pending_correction(
-            &conn,
-            author.id,
-            song.id,
-            existing_history.id,
-        )
-        .await?;
+        let existing = insert_pending_correction(&conn, song.id).await?;
         let existing_id = existing.id;
 
-        let insert_returned = Arc::new(Barrier::new(2));
-        let submission_release = Arc::new(Barrier::new(2));
-        let mut submission = tokio::spawn({
-            let conn = conn.clone();
-            let insert_returned = Arc::clone(&insert_returned);
-            let submission_release = Arc::clone(&submission_release);
-            let author = author.into();
-
-            async move {
-                let tx = conn.begin().await?;
-                let conn = ConflictBarrierConnection::new(
-                    tx,
-                    insert_returned,
-                    submission_release,
-                );
-                let result = create_pending(
-                    &conn,
-                    NewCorrectionMeta::<SongCorrection> {
-                        author,
-                        r#type: CorrectionType::Update,
-                        entity_id: song.id,
-                        history_id: replacement_history.id,
-                        description: "replacement correction".to_owned(),
-                        phantom: std::marker::PhantomData,
-                    },
-                )
-                .await?;
-                conn.into_inner().rollback().await?;
-
-                Ok::<_, anyhow::Error>(result)
-            }
-        });
-
-        tokio::select! {
-            _ = insert_returned.wait() => {}
-            result = &mut submission => {
-                let _ = result??;
-                bail!("submission completed before returning the pending insert");
-            }
+        let submission = conn.begin().await?;
+        let result = NewSubmission {
+            author_id: existing.author_id,
+            description: String::new(),
+            baseline_snapshot: serde_json::json!({"title": "Song"}),
+            proposed_snapshot: serde_json::json!({"title": "Edited song"}),
         }
+        .create_pending(&submission, EntityType::Song, song.id)
+        .await?;
+        assert!(
+            matches!(result, CreateResult::Conflict { correction_id } if correction_id == existing_id)
+        );
+
         let lock_attempt = conn.begin().await?;
         let Err(error) = correction::Entity::find_by_id(existing_id)
             .lock_with_behavior(LockType::Update, LockBehavior::Nowait)
@@ -553,14 +181,7 @@ mod tests {
         ));
         lock_attempt.rollback().await?;
 
-        submission_release.wait().await;
-
-        match submission.await?? {
-            CreateResult::Conflict(id) => assert_eq!(id, existing_id),
-            CreateResult::Created(id) => {
-                bail!("submission unexpectedly created correction {id}")
-            }
-        }
+        submission.rollback().await?;
         let lock_after_submission = conn.begin().await?;
         let correction = correction::Entity::find_by_id(existing_id)
             .lock_with_behavior(LockType::Update, LockBehavior::Nowait)
@@ -574,68 +195,59 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_pending_creates_new_correction_after_moderation_commits()
+    async fn inserting_a_pending_correction_creates_a_new_row_after_moderation_commits()
     -> Result<()> {
         let conn = test_connection().await?;
-        let author = MockUser::with_label("correction_reverse_race_author")
-            .insert(&conn)
-            .await?;
         let song = MockSong::titled("correction reverse race song")
             .insert(&conn)
             .await?;
-        let existing_history =
-            insert_song_history(&conn, "existing reverse correction").await?;
-        let replacement_history =
-            insert_song_history(&conn, "replacement reverse correction")
-                .await?;
-        let existing = insert_pending_correction(
-            &conn,
-            author.id,
-            song.id,
-            existing_history.id,
-        )
-        .await?;
+        let existing = insert_pending_correction(&conn, song.id).await?;
+        let moderator = MockUser::with_label("moderator").insert(&conn).await?;
 
         let moderation = conn.begin().await?;
         let mut moderated = existing.clone().into_active_model();
-        moderated.status = Set(CorrectionStatus::Rejected);
+        moderated.status = Set(CorrectionStatus::Closed);
+        moderated.moderator_id = Set(Some(moderator.id));
+        moderated.handled_at = Set(Some(chrono::Utc::now().into()));
         moderated.update(&moderation).await?;
 
         let submission = conn.begin().await?;
-        let mut create = Box::pin(create_pending(
-            &submission,
-            NewCorrectionMeta::<SongCorrection> {
-                author: author.into(),
-                r#type: CorrectionType::Update,
-                entity_id: song.id,
-                history_id: replacement_history.id,
-                description: "replacement reverse correction".to_owned(),
-                phantom: std::marker::PhantomData,
-            },
-        ));
-        let first_poll =
-            std::future::poll_fn(|cx| Poll::Ready(create.as_mut().poll(cx)))
-                .await;
-        assert!(
-            first_poll.is_pending(),
-            "submission completed before moderation committed"
-        );
-
-        moderation.commit().await?;
-        let created_id = match create.await? {
-            CreateResult::Created(id) => id,
-            CreateResult::Conflict(id) => {
-                bail!("submission returned stale conflict {id}")
+        let next = NewSubmission {
+            author_id: moderator.id,
+            description: String::new(),
+            baseline_snapshot: serde_json::json!({"title": "Song"}),
+            proposed_snapshot: serde_json::json!({"title": "Edited song"}),
+        };
+        let commit = async {
+            wait_for_waiter(&conn, &moderation).await?;
+            moderation.commit().await?;
+            Ok::<_, anyhow::Error>(())
+        };
+        let create =
+            next.create_pending(&submission, EntityType::Song, song.id);
+        let (created, ()) = timeout(Duration::from_secs(10), async {
+            tokio::try_join!(create.err_into::<anyhow::Error>(), commit)
+        })
+        .await
+        .context(
+            "creating a correction should wait for moderation to commit",
+        )??;
+        let created_id = match created {
+            CreateResult::Created { correction_id } => correction_id,
+            CreateResult::Conflict { correction_id } => {
+                bail!("submission returned stale conflict {correction_id}")
             }
         };
-        submission.commit().await?;
 
         assert_ne!(created_id, existing.id);
         let created = correction::Entity::find_by_id(created_id)
-            .one(&conn)
+            .one(&submission)
             .await?
             .context("created correction should exist")?;
+        submission.rollback().await?;
         assert_eq!(created.status, CorrectionStatus::Pending);
+        assert_eq!(created.author_id, moderator.id);
+        assert_eq!(created.moderator_id, None);
 
         Ok(())
     }

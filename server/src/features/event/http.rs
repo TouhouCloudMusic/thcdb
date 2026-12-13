@@ -1,15 +1,21 @@
+mod input;
+
 use axum::Json;
 use axum::extract::{Path, State};
-use event_repo::write::NewEvent;
+use axum_extra::extract::WithRejection;
+use correction_core::SubmissionRef;
+use event_repo::mutation::NewEvent;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::{find, service};
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
-use crate::features::correction::service::CorrectionUpsertMode;
+use crate::adapter::inbound::rest::{
+    AppRouter, BadRequestOnJsonDataError, CurrentUser,
+};
 use crate::features::correction::{
-    CorrectionSubmitResult, NewCorrectionRequest, SubmissionError,
+    CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
+    Submission, SubmissionError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -39,9 +45,12 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
 async fn create_event(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    Json(dto): Json<NewCorrectionRequest<NewEvent>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<NewCorrectionRequest<input::EventInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service.create(dto.with_author(user)).await?;
+    let result = service.create(dto.into_correction(user)?).await?;
 
     Ok(Data::from(result))
 }
@@ -50,24 +59,28 @@ async fn create_event(
     post,
     tag = TAG,
     path = "/event/{id}",
-    request_body = NewCorrectionRequest<NewEvent>,
+    request_body = CreateCorrectionRequest<NewEvent>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn upsert_event_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path(id): Path<i32>,
-    Json(dto): Json<NewCorrectionRequest<NewEvent>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<CreateCorrectionRequest<input::EventInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Create,
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: None,
+        data: NewEvent::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }
@@ -80,24 +93,31 @@ async fn upsert_event_correction(
         ("id" = i32, Path, description = "Event id"),
         ("correction_id" = i32, Path, description = "Pending correction id"),
     ),
-    request_body = NewCorrectionRequest<NewEvent>,
+    request_body = UpdateCorrectionRequest<NewEvent>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn update_event_pending_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path((id, correction_id)): Path<(i32, i32)>,
-    Json(dto): Json<NewCorrectionRequest<NewEvent>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<UpdateCorrectionRequest<input::EventInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Update { correction_id },
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: Some(SubmissionRef {
+            correction_id,
+            submission_id: dto.submission_id,
+        }),
+        data: NewEvent::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }

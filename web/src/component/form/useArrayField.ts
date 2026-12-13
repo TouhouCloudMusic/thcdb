@@ -5,7 +5,7 @@ import type {
 	UseFieldArrayConfig,
 	ValidPath,
 } from "@formisch/solid"
-import { insert, remove, useField, useFieldArray } from "@formisch/solid"
+import { insert, move, remove, useField, useFieldArray } from "@formisch/solid"
 import type { Accessor } from "solid-js"
 import type { InferInput } from "valibot"
 
@@ -31,6 +31,7 @@ export function useArrayField<
 					& ValidPath<InferInput<Schema>, ItemPath>,
 			})),
 		append: () => insert(form, config),
+		move: (from: number, to: number) => move(form, { ...config, from, to }),
 		remove: (at: number) => remove(form, { ...config, at }),
 	}
 }

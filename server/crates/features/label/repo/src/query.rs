@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
 use artist_repo::ArtistReferenceRow;
+use artist_repo::model::SimpleArtist;
 use chrono::NaiveDate;
-use domain::shared::{DateWithPrecision, LocalizedName, SimpleArtist};
 use entity::{
     artist, label, label_founder, label_link, label_localized_name, language,
 };
 use infra_db::error::{DatabaseError, DatabaseResultExt};
-use itertools::{Itertools, izip};
+use infra_db::{DatabaseConnection, DatabaseTransaction};
+use itertools::izip;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityTrait, LoaderTrait, QueryFilter,
-    QueryOrder, Select,
+    ColumnTrait, EntityTrait, LoaderTrait, QueryFilter, QueryOrder, Select,
 };
 use sea_query::extension::postgres::PgBinOper;
 use sea_query::{ExprTrait, Func};
@@ -49,12 +49,16 @@ pub fn list_select(
 #[infra_db::observe("label.load_with_relations")]
 async fn find_many_impl(
     select: sea_orm::Select<label::Entity>,
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
 ) -> Result<Vec<Label>, DatabaseError> {
     let labels = select.all(db).await.db_context("load labels")?;
 
     let founders = labels
-        .load_many(label_founder::Entity, db)
+        .load_many(
+            label_founder::Entity::find()
+                .order_by_asc(label_founder::Column::Position),
+            db,
+        )
         .await
         .db_context("load label founders")?;
 
@@ -76,7 +80,11 @@ async fn find_many_impl(
         .db_context("load label localized names")?;
 
     let links = labels
-        .load_many(label_link::Entity, db)
+        .load_many(
+            label_link::Entity::find()
+                .order_by_asc(label_link::Column::Position),
+            db,
+        )
         .await
         .db_context("load label links")?;
 
@@ -94,69 +102,34 @@ async fn find_many_impl(
 
     Ok(izip!(labels, founders, localized_names, links)
         .map(|(label, founders, names, links)| {
-            let founded_date =
-                match (label.founded_date, label.founded_date_precision) {
-                    (Some(date), precision) => Some(DateWithPrecision {
-                        value: date,
-                        precision,
-                    }),
-                    _ => None,
-                };
-
-            let dissolved_date =
-                match (label.dissolved_date, label.dissolved_date_precision) {
-                    (Some(date), precision) => Some(DateWithPrecision {
-                        value: date,
-                        precision,
-                    }),
-                    _ => None,
-                };
-
-            let founders = founders
-                .into_iter()
-                .map(|founder| founders_by_id[&founder.artist_id].clone())
-                .collect();
-
-            let localized_names = names
-                .into_iter()
-                .map(|model| LocalizedName {
-                    name: model.name,
-                    language: langs
-                        .iter()
-                        .find(|y| y.id == model.language_id)
-                        .unwrap()
-                        .clone()
-                        .into(),
-                })
-                .collect();
-
-            Label {
-                id: label.id,
-                name: label.name,
-                founded_date,
-                dissolved_date,
+            Label::from_storage(
+                label,
                 founders,
-                localized_names,
-                links: links.into_iter().map(|link| link.url).collect(),
-            }
+                names,
+                links,
+                &founders_by_id,
+                &langs,
+            )
         })
-        .collect_vec())
+        .collect())
 }
 
 #[infra_db::observe("label.find_by_id")]
 pub async fn find_by_id(
-    db: &impl ConnectionTrait,
+    db: &DatabaseConnection,
     id: i32,
 ) -> Result<Option<Label>, DatabaseError> {
     let select = label::Entity::find().filter(label::Column::Id.eq(id));
 
-    let mut labels = find_many_impl(select, db).await?;
+    let mut labels = db
+        .with_read_transaction(async |tx| find_many_impl(select, tx).await)
+        .await?;
     Ok(labels.pop())
 }
 
 #[infra_db::observe("label.find_by_keyword")]
 pub async fn find_by_keyword(
-    db: &impl ConnectionTrait,
+    db: &DatabaseConnection,
     keyword: &str,
 ) -> Result<Vec<Label>, DatabaseError> {
     let search_term = Func::lower(keyword);
@@ -171,5 +144,7 @@ pub async fn find_by_keyword(
                 .binary(PgBinOper::SimilarityDistance, search_term),
         );
 
-    Ok(find_many_impl(select, db).await?)
+    Ok(db
+        .with_read_transaction(async |tx| find_many_impl(select, tx).await)
+        .await?)
 }

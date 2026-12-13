@@ -6,8 +6,8 @@ use entity::{artist, release, song, tag};
 use popularity_core::Ranking;
 use release_repo::ReleaseListItem;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect,
+    ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
+    QuerySelect,
 };
 use sea_query::{Expr, Func};
 use serde::Serialize;
@@ -17,7 +17,7 @@ use utoipa_axum::routes;
 
 use crate::adapter::inbound::rest::state::ArcAppState;
 use crate::adapter::inbound::rest::{AppRouter, data};
-use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
+use crate::infra::database::error::DatabaseError;
 use crate::shared::http::api_response::{AppError, Data};
 
 const HOME_ITEMS_LIMIT: usize = 6;
@@ -63,76 +63,63 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
 async fn get_home(
     State(state): State<ArcAppState>,
 ) -> Result<Data<Home>, AppError> {
-    let db = &state.database;
+    state
+        .database
+        .with_read_transaction(async |tx| {
+            let ranking = popularity_core::load_ranking(tx)
+                .await
+                .map_err(AppError::internal)?;
+            let popular = load_popular_items(tx, &ranking).await?;
+            let statistics = load_statistics(tx).await?;
 
-    let ranking = popularity_core::load_ranking(db)
+            Ok(Data::from(Home {
+                statistics,
+                popular,
+            }))
+        })
         .await
-        .map_err(AppError::internal)?;
-    let popular = load_popular_items(db, &ranking).await?;
+}
 
-    let (artists_count, releases_count, songs_count, tags_count) =
-        infra_db::observe::<_, DatabaseError, _>(
-            "home.count_entities",
-            async {
-                let counts = tokio::try_join!(
-                    artist::Entity::find().count(db),
-                    release::Entity::find().count(db),
-                    song::Entity::find().count(db),
-                    tag::Entity::find().count(db),
-                )
-                .db_context("load home metadata")?;
-                Ok(counts)
-            },
-        )
-        .await?;
-
-    Ok(Home {
-        statistics: HomeStatistics {
-            artists: artists_count,
-            releases: releases_count,
-            songs: songs_count,
-            tags: tags_count,
-        },
-        popular,
-    }
-    .into())
+#[infra_db::observe("home.count_entities")]
+async fn load_statistics(
+    tx: &infra_db::DatabaseTransaction,
+) -> Result<HomeStatistics, DatabaseError> {
+    Ok(HomeStatistics {
+        artists: artist::Entity::find().count(tx).await?,
+        releases: release::Entity::find().count(tx).await?,
+        songs: song::Entity::find().count(tx).await?,
+        tags: tag::Entity::find().count(tx).await?,
+    })
 }
 
 #[infra_db::observe("home.load_popular_items")]
 async fn load_popular_items(
-    conn: &impl ConnectionTrait,
+    conn: &infra_db::DatabaseTransaction,
     ranking: &Ranking,
 ) -> Result<PopularItems, DatabaseError> {
-    let (releases, artists) = tokio::try_join!(
-        async {
-            if ranking.release_ids.is_empty() {
-                return Ok(Vec::new());
-            }
-            release_repo::load_list(
-                release::Entity::find().filter(
-                    release::Column::Id
-                        .is_in(ranking.release_ids.iter().copied()),
-                ),
-                conn,
-            )
-            .await
-            .map_err(DatabaseError::from)
-        },
-        async {
-            if ranking.artist_ids.is_empty() {
-                return Ok(Vec::new());
-            }
-            artist_list::load(
-                artist::Entity::find().filter(
-                    artist::Column::Id
-                        .is_in(ranking.artist_ids.iter().copied()),
-                ),
-                conn,
-            )
-            .await
-            .map_err(DatabaseError::from)
-        },
-    )?;
+    let releases = if ranking.release_ids.is_empty() {
+        Vec::new()
+    } else {
+        release_repo::load_list(
+            release::Entity::find().filter(
+                release::Column::Id.is_in(ranking.release_ids.iter().copied()),
+            ),
+            conn,
+        )
+        .await?
+    };
+
+    let artists = if ranking.artist_ids.is_empty() {
+        Vec::new()
+    } else {
+        artist_list::load(
+            artist::Entity::find().filter(
+                artist::Column::Id.is_in(ranking.artist_ids.iter().copied()),
+            ),
+            conn,
+        )
+        .await?
+    };
 
     let releases = {
         let mut releases_by_id = releases
@@ -194,7 +181,7 @@ async fn load_popular_items(
 
 #[infra_db::observe("home.load_random_releases")]
 async fn load_random_releases(
-    conn: &impl ConnectionTrait,
+    conn: &infra_db::DatabaseTransaction,
     excluded_release_ids: &[i32],
     count: usize,
 ) -> Result<Vec<ReleaseListItem>, DatabaseError> {
@@ -219,7 +206,7 @@ async fn load_random_releases(
 
 #[infra_db::observe("home.load_random_artists")]
 async fn load_random_artists(
-    conn: &impl ConnectionTrait,
+    conn: &infra_db::DatabaseTransaction,
     excluded_artist_ids: &[i32],
     count: usize,
 ) -> Result<Vec<ArtistListItem>, DatabaseError> {

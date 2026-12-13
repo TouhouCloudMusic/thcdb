@@ -20,20 +20,36 @@ pub struct Model {
     pub entity_id: i32,
     pub created_at: DateTimeWithTimeZone,
     pub handled_at: Option<DateTimeWithTimeZone>,
+    pub author_id: i32,
+    pub moderator_id: Option<i32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(has_one = "super::comment_target::Entity")]
     CommentTarget,
-    #[sea_orm(has_many = "super::correction_revision::Entity")]
-    CorrectionRevision,
+    #[sea_orm(has_many = "super::correction_submission::Entity")]
+    CorrectionSubmission,
     #[sea_orm(has_many = "super::correction_subscription::Entity")]
     CorrectionSubscription,
-    #[sea_orm(has_many = "super::correction_user::Entity")]
-    CorrectionUser,
     #[sea_orm(has_many = "super::notification_event::Entity")]
     NotificationEvent,
+    #[sea_orm(
+        belongs_to = "super::user::Entity",
+        from = "Column::AuthorId",
+        to = "super::user::Column::Id",
+        on_update = "NoAction",
+        on_delete = "NoAction"
+    )]
+    User2,
+    #[sea_orm(
+        belongs_to = "super::user::Entity",
+        from = "Column::ModeratorId",
+        to = "super::user::Column::Id",
+        on_update = "NoAction",
+        on_delete = "NoAction"
+    )]
+    User1,
 }
 
 impl Related<super::comment_target::Entity> for Entity {
@@ -42,21 +58,15 @@ impl Related<super::comment_target::Entity> for Entity {
     }
 }
 
-impl Related<super::correction_revision::Entity> for Entity {
+impl Related<super::correction_submission::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::CorrectionRevision.def()
+        Relation::CorrectionSubmission.def()
     }
 }
 
 impl Related<super::correction_subscription::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::CorrectionSubscription.def()
-    }
-}
-
-impl Related<super::correction_user::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::CorrectionUser.def()
     }
 }
 

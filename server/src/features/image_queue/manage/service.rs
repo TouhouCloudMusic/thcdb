@@ -1,7 +1,7 @@
 use artist_repo::list as artist_list;
 use auth_core::permission::{Permission, user_has_permission};
 use chrono::Utc;
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use entity::sea_orm_active_enums::ImageQueueStatus;
 use entity::{artist, image_queue, image_queue_subscription, release};
 use image_queue_core::QueueTarget;

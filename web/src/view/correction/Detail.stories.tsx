@@ -4,7 +4,6 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite"
 import {
 	MOCK_CORRECTION_COMPARE,
 	MOCK_CORRECTION_DETAIL,
-	MOCK_CORRECTION_DIFF,
 	MOCK_CORRECTION_HISTORY,
 	MOCK_CORRECTION_ID,
 } from "~/mock/correction"
@@ -18,10 +17,6 @@ const responses: Record<string, Response> = {
 	[`/api/correction/${MOCK_CORRECTION_ID}`]: Response.json({
 		status: "Ok",
 		data: MOCK_CORRECTION_DETAIL,
-	}),
-	[`/api/correction/${MOCK_CORRECTION_ID}/diff`]: Response.json({
-		status: "Ok",
-		data: MOCK_CORRECTION_DIFF,
 	}),
 	"/api/artist/24/corrections": Response.json({
 		status: "Ok",

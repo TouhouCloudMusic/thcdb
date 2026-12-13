@@ -1,5 +1,5 @@
 use axum::extract::{Path, Query, State};
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use rating_core::{RatingTarget, RatingTargetKind};
 use release_repo::{FindReleaseFilter, Release, ReleaseListItem};
 use serde::Deserialize;
@@ -47,27 +47,30 @@ async fn find_release_by_id(
     State(repo): State<state::SeaOrmRepository>,
     Path(id): Path<i32>,
 ) -> Result<Data<Option<ReleaseDetail>>, AppError> {
-    let Some(release) =
-        release_repo::find_one(&repo.conn, FindReleaseFilter::Id(id), || {
-            LANGUAGE_CACHE.get_or_init(&repo.conn)
+    repo.conn
+        .with_read_transaction(async |tx| {
+            let Some(release) =
+                release_repo::find_one(tx, FindReleaseFilter::Id(id), || {
+                    LANGUAGE_CACHE.get_or_init(tx)
+                })
+                .await?
+            else {
+                return Ok(Data::from(None));
+            };
+
+            let rating = rating_core::get(
+                tx,
+                RatingTarget {
+                    kind: RatingTargetKind::Release,
+                    id,
+                },
+                session.user.as_ref().map(|user| user.id),
+            )
+            .await?;
+
+            Ok(Data::from(Some(ReleaseDetail { release, rating })))
         })
         .await
-        .map_err(DatabaseError::from)?
-    else {
-        return Ok(Data::from(None));
-    };
-
-    let rating = rating_core::get(
-        &repo.conn,
-        RatingTarget {
-            kind: RatingTargetKind::Release,
-            id,
-        },
-        session.user.as_ref().map(|user| user.id),
-    )
-    .await?;
-
-    Ok(Data::from(Some(ReleaseDetail { release, rating })))
 }
 
 #[derive(IntoParams, Deserialize)]
@@ -88,12 +91,17 @@ async fn find_release_by_keyword(
     State(repo): State<state::SeaOrmRepository>,
     Query(query): Query<KwQuery>,
 ) -> Result<Data<Vec<Release>>, DatabaseError> {
-    let releases = release_repo::find_many(
-        &repo.conn,
-        FindReleaseFilter::Keyword(query.keyword),
-        || LANGUAGE_CACHE.get_or_init(&repo.conn),
-    )
-    .await?;
+    let releases = repo
+        .conn
+        .with_read_transaction(async |tx| {
+            release_repo::find_many(
+                tx,
+                FindReleaseFilter::Keyword(query.keyword),
+                || LANGUAGE_CACHE.get_or_init(tx),
+            )
+            .await
+        })
+        .await?;
     Ok(Data::from(releases))
 }
 
@@ -118,7 +126,10 @@ async fn explore_release(
         normalized:? = normalized;
         "incoming explore query"
     );
-    repo::find_by_filter(&repo, normalized, pagination)
+    repo.conn
+        .with_read_transaction(async |tx| {
+            repo::find_by_filter(tx, normalized, pagination).await
+        })
         .await
         .map(Data::from)
 }

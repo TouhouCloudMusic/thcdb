@@ -234,7 +234,7 @@ function correctionModeratedContent(
 			onOpen={onOpen}
 		/>
 	)
-	const actionText = body.action === "Approved" ? t`approved` : t`rejected`
+	const actionText = body.action === "Approved" ? t`approved` : t`closed`
 
 	return (
 		<Trans>

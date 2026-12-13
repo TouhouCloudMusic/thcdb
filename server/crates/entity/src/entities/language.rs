@@ -20,47 +20,25 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::artist_localized_name::Entity")]
     ArtistLocalizedName,
-    #[sea_orm(has_many = "super::artist_localized_name_history::Entity")]
-    ArtistLocalizedNameHistory,
     #[sea_orm(has_many = "super::event_alternative_name::Entity")]
     EventAlternativeName,
-    #[sea_orm(has_many = "super::event_alternative_name_history::Entity")]
-    EventAlternativeNameHistory,
     #[sea_orm(has_many = "super::label_localized_name::Entity")]
     LabelLocalizedName,
-    #[sea_orm(has_many = "super::label_localized_name_history::Entity")]
-    LabelLocalizedNameHistory,
     #[sea_orm(has_many = "super::release_localized_title::Entity")]
     ReleaseLocalizedTitle,
-    #[sea_orm(has_many = "super::release_localized_title_history::Entity")]
-    ReleaseLocalizedTitleHistory,
     #[sea_orm(has_many = "super::song_language::Entity")]
     SongLanguage,
-    #[sea_orm(has_many = "super::song_language_history::Entity")]
-    SongLanguageHistory,
     #[sea_orm(has_many = "super::song_localized_title::Entity")]
     SongLocalizedTitle,
-    #[sea_orm(has_many = "super::song_localized_title_history::Entity")]
-    SongLocalizedTitleHistory,
     #[sea_orm(has_many = "super::song_lyrics::Entity")]
     SongLyrics,
-    #[sea_orm(has_many = "super::song_lyrics_history::Entity")]
-    SongLyricsHistory,
     #[sea_orm(has_many = "super::tag_alternative_name::Entity")]
     TagAlternativeName,
-    #[sea_orm(has_many = "super::tag_alternative_name_history::Entity")]
-    TagAlternativeNameHistory,
 }
 
 impl Related<super::artist_localized_name::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ArtistLocalizedName.def()
-    }
-}
-
-impl Related<super::artist_localized_name_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ArtistLocalizedNameHistory.def()
     }
 }
 
@@ -70,21 +48,9 @@ impl Related<super::event_alternative_name::Entity> for Entity {
     }
 }
 
-impl Related<super::event_alternative_name_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::EventAlternativeNameHistory.def()
-    }
-}
-
 impl Related<super::label_localized_name::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::LabelLocalizedName.def()
-    }
-}
-
-impl Related<super::label_localized_name_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::LabelLocalizedNameHistory.def()
     }
 }
 
@@ -94,21 +60,9 @@ impl Related<super::release_localized_title::Entity> for Entity {
     }
 }
 
-impl Related<super::release_localized_title_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseLocalizedTitleHistory.def()
-    }
-}
-
 impl Related<super::song_language::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SongLanguage.def()
-    }
-}
-
-impl Related<super::song_language_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SongLanguageHistory.def()
     }
 }
 
@@ -118,21 +72,9 @@ impl Related<super::song_localized_title::Entity> for Entity {
     }
 }
 
-impl Related<super::song_localized_title_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SongLocalizedTitleHistory.def()
-    }
-}
-
 impl Related<super::song_lyrics::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SongLyrics.def()
-    }
-}
-
-impl Related<super::song_lyrics_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SongLyricsHistory.def()
     }
 }
 
@@ -142,27 +84,12 @@ impl Related<super::tag_alternative_name::Entity> for Entity {
     }
 }
 
-impl Related<super::tag_alternative_name_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::TagAlternativeNameHistory.def()
-    }
-}
-
 impl Related<super::song::Entity> for Entity {
     fn to() -> RelationDef {
         super::song_language::Relation::Song.def()
     }
     fn via() -> Option<RelationDef> {
         Some(super::song_language::Relation::Language.def().rev())
-    }
-}
-
-impl Related<super::song_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::song_language_history::Relation::SongHistory.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(super::song_language_history::Relation::Language.def().rev())
     }
 }
 

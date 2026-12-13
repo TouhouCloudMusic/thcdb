@@ -40,8 +40,6 @@ pub enum Relation {
     EventLink,
     #[sea_orm(has_many = "super::release_event::Entity")]
     ReleaseEvent,
-    #[sea_orm(has_many = "super::release_event_history::Entity")]
-    ReleaseEventHistory,
 }
 
 impl Related<super::comment_target::Entity> for Entity {
@@ -68,27 +66,12 @@ impl Related<super::release_event::Entity> for Entity {
     }
 }
 
-impl Related<super::release_event_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseEventHistory.def()
-    }
-}
-
 impl Related<super::release::Entity> for Entity {
     fn to() -> RelationDef {
         super::release_event::Relation::Release.def()
     }
     fn via() -> Option<RelationDef> {
         Some(super::release_event::Relation::Event.def().rev())
-    }
-}
-
-impl Related<super::release_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::release_event_history::Relation::ReleaseHistory.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(super::release_event_history::Relation::Event.def().rev())
     }
 }
 

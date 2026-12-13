@@ -1,0 +1,21 @@
+[package]
+edition = "2024"
+name    = "thcdb-feature-catalog-model"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "catalog_model"
+path = "src/lib.rs"
+
+[dependencies]
+constants.workspace   = true
+derive_more.workspace = true
+libfp.workspace       = true
+domain.workspace      = true
+log.workspace         = true
+serde.workspace       = true
+utoipa.workspace      = true

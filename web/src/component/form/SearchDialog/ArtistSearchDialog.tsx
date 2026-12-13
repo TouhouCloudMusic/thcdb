@@ -72,7 +72,7 @@ export function ArtistSearchDialog(
 			}
 			return artist
 		},
-		enabled: Boolean(searchTerm()),
+		enabled: !props.disabled && Boolean(searchTerm()),
 	}))
 
 	return (

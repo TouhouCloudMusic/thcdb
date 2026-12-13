@@ -5,9 +5,9 @@ import type { StyleXStyles } from "@stylexjs/stylex"
 import type { LabelMutation } from "@thc/query"
 import { For } from "solid-js"
 
-import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
 import { lineHeights, fontSizes, px } from "~/style/tokens.stylex"
+import { CorrectionSubmissionError } from "~/view/correction/pendingCorrection"
 
 import { useLabelForm } from "../context"
 
@@ -71,9 +71,10 @@ export function LabelFormDesc(props: Props) {
 			</Field>
 
 			<div {...stylex.attrs(styles.errors)}>
-				<FormComp.ErrorMessage styles={styles.errorMessage}>
-					{props.mutation.isError ? props.mutation.error.message : undefined}
-				</FormComp.ErrorMessage>
+				<CorrectionSubmissionError
+					mutation={props.mutation}
+					styles={styles.errorMessage}
+				/>
 			</div>
 		</div>
 	)

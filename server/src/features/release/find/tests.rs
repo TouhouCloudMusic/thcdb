@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use entity::credit_role;
 use infra_db::SeaOrmRepository;
-use release_repo::{FindReleaseFilter, find_one, write};
+use release_repo::{FindReleaseFilter, find_one, mutation};
 use sea_orm::ActiveValue::Set;
 use sea_orm::EntityTrait;
 use serde_json::json;
@@ -33,17 +33,17 @@ async fn loading_a_release_keeps_artists_on_their_tracks_and_credits()
     let release = serde_json::from_value(json!({
         "title": "Guest appearances",
         "release_type": "Album",
-        "artists": [artist.id],
+        "artists": [{"artist_id": artist.id}],
         "credits": [{"artist_id": producer.id, "role_id": role_id}],
         "discs": [{"name": "Disc A"}],
         "tracks": [
-            {"song_id": song.id, "disc_index": 0, "artists": [artist.id]},
-            {"song_id": song.id, "disc_index": 0, "artists": [guest.id]},
+            {"song_id": song.id, "disc_index": 0, "artists": [{"artist_id": artist.id}]},
+            {"song_id": song.id, "disc_index": 0, "artists": [{"artist_id": guest.id}]},
             {"song_id": song.id, "disc_index": 0, "artists": []},
         ],
         "catalog_nums": [], "events": [], "localized_titles": [], "links": [],
     }))?;
-    let id = write::create(conn, &release).await?;
+    let id = mutation::create(conn, release).await?;
 
     let languages = HashMap::new();
     let detail =

@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex"
 import { Show } from "solid-js"
 
 import { CreditList } from "~/component/display/credit"
-import { SongCreditStatics } from "~/domain/song"
 import { assertContext } from "~/utils/solid/assertContext"
 
 import { SongInfoPageContext } from ".."
@@ -20,15 +19,11 @@ const styles = stylex.create({
 
 export function SongInfoCredit() {
 	const ctx = assertContext(SongInfoPageContext)
-	const groupedCredits = () =>
-		SongCreditStatics.groupByArtist(ctx.song.credits ?? []).toSorted((a, b) =>
-			a.artist.name.localeCompare(b.artist.name),
-		)
 
 	return (
-		<Show when={groupedCredits().length > 0}>
+		<Show when={ctx.song.credits?.length}>
 			<ul {...stylex.attrs(styles.credits)}>
-				<CreditList credits={groupedCredits()} />
+				<CreditList credits={ctx.song.credits} />
 			</ul>
 		</Show>
 	)

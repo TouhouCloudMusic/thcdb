@@ -83,7 +83,7 @@ export function LabelInfoPage(props: Props) {
 						</div>
 						<LabelInfoComments />
 						<EntityCorrectionMetadataSection
-							entityType="label"
+							entityType="Label"
 							entityId={props.label.id}
 							correctionHistory={props.correctionHistory}
 						/>

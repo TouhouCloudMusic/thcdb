@@ -1,24 +1,33 @@
+import type { FormStore } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
+import type { StyleXStyles } from "@stylexjs/stylex"
 import { useQueryClient } from "@tanstack/solid-query"
 import type { QueryClient, UseMutationResult } from "@tanstack/solid-query"
-import { Link, notFound, useNavigate } from "@tanstack/solid-router"
-import type { CorrectionMutation } from "@thc/query"
+import { Link, notFound, useBlocker, useNavigate } from "@tanstack/solid-router"
+import { CorrectionMutation } from "@thc/query"
 import { createSignal, Show } from "solid-js"
-import type { ParentProps } from "solid-js"
+import type { JSX, ParentProps } from "solid-js"
 import * as v from "valibot"
 
+import { Button, buttonStyleAttrs } from "~/component/atomic/button"
+import { FormComp } from "~/component/atomic/form"
+import { showToast } from "~/component/toast"
+import type { EntityType } from "~/hey-api"
 import {
-	Button,
-	buttonSizeStyles,
-	buttonStyles,
-} from "~/component/atomic/button"
-import { pendingCorrectionOptions } from "~/hey-api/@tanstack/solid-query.gen"
-import type { PendingCorrectionData } from "~/hey-api/types.gen"
+	getCorrectionEditDataOptions,
+	pendingCorrectionOptions,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { palette } from "~/style/color/palette.stylex"
 import { link } from "~/style/link"
 import { surfaceStyles } from "~/style/primitives"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
+
+import { DiffEntries } from "./DiffEntries"
+import { refreshCorrectionQueries } from "./cache"
+import { correctionSubmissionIssue, parseCorrectionEdit } from "./editor"
+import type { CorrectionEdit } from "./editor"
+import { correctionEditPath, entityPath } from "./entityMap"
 
 const styles = stylex.create({
 	loading: {
@@ -81,6 +90,23 @@ const styles = stylex.create({
 		lineHeight: "1.5rem",
 		color: colors.textSecondary,
 	},
+	diffHeading: {
+		paddingInline: px[16],
+		paddingBlock: px[12],
+		fontSize: fontSizes.sm,
+		lineHeight: lineHeights.sm,
+		fontWeight: 500,
+		color: colors.textPrimary,
+		backgroundColor: colors.backgroundSecondary,
+	},
+	submissionError: {
+		display: "flex",
+		flexDirection: "column",
+		alignItems: "flex-start",
+		gap: px[8],
+		gridColumn: "1 / -1",
+		overflowWrap: "anywhere",
+	},
 	actions: {
 		marginTop: px[16],
 		display: "flex",
@@ -89,9 +115,6 @@ const styles = stylex.create({
 		gap: px[8],
 	},
 })
-
-export type PendingCorrectionEntityType =
-	PendingCorrectionData["path"]["entity_type"]
 
 type PendingCorrectionNoticeProps = {
 	correctionId: number
@@ -107,18 +130,15 @@ export const pendingCorrectionEditSearchSchema = v.object({
 	correctionId: v.fallback(v.optional(v.number()), undefined),
 })
 
-function pendingCorrectionQuery(
-	entityType: PendingCorrectionEntityType,
-	entityId: number,
-) {
+function pendingCorrectionQuery(entityType: EntityType, entityId: number) {
 	return pendingCorrectionOptions({
-		path: { entity_type: entityType, id: entityId },
+		path: entityPath(entityType, entityId),
 	})
 }
 
 export async function invalidatePendingCorrection(
 	queryClient: QueryClient,
-	entityType: PendingCorrectionEntityType,
+	entityType: EntityType,
 	entityId: number,
 ) {
 	const query = pendingCorrectionQuery(entityType, entityId)
@@ -130,7 +150,7 @@ export async function invalidatePendingCorrection(
 
 export async function fetchLatestPendingCorrectionId(
 	queryClient: QueryClient,
-	entityType: PendingCorrectionEntityType,
+	entityType: EntityType,
 	entityId: number,
 ) {
 	const query = pendingCorrectionQuery(entityType, entityId)
@@ -139,28 +159,6 @@ export async function fetchLatestPendingCorrectionId(
 	const response = await queryClient.fetchQuery(query)
 
 	return response.data
-}
-
-export async function checkPendingCorrectionConflict(
-	queryClient: QueryClient,
-	entityType: PendingCorrectionEntityType,
-	entityId: number,
-	revisionCorrectionId?: number,
-) {
-	const pendingCorrectionId = await fetchLatestPendingCorrectionId(
-		queryClient,
-		entityType,
-		entityId,
-	)
-
-	return {
-		editCorrectionId: revisionCorrectionId,
-		blockingCorrectionId:
-			revisionCorrectionId === undefined ? pendingCorrectionId : undefined,
-		isInvalidRevision:
-			revisionCorrectionId !== undefined
-			&& pendingCorrectionId !== revisionCorrectionId,
-	}
 }
 
 export function getEditSearchDeps({
@@ -173,154 +171,258 @@ export function getEditSearchDeps({
 	}
 }
 
-export async function ensurePendingCorrectionEditable(
-	queryClient: QueryClient,
-	entityType: PendingCorrectionEntityType,
-	entityId: number,
-	revisionCorrectionId?: number,
-) {
-	const { isInvalidRevision, ...pendingCorrectionGate } =
-		await checkPendingCorrectionConflict(
-			queryClient,
-			entityType,
-			entityId,
-			revisionCorrectionId,
-		)
+type EntityEdit<Entity, Data> = {
+	entity: Entity
+	edit: CorrectionEdit
+	initialData: Data
+}
 
-	if (isInvalidRevision) {
+type EditState<Entity, Data> =
+	| { kind: "Blocked"; correctionId: number }
+	| ({ kind: "Ready" } & EntityEdit<Entity, Data>)
+
+export type EntityFormProps<Entity, Data> =
+	| { type: "new" }
+	| ({ type: "edit" } & EntityEdit<Entity, Data>)
+
+export async function ensurePendingCorrectionEditable<
+	Entity extends { id: number },
+	T extends v.GenericSchema<object, object>,
+	Data,
+>(
+	queryClient: QueryClient,
+	{
+		entityType,
+		entity,
+		revisionCorrectionId,
+	}: {
+		entityType: EntityType
+		entity: Entity
+		revisionCorrectionId: number | undefined
+	},
+	schema: T,
+	prepare: (candidate: v.InferOutput<T>) => Promise<Data> | Data,
+): Promise<EditState<Entity, Data>> {
+	const entityId = entity.id
+	const pendingId = await fetchLatestPendingCorrectionId(
+		queryClient,
+		entityType,
+		entityId,
+	)
+	if (
+		revisionCorrectionId !== undefined
+		&& pendingId !== revisionCorrectionId
+	) {
 		throw notFound()
 	}
+	if (revisionCorrectionId === undefined && pendingId != null) {
+		return { kind: "Blocked", correctionId: pendingId }
+	}
 
-	return pendingCorrectionGate
+	const { data } = await queryClient.fetchQuery({
+		...getCorrectionEditDataOptions({
+			path: correctionEditPath(entityType, entityId),
+			query: { correction_id: revisionCorrectionId },
+		}),
+		staleTime: 0,
+	})
+	const edit = parseCorrectionEdit(schema, data)
+	const initialData = await prepare(
+		edit.kind === "Edit" ? edit.candidate : edit.basis,
+	)
+	return {
+		kind: "Ready",
+		entity,
+		edit,
+		initialData,
+	}
 }
 
-type EditProps<TEntity extends { id: number }> =
+type SubmissionTarget =
 	| { type: "new" }
-	| {
-			type: "edit"
-			entity: TEntity
-			pendingCorrectionId?: number
-	  }
+	| { type: "edit"; entity: { id: number }; edit: CorrectionEdit }
 
 type CorrectionSubmitResult = CorrectionMutation.CorrectionSubmitResult
-type EntityMutationParams<TData> =
+type Submission = { data: object; description: string }
+type EntityMutationParams<TData extends Submission> =
 	CorrectionMutation.EntityCorrectionMutationParams<TData>
 
-type EntityFormSubmitConfig<
-	TEntity extends { id: number },
-	TData,
-	TMutation extends UseMutationResult<
+type EntityFormSubmitConfig<TData extends Submission> = {
+	form: Pick<FormStore, "isDirty" | "isSubmitting">
+	entityType: EntityType
+	target: SubmissionTarget
+	mutation: UseMutationResult<
 		CorrectionSubmitResult,
 		Error,
 		EntityMutationParams<TData>
-	>,
-> = {
-	entityType: PendingCorrectionEntityType
-	mutation: TMutation
-	props: EditProps<TEntity>
-	onCreateSuccess?: (result: CorrectionSubmitResult) => void | Promise<void>
-	onUpdateSuccess?: (result: CorrectionSubmitResult) => void | Promise<void>
-	onError?: (error: unknown, type: "create" | "update") => boolean | undefined
+	>
+	onCreateSuccess?: (client: QueryClient) => void
 }
 
-export function createEntityFormSubmit<
-	TEntity extends { id: number },
-	TData,
-	TMutation extends UseMutationResult<
-		CorrectionSubmitResult,
-		Error,
-		EntityMutationParams<TData>
-	> = UseMutationResult<
-		CorrectionSubmitResult,
-		Error,
-		EntityMutationParams<TData>
-	>,
->(config: EntityFormSubmitConfig<TEntity, TData, TMutation>) {
+export function createEntityFormSubmit<TData extends Submission>(
+	config: EntityFormSubmitConfig<TData>,
+) {
+	const { t } = useLingui()
 	const navigator = useNavigate()
 	const queryClient = useQueryClient()
-	const entityId = () => {
-		if (config.props.type === "edit") return config.props.entity.id
-	}
-
 	const [pendingCorrectionId, setPendingCorrectionId] = createSignal<number>()
+	const isSubmitting = () =>
+		config.form.isSubmitting || config.mutation.isPending
 
-	const invalidateCurrentPendingCorrection = async () => {
-		const currentEntityId = entityId()
-		if (currentEntityId === undefined) return
+	useBlocker({
+		shouldBlockFn() {
+			if (!config.form.isDirty || config.mutation.isSuccess) return false
 
-		await invalidatePendingCorrection(
-			queryClient,
-			config.entityType,
-			currentEntityId,
-		)
-	}
+			return !globalThis.confirm(
+				t`Are you sure you want to leave this page? Your changes will be lost.`,
+			)
+		},
+	})
 
-	const navigateToCorrection = (correctionId: number) => {
-		void navigator({
-			to: "/correction/$id",
-			params: { id: correctionId.toString() },
-		})
-	}
-
-	const handleSubmitResult = (
+	const handleSuccess = async (
 		result: CorrectionSubmitResult,
-		onSuccess?: (result: CorrectionSubmitResult) => void | Promise<void>,
+		params: EntityMutationParams<TData>,
 	) => {
+		await refreshCorrectionQueries(queryClient, {
+			correctionId: result.correction_id,
+			entityType: config.entityType,
+			entityId: result.entity_id,
+			includePublishedData: params.type === "Create",
+		})
 		if (result.kind === "Conflict") {
 			setPendingCorrectionId(result.correction_id)
 			return
 		}
 
-		void onSuccess?.(result)
-		navigateToCorrection(result.correction_id)
+		if (params.type === "Create") config.onCreateSuccess?.(queryClient)
+		void navigator({
+			to: "/correction/$id",
+			params: { id: result.correction_id.toString() },
+		})
+	}
+
+	const submit = (params: EntityMutationParams<TData>) => {
+		config.mutation.mutate(params, {
+			onSuccess(result) {
+				void handleSuccess(result, params)
+			},
+			onError(error) {
+				if (
+					params.type !== "Update"
+					|| CorrectionMutation.getSubmissionErrorStatus(error) !== 409
+				)
+					return
+				void refreshCorrectionQueries(queryClient, {
+					correctionId: params.submission?.correction_id,
+					entityType: config.entityType,
+					entityId: params.id,
+					includePublishedData: false,
+				})
+			},
+		})
 	}
 
 	const handleSubmit = (data: TData) => {
-		if (config.props.type === "new") {
-			config.mutation.mutate(
-				{ type: "Create", data },
-				{
-					onSuccess(result) {
-						handleSubmitResult(result, config.onCreateSuccess)
-					},
-					onError(error) {
-						if (config.onError?.(error, "create") === false) return
-						if (import.meta.env.DEV) {
-							console.error(`Failed to create ${config.entityType}:`, error)
-						}
-					},
-				},
-			)
+		if (config.mutation.isPending || config.mutation.isSuccess) return
+
+		if (config.target.type === "new") {
+			submit({ type: "Create", data })
 			return
 		}
 
-		config.mutation.mutate(
-			{
-				type: "Update",
-				id: config.props.entity.id,
-				correctionId: config.props.pendingCorrectionId,
-				data,
+		const { edit, entity } = config.target
+		const issue = correctionSubmissionIssue(config.entityType, edit, data)
+		if (issue) {
+			showToast({
+				tone: "error",
+				title:
+					issue === "empty"
+						? t`Change at least one field before submitting a correction.`
+						: t`This revision matches the current correction. Change a field or the description.`,
+			})
+			return
+		}
+
+		submit({
+			type: "Update",
+			id: entity.id,
+			submission: edit.kind === "New" ? undefined : edit.submission,
+			data: {
+				baseline_snapshot: edit.baseline_snapshot,
+				data: data.data,
+				description: data.description,
 			},
-			{
-				onSuccess(result) {
-					void invalidateCurrentPendingCorrection()
-					handleSubmitResult(result, config.onUpdateSuccess)
-				},
-				onError(error) {
-					if (config.onError?.(error, "update") === false) return
-					if (import.meta.env.DEV) {
-						console.error(`Failed to update ${config.entityType}:`, error)
-					}
-				},
-			},
-		)
+		})
 	}
 
 	return {
 		handleSubmit,
+		isSubmitting,
 		mutation: config.mutation,
 		pendingCorrectionId,
 	}
+}
+
+type SubmissionErrorProps = {
+	mutation: {
+		error: Error | null
+		variables?: EntityMutationParams<Submission>
+	}
+	styles?: StyleXStyles
+}
+
+export function CorrectionSubmissionError(props: SubmissionErrorProps) {
+	const { t } = useLingui()
+	const correctionId = () => {
+		const params = props.mutation.variables
+		if (params?.type === "Update") return params.submission?.correction_id
+	}
+
+	return (
+		<Show when={props.mutation.error}>
+			{(error) => {
+				const conflict = () =>
+					CorrectionMutation.getSubmissionErrorStatus(error()) === 409
+				return (
+					<div
+						role="alert"
+						{...stylex.attrs(styles.submissionError)}
+					>
+						<FormComp.ErrorMessage styles={props.styles}>
+							{conflict()
+								? t`The published data or the correction changed. Review the latest version in a new tab. Your edits are still here.`
+								: error().message}
+						</FormComp.ErrorMessage>
+						<Show when={conflict()}>
+							<Show
+								when={correctionId()}
+								fallback={
+									<a
+										href={globalThis.location.href}
+										target="_blank"
+										class={stylex.attrs(link.base, link.withUnderline).class}
+									>
+										{t`Open the latest published data`}
+									</a>
+								}
+							>
+								{(id) => (
+									<Link
+										to="/correction/$id"
+										params={{ id: String(id()) }}
+										target="_blank"
+										class={stylex.attrs(link.base, link.withUnderline).class}
+									>
+										{t`Open the latest correction`}
+									</Link>
+								)}
+							</Show>
+						</Show>
+					</div>
+				)
+			}}
+		</Show>
+	)
 }
 
 export function PendingCorrectionBoundary(
@@ -379,20 +481,59 @@ export function PendingCorrectionNoticePanel(
 					<Link
 						to="/correction/$id"
 						params={{ id: props.correctionId.toString() }}
-						class={
-							stylex.attrs(
-								link.base,
-								buttonStyles.base,
-								buttonStyles.solid,
-								buttonStyles.gray,
-								buttonSizeStyles.sm,
-							).class
-						}
+						{...buttonStyleAttrs({ appearance: "solid", size: "sm" })}
 					>
 						{t`View correction`}
 					</Link>
 				</div>
 			</div>
 		</div>
+	)
+}
+
+type CorrectionEditBoundaryProps<Entity, Data> = {
+	state: EditState<Entity, Data>
+	children: (state: EntityEdit<Entity, Data>) => JSX.Element
+}
+
+export function CorrectionEditBoundary<Entity, Data>(
+	props: CorrectionEditBoundaryProps<Entity, Data>,
+) {
+	const { t } = useLingui()
+
+	return (
+		<Show
+			when={props.state}
+			keyed
+		>
+			{(state) => {
+				if (state.kind === "Blocked") {
+					return <PendingCorrectionBoundary correctionId={state.correctionId} />
+				}
+
+				return (
+					<>
+						{state.edit.kind === "Outdated" && (
+							<div>
+								<p {...stylex.attrs(styles.body, styles.description)}>
+									<output>
+										{t`The published data differs from the submission baseline. This form starts from the latest published values. Review the previous proposal and reapply the changes you want to keep.`}
+									</output>
+								</p>
+								<h2
+									{...stylex.attrs(styles.diffHeading)}
+								>{t`Proposed changes`}</h2>
+								<DiffEntries changes={state.edit.proposed_changes} />
+								<h2
+									{...stylex.attrs(styles.diffHeading)}
+								>{t`Published data compared with the submission baseline`}</h2>
+								<DiffEntries changes={state.edit.upstream_changes} />
+							</div>
+						)}
+						{props.children(state)}
+					</>
+				)
+			}}
+		</Show>
 	)
 }

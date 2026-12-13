@@ -1,6 +1,7 @@
 use axum::Json;
 use axum::extract::{FromRef, Path, Query, State};
-use domain::shared::{NonEmptyString, PageResponse};
+use domain::pagination::PageResponse;
+use domain::text::NonEmptyString;
 use entity::enums::EntityType;
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};

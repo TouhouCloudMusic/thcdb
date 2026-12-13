@@ -1,6 +1,6 @@
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use entity::enums::EntityType;
-use infra_db::SeaOrmRepository;
+use infra_db::DatabaseTransaction;
 use release_repo::ReleaseListItem;
 
 use super::{PageQuery, ReleaseFilter, ReleaseSortField};
@@ -10,13 +10,13 @@ use crate::shared::http::{CorrectionSortField, SortDirection};
 
 #[infra_db::observe("release.find_sorted_by_release_date")]
 async fn find_sorted_by_release_date(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     filter: ReleaseFilter,
     sort_direction: SortDirection,
     pagination: PageQuery,
 ) -> Result<PageResponse<ReleaseListItem>, DatabaseError> {
     let (items, total_items) = release_repo::find_list_page(
-        &repo.conn,
+        tx,
         filter.release_types,
         Some(sort_direction.into()),
         pagination.offset(),
@@ -28,14 +28,14 @@ async fn find_sorted_by_release_date(
 
 #[infra_db::observe("release.find_sorted_by_correction")]
 async fn find_sorted_by_correction(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     filter: ReleaseFilter,
     sort_field: CorrectionSortField,
     sort_direction: SortDirection,
     pagination: PageQuery,
 ) -> Result<PageResponse<ReleaseListItem>, DatabaseError> {
     let entity_ids = crate::features::correction::correction_sorted_entity_ids(
-        &repo.conn,
+        tx,
         EntityType::Release,
         sort_field,
         sort_direction.into(),
@@ -43,12 +43,9 @@ async fn find_sorted_by_correction(
     .await
     .db_context("list correction-sorted release ids")?;
 
-    let releases = release_repo::find_list_by_ids(
-        &repo.conn,
-        filter.release_types,
-        &entity_ids,
-    )
-    .await?;
+    let releases =
+        release_repo::find_list_by_ids(tx, filter.release_types, &entity_ids)
+            .await?;
     let releases =
         utils::sort_by_id_list(releases, &entity_ids, |release| release.id);
 
@@ -57,7 +54,7 @@ async fn find_sorted_by_correction(
 
 #[infra_db::observe("release.find_by_filter")]
 pub(crate) async fn find_by_filter(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     filter: ReleaseFilter,
     pagination: PageQuery,
 ) -> Result<PageResponse<ReleaseListItem>, DatabaseError> {
@@ -67,7 +64,7 @@ pub(crate) async fn find_by_filter(
         let page = match sort_field {
             ReleaseSortField::ReleaseDate => {
                 find_sorted_by_release_date(
-                    repo,
+                    tx,
                     filter,
                     sort_direction,
                     pagination,
@@ -76,7 +73,7 @@ pub(crate) async fn find_by_filter(
             }
             ReleaseSortField::CreatedAt => {
                 find_sorted_by_correction(
-                    repo,
+                    tx,
                     filter,
                     CorrectionSortField::CreatedAt,
                     sort_direction,
@@ -86,7 +83,7 @@ pub(crate) async fn find_by_filter(
             }
             ReleaseSortField::UpdatedAt => {
                 find_sorted_by_correction(
-                    repo,
+                    tx,
                     filter,
                     CorrectionSortField::UpdatedAt,
                     sort_direction,
@@ -99,7 +96,7 @@ pub(crate) async fn find_by_filter(
     }
 
     let (items, total_items) = release_repo::find_list_page(
-        &repo.conn,
+        tx,
         filter.release_types,
         None,
         pagination.offset(),

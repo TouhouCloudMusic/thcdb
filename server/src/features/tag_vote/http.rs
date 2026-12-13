@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use domain::shared::CursorResponse;
+use domain::pagination::CursorResponse;
 use serde::Deserialize;
 use tag_vote_core::{EntityType, Score, TagAggregate};
 use utoipa::{IntoParams, ToSchema};

@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
+import { Link } from "@tanstack/solid-router"
 import { Show } from "solid-js"
 
 import { ExternalLinks } from "~/component/data/ExternalLinks"
@@ -7,6 +8,7 @@ import { Intersperse } from "~/component/data/Intersperse"
 import { RELEASE_TYPE_LABELS } from "~/domain/release/constants"
 import { DateWithPrecision } from "~/domain/shared"
 import { palette } from "~/style/color/palette.stylex"
+import { link } from "~/style/link"
 import { radius, colors, lineHeights, fontSizes } from "~/style/tokens.stylex"
 import { assertContext } from "~/utils/solid/assertContext"
 
@@ -26,6 +28,7 @@ const styles = stylex.create({
 		alignItems: "center",
 	},
 	rangeSeparator: { whiteSpace: "pre", color: colors.textTertiary },
+	events: { overflowWrap: "anywhere" },
 	catalogs: { display: "flex", flexWrap: "wrap", alignItems: "baseline" },
 	catalogSeparator: { whiteSpace: "pre" },
 	catalog: { borderRadius: radius.sm },
@@ -64,6 +67,26 @@ export function ReleaseInfoDetails() {
 							{DateWithPrecision.display(ctx.release.recording_date_end)}
 						</span>
 					</Show>
+				</div>
+			</Show>
+
+			<Show when={ctx.release.events?.length}>
+				<div {...stylex.attrs(styles.detailLabel)}>{t`Events`}</div>
+				<div {...stylex.attrs(styles.events)}>
+					<Intersperse
+						of={ctx.release.events}
+						with=" / "
+					>
+						{(event) => (
+							<Link
+								class={stylex.attrs(link.base, link.withUnderline).class}
+								to="/event/$id"
+								params={{ id: event.id.toString() }}
+							>
+								{event.name}
+							</Link>
+						)}
+					</Intersperse>
 				</div>
 			</Show>
 

@@ -32,8 +32,6 @@ pub enum Relation {
     LabelLink,
     #[sea_orm(has_many = "super::release_catalog_number::Entity")]
     ReleaseCatalogNumber,
-    #[sea_orm(has_many = "super::release_catalog_number_history::Entity")]
-    ReleaseCatalogNumberHistory,
 }
 
 impl Related<super::comment_target::Entity> for Entity {
@@ -63,12 +61,6 @@ impl Related<super::label_link::Entity> for Entity {
 impl Related<super::release_catalog_number::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ReleaseCatalogNumber.def()
-    }
-}
-
-impl Related<super::release_catalog_number_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseCatalogNumberHistory.def()
     }
 }
 

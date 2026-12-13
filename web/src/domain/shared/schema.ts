@@ -15,8 +15,13 @@ export const EntityId_fromStr = v.safeParser(
 	v.pipe(v.string(), v.transform(Number), EntityId),
 )
 
-export const EntityIdent = v.pipe(
+export const NonBlankString = v.pipe(
 	v.string(),
+	v.regex(/\P{White_Space}/u, "Must contain a non-whitespace character"),
+)
+
+export const EntityIdent = v.pipe(
+	NonBlankString,
 	v.minLength(ENTITY_IDENT_MIN_LEN),
 	v.maxLength(ENTITY_IDENT_MAX_LEN),
 )
@@ -27,12 +32,25 @@ export const HttpUrl = v.pipe(
 	v.regex(/^[Hh][Tt][Tt][Pp][Ss]?:\/\//u, "URL must use HTTP or HTTPS"),
 )
 
-const locationField = v.nullish(v.pipe(v.string(), v.nonEmpty()))
-export const Location = v.object({
-	country: locationField,
-	province: locationField,
-	city: locationField,
-})
+function trimUnicodeWhitespace(value: string) {
+	return value.replaceAll(/^\p{White_Space}+|\p{White_Space}+$/gu, "")
+}
+
+const locationField = v.nullish(
+	v.pipe(NonBlankString, v.transform(trimUnicodeWhitespace)),
+)
+export const Location = v.pipe(
+	v.object({
+		country: locationField,
+		province: locationField,
+		city: locationField,
+	}),
+	v.transform((location) =>
+		Object.values(location).some((value) => value != null)
+			? location
+			: undefined,
+	),
+)
 export type Location = v.InferInput<typeof Location>
 
 export const DatePrecision = v.union(

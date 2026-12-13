@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex"
 import { useRouterState } from "@tanstack/solid-router"
+import type { ArrayElement } from "@thc/toolkit/types"
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
@@ -133,7 +134,7 @@ const STORY_ENTRIES = [
 
 const STATUS_OPTIONS = ["Pending", "Approved", "Rejected"] as const
 
-type StoryStatus = (typeof STATUS_OPTIONS)[number]
+type StoryStatus = ArrayElement<typeof STATUS_OPTIONS>
 
 type StoryEntry = {
 	detail: ImageQueueDetail

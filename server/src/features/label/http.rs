@@ -1,15 +1,21 @@
+mod input;
+
 use axum::Json;
 use axum::extract::{Path, State};
-use label_repo::write::NewLabel;
+use axum_extra::extract::WithRejection;
+use correction_core::SubmissionRef;
+use label_repo::mutation::NewLabel;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::{find, service};
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
-use crate::features::correction::service::CorrectionUpsertMode;
+use crate::adapter::inbound::rest::{
+    AppRouter, BadRequestOnJsonDataError, CurrentUser,
+};
 use crate::features::correction::{
-    CorrectionSubmitResult, NewCorrectionRequest, SubmissionError,
+    CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
+    Submission, SubmissionError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -39,9 +45,12 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
 async fn create_label(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    Json(dto): Json<NewCorrectionRequest<NewLabel>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<NewCorrectionRequest<input::LabelInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service.create(dto.with_author(user)).await?;
+    let result = service.create(dto.into_correction(user)?).await?;
     Ok(Data::from(result))
 }
 
@@ -49,24 +58,28 @@ async fn create_label(
     post,
     tag = TAG,
     path = "/label/{id}",
-    request_body = NewCorrectionRequest<NewLabel>,
+    request_body = CreateCorrectionRequest<NewLabel>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn upsert_label_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path(id): Path<i32>,
-    Json(dto): Json<NewCorrectionRequest<NewLabel>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<CreateCorrectionRequest<input::LabelInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Create,
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: None,
+        data: NewLabel::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }
@@ -79,24 +92,31 @@ async fn upsert_label_correction(
         ("id" = i32, Path, description = "Label id"),
         ("correction_id" = i32, Path, description = "Pending correction id"),
     ),
-    request_body = NewCorrectionRequest<NewLabel>,
+    request_body = UpdateCorrectionRequest<NewLabel>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn update_label_pending_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path((id, correction_id)): Path<(i32, i32)>,
-    Json(dto): Json<NewCorrectionRequest<NewLabel>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<UpdateCorrectionRequest<input::LabelInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            id,
-            dto.with_author(user),
-            CorrectionUpsertMode::Update { correction_id },
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: id,
+        target: Some(SubmissionRef {
+            correction_id,
+            submission_id: dto.submission_id,
+        }),
+        data: NewLabel::try_from(dto.data)?,
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }

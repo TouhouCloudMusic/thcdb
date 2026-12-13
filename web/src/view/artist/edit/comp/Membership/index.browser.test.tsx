@@ -1,4 +1,4 @@
-import { createForm, getInput, reset } from "@formisch/solid"
+import { getInput, move } from "@formisch/solid"
 import {
 	cleanup,
 	render,
@@ -18,9 +18,9 @@ import { loadLocale } from "~/state/i18n/runtime"
 import { worker } from "~/test/browser"
 
 import { ArtistFormMembership } from "."
-import { ArtistFormProvider } from "../../context"
-import type { ArtistEditFormContextValue } from "../../context"
-import { ArtistFormSchema } from "../../schema"
+import { ArtistFormProvider, createArtistFormController } from "../../context"
+import type { ArtistFormController } from "../../context"
+import { ArtistFormArtistTypeField } from "../ArtistType"
 
 const queryClients: QueryClient[] = []
 const selectedArtist = createMockNamedReference(4)
@@ -48,10 +48,10 @@ function renderMemberships(memberships: TestMembership[]) {
 		defaultOptions: { queries: { retry: false } },
 	})
 	queryClients.push(queryClient)
-	let createdForm: ArtistEditFormContextValue["formStore"] | undefined
+	let controller: ArtistFormController | undefined
 	const rendered = render(() => {
-		createdForm = createForm({
-			schema: ArtistFormSchema,
+		controller = createArtistFormController({
+			artistId: 100,
 			initialInput: {
 				data: {
 					artist_type: "Solo",
@@ -62,15 +62,15 @@ function renderMemberships(memberships: TestMembership[]) {
 		return (
 			<QueryClientProvider client={queryClient}>
 				<I18NProvider initialLocale="en">
-					<ArtistFormProvider value={{ artistId: 100, formStore: createdForm }}>
+					<ArtistFormProvider value={controller}>
+						<ArtistFormArtistTypeField />
 						<ArtistFormMembership />
 					</ArtistFormProvider>
 				</I18NProvider>
 			</QueryClientProvider>
 		)
 	})
-	const form = createdForm
-	assert(form)
+	assert(controller)
 
 	const header = within(rendered.container).getByText(
 		"Membership",
@@ -85,19 +85,24 @@ function renderMemberships(memberships: TestMembership[]) {
 	}
 
 	return {
-		form,
+		form: controller.formStore,
+		reset: controller.reset,
 		header,
 		list,
 		rowFor,
 	}
 }
 
-async function addMembership(header: HTMLElement, artist: SimpleArtist) {
+async function addMembership(
+	header: HTMLElement,
+	artist: SimpleArtist,
+	artistType: "Solo" | "Multiple",
+) {
 	worker.use(
 		http.get("*/api/artist", () =>
 			HttpResponse.json({
 				status: "Ok",
-				data: [{ ...artist, artist_type: "Multiple" }],
+				data: [{ ...artist, artist_type: artistType }],
 			}),
 		),
 	)
@@ -138,6 +143,11 @@ function tenureYears(row: HTMLElement) {
 		.map((input) => input.value)
 }
 
+async function chooseArtistType(option: string) {
+	await userEvent.click(screen.getByRole("button", { name: /Artist Type/u }))
+	await userEvent.click(await screen.findByRole("option", { name: option }))
+}
+
 describe("artist memberships", () => {
 	beforeEach(() => loadLocale("en"))
 	afterEach(() => {
@@ -146,11 +156,113 @@ describe("artist memberships", () => {
 		queryClients.length = 0
 	})
 
+	it("switching from solo artist to group changes the search from groups to solo artists", async () => {
+		expect.hasAssertions()
+		const { header } = renderMemberships([])
+		const filters: string[][] = []
+		worker.use(
+			http.get("*/api/artist", ({ request }) => {
+				filters.push(new URL(request.url).searchParams.getAll("artist_type"))
+				return HttpResponse.json({
+					status: "Ok",
+					data: [
+						{ id: 1, name: "Example group", artist_type: "Multiple" },
+						{ id: 2, name: "Example member", artist_type: "Solo" },
+						{ id: 3, name: "Example unknown", artist_type: "Unknown" },
+					],
+				})
+			}),
+		)
+		const trigger = within(header).getByRole("button")
+		await userEvent.click(trigger)
+		const dialog = await screen.findByRole("dialog", { name: "Search Artist" })
+		await userEvent.fill(
+			within(dialog).getByPlaceholderText("Search..."),
+			"Example",
+		)
+		await within(dialog).findByRole("button", { name: "Example group" })
+		expect(within(dialog).getAllByRole("listitem")).toHaveLength(1)
+		expect(filters).toStrictEqual([["Multiple"]])
+		await userEvent.keyboard("{Escape}")
+		await waitFor(() => expect(dialog).not.toBeInTheDocument())
+
+		await chooseArtistType("Group")
+		await userEvent.click(trigger)
+		const reopened = await screen.findByRole("dialog", {
+			name: "Search Artist",
+		})
+		await within(reopened).findByRole("button", { name: "Example member" })
+		expect(within(reopened).getAllByRole("listitem")).toHaveLength(1)
+		await waitFor(() => expect(filters).toStrictEqual([["Multiple"], ["Solo"]]))
+	})
+
+	it("switching artist types restores membership drafts and clears the role search", async () => {
+		expect.hasAssertions()
+		const original = createMembership(1, 2001, 2009)
+		const { header, list, rowFor } = renderMemberships([original])
+		await userEvent.fill(
+			within(rowFor(original.artist.name)).getByPlaceholderText("Leave year"),
+			"",
+		)
+
+		await chooseArtistType("Group")
+		await addMembership(header, selectedArtist, "Solo")
+		await addRole(rowFor(selectedArtist.name), selectedRoles.first)
+		const member = within(rowFor(selectedArtist.name))
+		await userEvent.click(
+			member.getByRole("button", { name: "Add membership period" }),
+		)
+		await userEvent.fill(member.getByPlaceholderText("Join year"), "2024")
+
+		await chooseArtistType("Solo Artist")
+		const group = within(rowFor(original.artist.name))
+		expect(group.getByText(original.roles[0].name)).toBeVisible()
+		expect(tenureYears(list)).toStrictEqual(["2001", ""])
+		await userEvent.fill(group.getByPlaceholderText("Search roles..."), "Vocal")
+
+		await chooseArtistType("Group")
+		const restored = within(rowFor(selectedArtist.name))
+		expect(restored.getByText(selectedRoles.first.name)).toBeVisible()
+		expect(tenureYears(list)).toStrictEqual(["2024", ""])
+		expect(restored.getByPlaceholderText("Search roles...")).toHaveValue("")
+	})
+
+	it("keeps a changed membership order marked as unsaved after switching artist types", async () => {
+		expect.hasAssertions()
+		const first = createMembership(1, 2001, 2009)
+		const second = createMembership(2, 2010, 2020)
+		const { form } = renderMemberships([first, second])
+		move(form, { path: ["data", "memberships"], from: 0, to: 1 })
+
+		await chooseArtistType("Group")
+		await chooseArtistType("Solo Artist")
+
+		expect(getInput(form, { path: ["data", "memberships"] })).toMatchObject([
+			second,
+			first,
+		])
+		expect(form.isDirty).toBe(true)
+	})
+
+	it("replacing a membership with another artist clears the previous roles and tenure", async () => {
+		expect.hasAssertions()
+		const original = createMembership(1, 2001, 2009)
+		const { form, header, rowFor } = renderMemberships([original])
+		await userEvent.click(
+			within(rowFor(original.artist.name)).getByRole("button", { name: "" }),
+		)
+		await addMembership(header, selectedArtist, "Multiple")
+		const memberships = getInput(form, { path: ["data", "memberships"] })
+		expect(memberships).toMatchObject([
+			{ artist: selectedArtist, roles: [], tenure: [] },
+		])
+	})
+
 	it("selecting a role updates only the chosen group membership", async () => {
 		expect.hasAssertions()
 		const existing = createMembership(1, 2001, 2009)
 		const { form, header, rowFor } = renderMemberships([existing])
-		await addMembership(header, selectedArtist)
+		await addMembership(header, selectedArtist, "Multiple")
 		await addRole(rowFor(selectedArtist.name), selectedRoles.first)
 		expect(
 			within(rowFor(existing.artist.name)).getByText(existing.roles[0].name),
@@ -230,33 +342,28 @@ describe("artist memberships", () => {
 		expect(tenureYears(secondRow)).toStrictEqual(["2010", "2020"])
 	})
 
-	it("reset restores the original group memberships", async () => {
+	it("reset restores the original memberships and discards drafts for other artist types", async () => {
 		expect.hasAssertions()
 		const original = createMembership(1, 2001, 2009)
-		const { form, header, list, rowFor } = renderMemberships([original])
-		await addMembership(header, selectedArtist)
-		await addRole(rowFor(selectedArtist.name), selectedRoles.first)
+		const { form, reset, header, rowFor } = renderMemberships([original])
 		await userEvent.click(
 			within(rowFor(original.artist.name)).getByRole("button", { name: "" }),
 		)
+		await chooseArtistType("Group")
+		await addMembership(header, selectedArtist, "Solo")
+		await chooseArtistType("Solo Artist")
 
-		reset(form)
-		expect(getInput(form, { path: ["data", "memberships"] })).toMatchObject([
-			original,
-		])
+		reset()
 		const restoredRow = rowFor(original.artist.name)
 		within(restoredRow).getByText(original.roles[0].name)
 		expect(tenureYears(restoredRow)).toStrictEqual(["2001", "2009"])
-		expect(within(list).queryByText(selectedArtist.name)).toBeNull()
 
-		await addRole(rowFor(original.artist.name), selectedRoles.first)
+		await addRole(restoredRow, selectedRoles.first)
 		expect(getInput(form, { path: ["data", "memberships"] })).toMatchObject([
-			{
-				artist: original.artist,
-				roles: [original.roles[0], selectedRoles.first],
-				tenure: original.tenure,
-			},
+			{ ...original, roles: [...original.roles, selectedRoles.first] },
 		])
-		within(rowFor(original.artist.name)).getByText(selectedRoles.first.name)
+
+		await chooseArtistType("Group")
+		expect(getInput(form, { path: ["data", "memberships"] })).toStrictEqual([])
 	})
 })

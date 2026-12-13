@@ -1,5 +1,5 @@
 use artist_repo::list::{self as artist_list, ArtistListItem};
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use entity::enums::EntityType;
 use entity::{artist, release, song, tag};
 use infra_db::SeaOrmRepository;
@@ -30,19 +30,24 @@ pub(super) async fn find_artists(
     tag_id: i32,
     pagination: crate::shared::http::PageQuery,
 ) -> Result<PageResponse<ArtistListItem>, DatabaseError> {
-    let artists = utils::find_many_page(
-        &repo.conn,
-        tag_repo::artists_select(tag_id),
-        pagination,
-        artist::Column::Id,
-        |select| async {
-            artist_list::load(select, &repo.conn)
-                .await
-                .map_err(DatabaseError::from)
-        },
-    )
-    .await?;
-    Ok(artists)
+    let page = repo
+        .conn
+        .with_read_transaction(async |tx| {
+            utils::find_many_page(
+                tx,
+                tag_repo::artists_select(tag_id),
+                pagination,
+                artist::Column::Id,
+                |select| async {
+                    artist_list::load(select, tx)
+                        .await
+                        .map_err(DatabaseError::from)
+                },
+            )
+            .await
+        })
+        .await?;
+    Ok(page)
 }
 
 #[infra_db::observe("tag.find_releases")]
@@ -52,19 +57,24 @@ pub(super) async fn find_releases(
     sort: TagEntitySort,
     pagination: crate::shared::http::PageQuery,
 ) -> Result<PageResponse<ReleaseListItem>, DatabaseError> {
-    let releases = utils::find_many_page(
-        &repo.conn,
-        tag_repo::releases_select(tag_id, sort),
-        pagination,
-        release::Column::Id,
-        |select| async {
-            release_repo::load_list(select, &repo.conn)
-                .await
-                .map_err(DatabaseError::from)
-        },
-    )
-    .await?;
-    Ok(releases)
+    let page = repo
+        .conn
+        .with_read_transaction(async |tx| {
+            utils::find_many_page(
+                tx,
+                tag_repo::releases_select(tag_id, sort),
+                pagination,
+                release::Column::Id,
+                |select| async {
+                    release_repo::load_list(select, tx)
+                        .await
+                        .map_err(DatabaseError::from)
+                },
+            )
+            .await
+        })
+        .await?;
+    Ok(page)
 }
 
 #[infra_db::observe("tag.find_songs")]
@@ -74,19 +84,24 @@ pub(super) async fn find_songs(
     sort: TagEntitySort,
     pagination: crate::shared::http::PageQuery,
 ) -> Result<PageResponse<SongListing>, DatabaseError> {
-    let songs = utils::find_many_page(
-        &repo.conn,
-        tag_repo::songs_select(tag_id, sort),
-        pagination,
-        song::Column::Id,
-        |select| async {
-            song_list::load(select, &repo.conn)
-                .await
-                .map_err(DatabaseError::from)
-        },
-    )
-    .await?;
-    Ok(songs)
+    let page = repo
+        .conn
+        .with_read_transaction(async |tx| {
+            utils::find_many_page(
+                tx,
+                tag_repo::songs_select(tag_id, sort),
+                pagination,
+                song::Column::Id,
+                |select| async {
+                    song_list::load(select, tx)
+                        .await
+                        .map_err(DatabaseError::from)
+                },
+            )
+            .await
+        })
+        .await?;
+    Ok(page)
 }
 
 #[infra_db::observe("tag.find_by_filter")]
@@ -94,31 +109,34 @@ pub(super) async fn find_by_filter(
     repo: &SeaOrmRepository,
     filter: super::TagFilter,
     pagination: crate::shared::http::PageQuery,
-) -> Result<domain::shared::PageResponse<TagListItem>, DatabaseError> {
-    let mut select = tag_repo::list_select(None, filter.tag_types);
-    if let (Some(sort_field), Some(sort_direction)) =
-        (filter.sort_field, filter.sort_direction)
-    {
-        select = crate::features::correction::order_by_latest_correction(
-            select,
-            tag::Column::Id,
-            EntityType::Tag,
-            sort_field,
-            sort_direction.into(),
-        );
-    }
-
-    let page = utils::find_many_page(
-        &repo.conn,
-        select,
-        pagination,
-        tag::Column::Id,
-        |select| async {
-            tag_repo::load_list(select, &repo.conn)
-                .await
-                .map_err(Into::into)
-        },
-    )
-    .await?;
+) -> Result<domain::pagination::PageResponse<TagListItem>, DatabaseError> {
+    let page = repo
+        .conn
+        .with_read_transaction(async |tx| {
+            let mut select = tag_repo::list_select(None, filter.tag_types);
+            if let (Some(sort_field), Some(sort_direction)) =
+                (filter.sort_field, filter.sort_direction)
+            {
+                select =
+                    crate::features::correction::order_by_latest_correction(
+                        select,
+                        tag::Column::Id,
+                        EntityType::Tag,
+                        sort_field,
+                        sort_direction.into(),
+                    );
+            }
+            utils::find_many_page(
+                tx,
+                select,
+                pagination,
+                tag::Column::Id,
+                |select| async {
+                    tag_repo::load_list(select, tx).await.map_err(Into::into)
+                },
+            )
+            .await
+        })
+        .await?;
     Ok(page)
 }

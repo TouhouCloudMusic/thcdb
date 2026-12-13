@@ -6,6 +6,7 @@ members = [
     "crates/domain",
     "crates/entity",
     "crates/features/artist/repo",
+    "crates/features/catalog/model",
     "crates/features/credit_role/repo",
     "crates/features/event/repo",
     "crates/features/label/repo",
@@ -49,10 +50,12 @@ members = [
     "crates/macros",
     "crates/migration",
     "crates/proc_macros",
+    "crates/sorted_vec",
     "crates/fast_lrc",
 ]
 
 [workspace.dependencies]
+catalog_model                = { package = "thcdb-feature-catalog-model", path = "crates/features/catalog/model" }
 artist_repo                  = { package = "thcdb-feature-artist-repo", path = "crates/features/artist/repo" }
 credit_role_repo             = { package = "thcdb-feature-credit-role-repo", path = "crates/features/credit_role/repo" }
 event_repo                   = { package = "thcdb-feature-event-repo", path = "crates/features/event/repo" }
@@ -102,6 +105,7 @@ notification_worker          = { package = "thcdb-feature-notification-worker", 
 user_collection_notification = { package = "thcdb-feature-user-collection-notification", path = "crates/features/user_collection/notification" }
 user_profile_notification    = { package = "thcdb-feature-user-profile-notification", path = "crates/features/user_profile/notification" }
 proc_macros                  = { path = "crates/proc_macros" }
+sorted_vec                   = { package = "thcdb-sorted-vec", path = "crates/sorted_vec" }
 # external
 anyhow = "1.0.104"
 apalis = { version = "0.7.4", features = [
@@ -135,6 +139,7 @@ enumset = { version = "1.1.7", features = [
 ] }
 fred = { version = "10.0", features = [ "i-scripts", "i-hyperloglog" ] }
 garde = { version = "0.22.0", features = [ "full" ] }
+hegel = { package = "hegeltest", version = "0.54.6" }
 itertools = "0.14"
 lettre = { version = "0.11.14", default-features = false, features = [
     "builder",
@@ -259,6 +264,7 @@ version = "0.1.0"
 workspace = true
 
 [dependencies]
+catalog_model.workspace                = true
 infra_observability.workspace          = true
 artist_repo.workspace                  = true
 credit_role_repo.workspace             = true
@@ -309,6 +315,7 @@ axum-extra = { version = "0.12.0", features = [
     "cookie",
     "query",
     "typed-header",
+    "with-rejection",
 ] }
 axum-login.workspace = true
 axum_typed_multipart = "0.16"

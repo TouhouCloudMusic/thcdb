@@ -2,14 +2,10 @@ import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
 import { createMemo, For, Show } from "solid-js"
 
-import type { Release, ReleaseCredit } from "~/hey-api"
+import type { Release } from "~/hey-api"
 import { colors, fontSizes, px } from "~/style/tokens.stylex"
 
 const styles = stylex.create({
-	roleSpacing: {
-		marginBlockStart: 0,
-		marginBlockEnd: { default: null, ":not(:last-child)": px[2] },
-	},
 	credits: {
 		display: "grid",
 		gridTemplateColumns: {
@@ -31,7 +27,7 @@ const styles = stylex.create({
 			":hover": { default: null, "@media (hover: hover)": "underline" },
 		},
 	},
-	roles: {
+	role: {
 		marginTop: px[4],
 		fontSize: fontSizes.sm,
 		lineHeight: 1.625,
@@ -43,28 +39,9 @@ const styles = stylex.create({
 type ReleaseInfoCreditsProps = { credits?: Release["credits"] | null }
 
 export function ReleaseInfoCredits(props: ReleaseInfoCreditsProps) {
-	const credits = createMemo(() => {
-		const grouped = new Map<
-			number,
-			{ artist: ReleaseCredit["artist"]; roles: ReleaseCredit["role"][] }
-		>()
-		for (const credit of props.credits ?? []) {
-			if (credit.on !== null) continue
-
-			const group = grouped.get(credit.artist.id)
-			if (group) {
-				group.roles.push(credit.role)
-			} else {
-				grouped.set(credit.artist.id, {
-					artist: credit.artist,
-					roles: [credit.role],
-				})
-			}
-		}
-		return [...grouped.values()].toSorted((a, b) =>
-			a.artist.name.localeCompare(b.artist.name),
-		)
-	})
+	const credits = createMemo(
+		() => props.credits?.filter((credit) => credit.on === null) ?? [],
+	)
 
 	return (
 		<Show when={credits().length > 0}>
@@ -81,13 +58,7 @@ export function ReleaseInfoCredits(props: ReleaseInfoCreditsProps) {
 									{credit.artist.name}
 								</Link>
 							</div>
-							<ul {...stylex.attrs(styles.roles)}>
-								<For each={credit.roles}>
-									{(role) => (
-										<li {...stylex.attrs(styles.roleSpacing)}>{role.name}</li>
-									)}
-								</For>
-							</ul>
+							<div {...stylex.attrs(styles.role)}>{credit.role.name}</div>
 						</li>
 					)}
 				</For>

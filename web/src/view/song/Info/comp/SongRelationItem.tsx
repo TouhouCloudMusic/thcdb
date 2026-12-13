@@ -5,7 +5,7 @@ import { Show } from "solid-js"
 
 import { Thumbnail } from "~/component/Thumbnail"
 import { Badge } from "~/component/atomic/Badge"
-import { Intersperse } from "~/component/data/Intersperse"
+import { ArtistCredit } from "~/component/display/credit"
 import { formatTrackPosition } from "~/domain/release/formatTrackPosition"
 import { DateWithPrecision } from "~/domain/shared"
 import { SONG_RELATION_TYPE_LABELS } from "~/domain/song/constants"
@@ -70,6 +70,7 @@ const itemStyles = stylex.create({
 		overflowWrap: "anywhere",
 	},
 	date: { whiteSpace: "nowrap" },
+	artists: { whiteSpace: "pre-wrap" },
 })
 
 function RelationRelease(props: {
@@ -100,23 +101,12 @@ function RelationRelease(props: {
 							</>
 						)}
 					</Show>
-					<Intersperse
-						of={props.artists}
-						with={", "}
-					>
-						{(artist) => (
-							<Link
-								to="/artist/$id"
-								params={{ id: artist.id.toString() }}
-								class={
-									stylex.attrs(link.base, link.withUnderline, link.secondary)
-										.class
-								}
-							>
-								{artist.name}
-							</Link>
-						)}
-					</Intersperse>
+					<span {...stylex.attrs(itemStyles.artists)}>
+						<ArtistCredit
+							artists={props.artists}
+							styles={[link.base, link.withUnderline, link.secondary]}
+						/>
+					</span>
 				</div>
 			</Show>
 			<Show when={props.release}>

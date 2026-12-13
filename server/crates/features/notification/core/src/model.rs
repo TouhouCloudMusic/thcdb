@@ -12,7 +12,7 @@ pub enum NotificationEventType {
     CorrectionReviewRequested,
     CorrectionUpdated,
     CorrectionApproved,
-    CorrectionRejected,
+    CorrectionClosed,
     CommentCreated,
     UserFollowed,
     CollectionFollowed,
@@ -27,7 +27,7 @@ pub enum NotificationEventType {
 )]
 pub enum CorrectionModerationAction {
     Approved,
-    Rejected,
+    Closed,
 }
 
 #[derive(
@@ -48,9 +48,7 @@ impl From<NotificationEventType> for DbNotificationEventType {
             NotificationEventType::CorrectionApproved => {
                 Self::CorrectionApproved
             }
-            NotificationEventType::CorrectionRejected => {
-                Self::CorrectionRejected
-            }
+            NotificationEventType::CorrectionClosed => Self::CorrectionClosed,
             NotificationEventType::CommentCreated => Self::CommentCreated,
             NotificationEventType::UserFollowed => Self::UserFollowed,
             NotificationEventType::CollectionFollowed => {
@@ -84,9 +82,7 @@ impl From<DbNotificationEventType> for NotificationEventType {
             DbNotificationEventType::CorrectionApproved => {
                 Self::CorrectionApproved
             }
-            DbNotificationEventType::CorrectionRejected => {
-                Self::CorrectionRejected
-            }
+            DbNotificationEventType::CorrectionClosed => Self::CorrectionClosed,
             DbNotificationEventType::CommentCreated => Self::CommentCreated,
             DbNotificationEventType::UserFollowed => Self::UserFollowed,
             DbNotificationEventType::CollectionFollowed => {

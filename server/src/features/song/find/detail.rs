@@ -1,48 +1,43 @@
+#[cfg(all(test, feature = "integration-test"))]
+mod integration_tests;
+
 use std::collections::HashMap;
 
-use domain::shared::Language;
+use artist_repo::model::{CreditedArtist, SimpleArtist};
+use catalog_model::read::LocalizedTitle;
+use domain::language::Language;
 use entity::enums::EntityType;
 use entity::{song, song_lyrics};
-use infra_db::SeaOrmRepository;
+use infra_db::{DatabaseTransaction, SeaOrmRepository};
+use infra_error::{BoxedError, ResultExt};
 use rating_core::{RatingTarget, RatingTargetKind};
-use sea_orm::{ConnectionTrait, EntityTrait, Select};
+use sea_orm::{EntityTrait, Select};
 use song_lyrics_repo::SongLyrics;
+use song_repo::correction::Snapshot;
 use song_repo::read::{
-    SongDetailRows, load_artist_credit_references, load_detail_rows,
+    load_artist_credit_references, load_detail_rows, load_languages,
     load_snapshot_relations, load_song_relations, select_by_keyword,
 };
-use song_repo::{PendingSongHistory, load_pending_history};
 
 use super::references::LanguageReferences;
+use crate::features::correction;
 use crate::features::song::model::{Song, SongDetail};
-use crate::infra::database::cache::LANGUAGE_CACHE;
 use crate::infra::database::error::{
-    DatabaseError, DatabaseFailure, DatabaseResultExt,
+    BrokenEntityReference, DatabaseError, DatabaseResultExt,
 };
-
-#[cfg(all(test, feature = "integration-test"))]
-#[path = "detail_tests.rs"]
-mod integration_tests;
 
 fn build_song_lyrics(
     lyrics: Vec<song_lyrics::Model>,
-    lang_cache: &HashMap<i32, Language>,
+    languages: &HashMap<i32, Language>,
 ) -> Vec<SongLyrics> {
     lyrics
         .into_iter()
-        .map(|lyric| {
-            let language = lang_cache
-                .get(&lyric.language_id)
-                .cloned()
-                .expect("Language should be found in cache");
-
-            SongLyrics {
-                id: lyric.id,
-                song_id: lyric.song_id,
-                content: lyric.content,
-                is_main: lyric.is_main,
-                language,
-            }
+        .map(|lyric| SongLyrics {
+            id: lyric.id,
+            song_id: lyric.song_id,
+            content: lyric.content,
+            is_main: lyric.is_main,
+            language: languages[&lyric.language_id].clone(),
         })
         .collect()
 }
@@ -50,21 +45,29 @@ fn build_song_lyrics(
 #[infra_db::observe("song.load_with_relations")]
 async fn find_many_impl(
     select: Select<song::Entity>,
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
 ) -> Result<Vec<Song>, DatabaseError> {
     let songs = load_detail_rows(select, db).await?;
     if songs.is_empty() {
         return Ok(vec![]);
     }
 
+    let known_artists = songs
+        .iter()
+        .flat_map(|song| &song.artists)
+        .map(|artist| {
+            (
+                artist.id,
+                SimpleArtist {
+                    id: artist.id,
+                    name: artist.name.clone(),
+                },
+            )
+        })
+        .collect::<HashMap<_, _>>();
     let artist_ids = songs
         .iter()
-        .flat_map(|song| {
-            song.artists
-                .iter()
-                .map(|artist| artist.artist_id)
-                .chain(song.credits.iter().map(|credit| credit.artist_id))
-        })
+        .flat_map(|song| song.credits.iter().map(|credit| credit.artist_id))
         .collect();
     let role_ids = songs
         .iter()
@@ -72,83 +75,72 @@ async fn find_many_impl(
         .filter_map(|credit| credit.role_id)
         .collect();
     let credit_references =
-        load_artist_credit_references(artist_ids, role_ids, db).await?;
-    let lang_cache = LANGUAGE_CACHE
-        .get_or_init(db)
-        .await
-        .db_context("load language cache")?;
-    let language_references =
-        LanguageReferences::new(lang_cache.values().cloned());
+        load_artist_credit_references(artist_ids, role_ids, known_artists, db)
+            .await?;
+
+    let language_ids = songs
+        .iter()
+        .flat_map(|rows| {
+            rows.languages
+                .iter()
+                .map(|lang| lang.language_id)
+                .chain(
+                    rows.localized_titles.iter().map(|title| title.language_id),
+                )
+                .chain(rows.lyrics.iter().map(|lyric| lyric.language_id))
+        })
+        .collect();
+    let language_references = load_languages(language_ids, db).await?;
 
     Ok(songs
         .into_iter()
-        .map(
-            |SongDetailRows {
-                 song: song_model,
-                 artists,
-                 credits,
-                 languages,
-                 localized_titles,
-                 releases,
-                 lyrics,
-                 links,
-             }| {
-                let artists = artists
-                    .into_iter()
-                    .filter_map(|artist| {
-                        credit_references.artist(artist.artist_id)
-                    })
-                    .collect();
+        .map(|rows| {
+            let credits = rows
+                .credits
+                .into_iter()
+                .map(|credit| {
+                    credit_references.credit(credit.artist_id, credit.role_id)
+                        .expect("each stored song credit should reference a loaded artist and any assigned role")
+                })
+                .collect();
 
-                let credits = credits
-                    .into_iter()
-                    .filter_map(|credit| {
-                        credit_references
-                            .credit(credit.artist_id, credit.role_id)
-                    })
-                    .collect();
+            let languages = rows
+                .languages
+                .into_iter()
+                .map(|lang| language_references[&lang.language_id].clone())
+                .collect();
 
-                let languages = languages
-                    .into_iter()
-                    .filter_map(|lang| {
-                        language_references.language(lang.language_id)
-                    })
-                    .collect();
+            let localized_titles = rows
+                .localized_titles
+                .into_iter()
+                .map(|title| LocalizedTitle {
+                    language: language_references[&title.language_id].clone(),
+                    title: title.title,
+                })
+                .collect();
 
-                let localized_titles = localized_titles
-                    .into_iter()
-                    .filter_map(|title| {
-                        language_references
-                            .localized_title(title.language_id, title.title)
-                    })
-                    .collect();
+            let lyrics = build_song_lyrics(rows.lyrics, &language_references);
 
-                let lyrics = build_song_lyrics(lyrics, lang_cache);
-
-                Song {
-                    id: song_model.id,
-                    title: song_model.title,
-                    artists,
-                    credits,
-                    languages,
-                    localized_titles,
-                    links: links.into_iter().map(|link| link.url).collect(),
-                    releases,
-                    relations: vec![],
-                    lyrics,
-                }
-            },
-        )
+            Song {
+                id: rows.song.id,
+                title: rows.song.title,
+                artists: rows.artists,
+                credits,
+                languages,
+                localized_titles,
+                links: rows.links,
+                releases: rows.releases,
+                relations: vec![],
+                lyrics,
+            }
+        })
         .collect())
 }
 
-async fn load_pending_song_snapshot_impl(
+#[infra_db::observe("song.load_pending_song_snapshot")]
+async fn load_pending_song_snapshot(
     song: &mut Song,
-    song_id: i32,
-    history_id: i32,
-    db: &impl ConnectionTrait,
-) -> Result<(), DatabaseFailure> {
-    let PendingSongHistory {
+    Snapshot {
         title,
         artists,
         credits,
@@ -156,8 +148,9 @@ async fn load_pending_song_snapshot_impl(
         localized_titles,
         relations,
         links,
-    } = load_pending_history(history_id, db).await?;
-
+    }: Snapshot,
+    db: &DatabaseTransaction,
+) -> Result<(), DatabaseError> {
     let artist_ids = artists
         .iter()
         .map(|artist| artist.artist_id)
@@ -165,70 +158,73 @@ async fn load_pending_song_snapshot_impl(
         .collect();
     let role_ids = credits.iter().filter_map(|credit| credit.role_id).collect();
     let credit_references =
-        load_artist_credit_references(artist_ids, role_ids, db).await?;
-    let lang_cache = LANGUAGE_CACHE
-        .get_or_init(db)
-        .await
-        .db_context("load language cache")?;
+        load_artist_credit_references(artist_ids, role_ids, HashMap::new(), db)
+            .await?;
+
+    let language_ids = languages
+        .iter()
+        .copied()
+        .chain(localized_titles.iter().map(|title| title.language_id))
+        .collect();
     let language_references =
-        LanguageReferences::new(lang_cache.values().cloned());
+        LanguageReferences(load_languages(language_ids, db).await?);
 
     let snapshot_artists = artists
         .into_iter()
-        .filter_map(|artist| credit_references.artist(artist.artist_id))
-        .collect();
+        .map(|credit| {
+            let artist = credit_references.artist(credit.artist_id)?;
+            Ok(CreditedArtist {
+                id: artist.id,
+                name: artist.name,
+                credit_name: credit.credit_name,
+                join_phrase: credit.join_phrase,
+            })
+        })
+        .collect::<Result<_, BrokenEntityReference>>()
+        .db_context("resolve pending song artists")?;
     let snapshot_credits = credits
         .into_iter()
-        .filter_map(|credit| {
+        .map(|credit| {
             credit_references.credit(credit.artist_id, credit.role_id)
         })
-        .collect();
+        .collect::<Result<_, BrokenEntityReference>>()
+        .db_context("resolve pending song credits")?;
     let snapshot_languages = languages
         .into_iter()
-        .filter_map(|language| {
-            language_references.language(language.language_id)
-        })
-        .collect();
+        .map(|language_id| language_references.language(language_id))
+        .collect::<Result<_, BrokenEntityReference>>()
+        .db_context("resolve pending song languages")?;
     let snapshot_localized_titles = localized_titles
         .into_iter()
-        .filter_map(|title| {
+        .map(|title| {
             language_references.localized_title(title.language_id, title.title)
         })
-        .collect();
+        .collect::<Result<_, BrokenEntityReference>>()
+        .db_context("resolve pending song localized titles")?;
     let snapshot_relations =
-        load_snapshot_relations(song_id, relations, db).await?;
+        load_snapshot_relations(song.id, relations, db).await?;
 
     song.title = title;
     song.artists = snapshot_artists;
     song.credits = snapshot_credits;
     song.languages = snapshot_languages;
     song.localized_titles = snapshot_localized_titles;
-    song.links = links.into_iter().map(|link| link.url).collect();
+    song.links = links;
     song.relations = snapshot_relations;
 
     Ok(())
 }
 
-#[infra_db::observe("song.load_pending_song_snapshot")]
-fn load_pending_song_snapshot(
-    song: &mut Song,
-    song_id: i32,
-    history_id: i32,
-    db: &impl ConnectionTrait,
-) -> impl std::future::Future<Output = Result<(), DatabaseError>> + Send {
-    load_pending_song_snapshot_impl(song, song_id, history_id, db)
-}
-
 #[infra_db::observe("song.find_by_id")]
 async fn find_by_id(
-    repo: &SeaOrmRepository,
+    tx: &DatabaseTransaction,
     id: i32,
 ) -> Result<Option<Song>, DatabaseError> {
     let select = song::Entity::find_by_id(id);
-    let Some(mut song) = find_many_impl(select, &repo.conn).await?.pop() else {
+    let Some(mut song) = find_many_impl(select, tx).await?.pop() else {
         return Ok(None);
     };
-    song.relations = load_song_relations(song.id, &repo.conn)
+    song.relations = load_song_relations(song.id, tx)
         .await
         .db_context("load song relations")?;
     Ok(Some(song))
@@ -239,8 +235,10 @@ async fn find_by_id(
 )]
 pub(super) enum DetailError {
     #[display("{_0}")]
+    #[from(DatabaseError, infra_db::error::DatabaseError)]
     Database(#[error(source)] DatabaseError),
     #[display("{_0}")]
+    #[from]
     Rating(#[error(source)] rating_core::Error),
 }
 
@@ -249,44 +247,54 @@ pub(super) async fn find_detail(
     id: i32,
     viewer_id: Option<i32>,
 ) -> Result<Option<SongDetail>, DetailError> {
-    let Some(song) = find_by_id(repo, id).await? else {
-        return Ok(None);
-    };
-    let rating = rating_core::get(
-        &repo.conn,
-        RatingTarget {
-            kind: RatingTargetKind::Song,
-            id,
-        },
-        viewer_id,
-    )
-    .await?;
-    Ok(Some(SongDetail { song, rating }))
+    repo.conn
+        .with_read_transaction(async |tx| {
+            let Some(song) = find_by_id(tx, id).await? else {
+                return Ok(None);
+            };
+            let rating = rating_core::get(
+                tx,
+                RatingTarget {
+                    kind: RatingTargetKind::Song,
+                    id,
+                },
+                viewer_id,
+            )
+            .await?;
+            Ok(Some(SongDetail { song, rating }))
+        })
+        .await
 }
 
-#[infra_db::observe("song.find_pending_correction")]
+#[fastrace::trace(name = "song.find_pending_correction")]
 pub(super) async fn find_pending_correction(
     repo: &SeaOrmRepository,
     id: i32,
     correction_id: i32,
-) -> Result<Option<Song>, DatabaseError> {
-    let select = song::Entity::find_by_id(id);
-    let Some(history_id) =
-        crate::features::correction::find_pending_history_id(
-            &repo.conn,
-            id,
-            EntityType::Song,
-            correction_id,
-        )
-        .await?
-    else {
-        return Ok(None);
-    };
-    let Some(mut song) = find_many_impl(select, &repo.conn).await?.pop() else {
-        return Ok(None);
-    };
-    load_pending_song_snapshot(&mut song, id, history_id, &repo.conn).await?;
-    Ok(Some(song))
+) -> Result<Option<Song>, BoxedError> {
+    repo.conn
+        .with_read_transaction(async |tx| {
+            let Some(candidate) = correction::pending_candidate(
+                tx,
+                EntityType::Song,
+                id,
+                correction_id,
+            )
+            .await?
+            else {
+                return Ok(None);
+            };
+
+            let snapshot = serde_json::from_value(candidate)
+                .context("decode pending song correction candidate")?;
+            let select = song::Entity::find_by_id(id);
+            let Some(mut song) = find_many_impl(select, tx).await?.pop() else {
+                return Ok(None);
+            };
+            load_pending_song_snapshot(&mut song, snapshot, tx).await?;
+            Ok(Some(song))
+        })
+        .await
 }
 
 #[infra_db::observe("song.find_by_keyword")]
@@ -294,7 +302,11 @@ pub(super) async fn find_by_keyword(
     repo: &SeaOrmRepository,
     keyword: &str,
 ) -> Result<Vec<Song>, DatabaseError> {
-    let items = find_many_impl(select_by_keyword(keyword), &repo.conn)
+    let items = repo
+        .conn
+        .with_read_transaction(async |tx| {
+            find_many_impl(select_by_keyword(keyword), tx).await
+        })
         .await
         .db_context("find songs by keyword")?;
     Ok(items)

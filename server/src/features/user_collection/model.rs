@@ -1,5 +1,7 @@
+use artist_repo::model::CreditedArtist;
 use chrono::{DateTime, FixedOffset};
-use domain::shared::{DateWithPrecision, NonEmptyString, SimpleArtist};
+use domain::date::DateWithPrecision;
+use domain::text::NonEmptyString;
 use entity::enums::EntityType;
 use entity::sea_orm_active_enums::{ArtistType, ReleaseType, TagType};
 use entity::user_collection_item;
@@ -83,7 +85,7 @@ pub struct ReleaseSummary {
     pub release_type: ReleaseType,
     pub release_date: Option<DateWithPrecision>,
     pub cover_art_url: Option<String>,
-    pub artists: Vec<SimpleArtist>,
+    pub artists: Vec<CreditedArtist>,
 }
 
 #[serde_with::apply(
@@ -94,7 +96,7 @@ pub struct ReleaseSummary {
 pub struct SongSummary {
     pub id: i32,
     pub title: String,
-    pub artists: Vec<SimpleArtist>,
+    pub artists: Vec<CreditedArtist>,
     pub cover_art_url: Option<String>,
 }
 

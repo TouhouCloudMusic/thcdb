@@ -2,8 +2,7 @@
 import { Form, createForm } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { useBlocker } from "@tanstack/solid-router"
-import type { Tag } from "@thc/api"
+import { TagMutation, TagQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
 import { Show } from "solid-js"
 
@@ -12,7 +11,10 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import { PendingCorrectionBoundary } from "~/view/correction/pendingCorrection"
+import {
+	createEntityFormSubmit,
+	PendingCorrectionBoundary,
+} from "~/view/correction/pendingCorrection"
 
 import { TagFormAltNamesField } from "./comp/TagAltNames"
 import { TagFormDescriptionField } from "./comp/TagDescription"
@@ -23,7 +25,7 @@ import { TagFormShortDescriptionField } from "./comp/TagShortDescription"
 import { TagFormTypeField } from "./comp/TagTypeField"
 import { TagFormProvider } from "./context"
 import { toTagFormInitValue } from "./hook/init"
-import { createTagFormSubmission } from "./hook/submit"
+import type { TagFormProps as Props } from "./hook/init"
 import { TagFormSchema } from "./schema"
 
 const styles = stylex.create({
@@ -60,16 +62,6 @@ const styles = stylex.create({
 	},
 })
 
-type Props =
-	| {
-			type: "new"
-	  }
-	| {
-			type: "edit"
-			tag: Tag
-			pendingCorrectionId?: number
-	  }
-
 export function EditTagPage(props: Props): JSX.Element {
 	return (
 		<PageLayout styles={styles.page}>
@@ -98,31 +90,25 @@ function PageHeader(props: { type: Props["type"] }) {
 }
 
 function FormContent(props: Props) {
-	const { t } = useLingui()
 	const initialValues = toTagFormInitValue(props)
-	const { handleSubmit, mutation, pendingCorrectionId } =
-		createTagFormSubmission(props)
 
 	const form = createForm({
 		schema: TagFormSchema,
 		initialInput: initialValues,
 	})
 
-	useBlocker({
-		shouldBlockFn() {
-			if (form.isSubmitted || !form.isDirty) return false
-
-			const stay = confirm(
-				t({
-					message:
-						"Are you sure you want to leave this page? Your changes will be lost.",
-				}),
-			)
-			return !stay
-		},
-	})
-
-	const isSubmitting = () => mutation.isPending || form.isSubmitting
+	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Tag",
+			target: props,
+			mutation: TagMutation.getInstance(),
+			onCreateSuccess(client) {
+				void client.invalidateQueries({
+					queryKey: [TagQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
+				})
+			},
+		})
 
 	return (
 		<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
@@ -130,7 +116,7 @@ function FormContent(props: Props) {
 				value={{
 					get tag() {
 						if (props.type === "edit") {
-							return props.tag
+							return props.entity
 						}
 					},
 					formStore: form,

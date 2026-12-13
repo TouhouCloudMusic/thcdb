@@ -1,18 +1,18 @@
 use std::collections::HashMap;
 use std::future::Future;
 
-use domain::shared::Language;
+use domain::language::Language;
 use entity::release;
 use entity::sea_orm_active_enums::ReleaseType;
-use infra_db::error::DatabaseError;
+use infra_db::DatabaseTransaction;
+use infra_db::error::{DatabaseError, DatabaseFailure};
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder,
-    QuerySelect, Select,
+    ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
+    Select,
 };
 use sea_query::extension::postgres::PgBinOper;
 use sea_query::{ExprTrait, Func};
 
-use self::conv::conv_to_domain_model;
 use self::loader::RelatedEntities;
 
 mod conv;
@@ -21,7 +21,7 @@ mod model;
 
 pub use model::{
     CatalogNumber, Release, ReleaseArtist, ReleaseCredit, ReleaseDisc,
-    ReleaseTrack, SongRef,
+    ReleaseTrack, SimpleEvent, SimpleLabel, SongRef,
 };
 
 #[derive(Clone, Debug)]
@@ -57,9 +57,9 @@ fn filter_into_select(filter: FindReleaseFilter) -> Select<release::Entity> {
 
 async fn find_many_impl<'a, F>(
     select: Select<release::Entity>,
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
     load_languages: impl FnOnce() -> F,
-) -> Result<Vec<Release>, DbErr>
+) -> Result<Vec<Release>, DatabaseFailure>
 where
     F: Future<Output = Result<&'a HashMap<i32, Language>, DbErr>>,
 {
@@ -68,13 +68,11 @@ where
         let related =
             RelatedEntities::load(&releases, db, load_languages).await?;
 
-        let result = releases
+        releases
             .into_iter()
             .enumerate()
-            .map(|(i, release)| conv_to_domain_model(&release, &related, i))
-            .collect();
-
-        Ok(result)
+            .map(|(i, release)| Release::from_storage(&release, &related, i))
+            .collect()
     })
     .await
 }
@@ -82,7 +80,7 @@ where
 /// Loads one release, resolving the caller's language data when loading relations.
 #[infra_db::observe("release.find_one")]
 pub async fn find_one<'a, F>(
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
     filter: FindReleaseFilter,
     load_languages: impl FnOnce() -> F,
 ) -> Result<Option<Release>, DatabaseError>
@@ -98,12 +96,12 @@ where
 /// Loads releases, resolving the caller's language data when loading relations.
 #[infra_db::observe("release.find_many")]
 pub async fn find_many<'a, F>(
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
     filter: FindReleaseFilter,
     load_languages: impl FnOnce() -> F,
 ) -> Result<Vec<Release>, DatabaseError>
 where
     F: Future<Output = Result<&'a HashMap<i32, Language>, DbErr>>,
 {
-    Ok(find_many_impl(filter_into_select(filter), db, load_languages).await?)
+    find_many_impl(filter_into_select(filter), db, load_languages).await
 }

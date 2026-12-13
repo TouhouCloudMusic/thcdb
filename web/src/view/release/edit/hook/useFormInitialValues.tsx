@@ -1,19 +1,22 @@
 import type { DeepPartial } from "@formisch/solid"
-/* eslint-disable solid/reactivity */
 
 import { DateWithPrecision } from "~/domain/shared"
-import type { Release } from "~/hey-api"
+import type { NewRelease, Release } from "~/hey-api"
+import type { EntityFormProps } from "~/view/correction/pendingCorrection"
+import { creditedArtists } from "~/view/entity/references"
+import type { ReferenceLoader } from "~/view/entity/references"
 
 import type { ReleaseFormInput } from "../schema"
 
-export type ReleaseFormInitialValueProps =
-	| { type: "new" }
-	| { type: "edit"; release: Release }
+export type ReleaseFormProps = EntityFormProps<
+	Release,
+	ReleaseFormInput["data"]
+>
 
 export function useReleaseFormInitialValues(
-	props: ReleaseFormInitialValueProps,
+	input: ReleaseFormProps,
 ): DeepPartial<ReleaseFormInput> {
-	return props.type === "new"
+	return input.type === "new"
 		? {
 				type: "Create",
 				data: {
@@ -22,48 +25,73 @@ export function useReleaseFormInitialValues(
 			}
 		: {
 				type: "Update",
-				data: {
-					title: props.release.title,
-					release_type: props.release.release_type,
-					release_date: DateWithPrecision.toInput(props.release.release_date),
-					recording_date_start: DateWithPrecision.toInput(
-						props.release.recording_date_start,
-					),
-					recording_date_end: DateWithPrecision.toInput(
-						props.release.recording_date_end,
-					),
-					localized_titles: props.release.localized_titles,
-					artists: props.release.artists,
-					events: props.release.events,
-					catalog_nums: props.release.catalog_nums?.map((catalogNum) => ({
-						catalog_number: catalogNum.catalog_number,
-						label: catalogNum.label ?? undefined,
-					})),
-					credits: props.release.credits,
-					discs: props.release.discs?.map((d) => ({
-						name: d.name ?? undefined,
-					})),
-					tracks: (() => {
-						const discs = props.release.discs ?? []
-						const indexById = new Map<number, number>()
-						for (const [i, disc] of discs.entries()) {
-							indexById.set(disc.id, i)
-						}
-						const tracks = props.release.tracks
-
-						return tracks?.map((t) => ({
-							artists: t.artists,
-							disc_index:
-								typeof t.disc_id === "number"
-									? (indexById.get(t.disc_id) ?? 0)
-									: 0,
-							display_title: t.display_title ?? undefined,
-							duration: t.duration ?? undefined,
-							song: t.song,
-							track_number: t.track_number ?? undefined,
-						}))
-					})(),
-					links: props.release.links,
-				},
+				description: input.edit.description,
+				data: input.initialData,
 			}
+}
+
+export async function prepareReleaseEdit(
+	data: NewRelease,
+	release: Release,
+	refs: ReferenceLoader,
+) {
+	const findArtist = refs.artist([
+		...(release.artists ?? []),
+		...(release.credits ?? []).map((c) => c.artist),
+		...(release.tracks ?? []).flatMap((t) => t.artists ?? []),
+	])
+	const findRole = refs.role((release.credits ?? []).map((c) => c.role))
+	const findLabel = refs.label(
+		(release.catalog_nums ?? []).flatMap((c) => c.label ?? []),
+	)
+	const findSong = refs.song((release.tracks ?? []).map((t) => t.song))
+
+	const [localized_titles, artists, events, catalog_nums, credits, tracks] =
+		await Promise.all([
+			Promise.all(
+				data.localized_titles.map(async ({ language_id, title }) => ({
+					language: await refs.language(language_id),
+					title,
+				})),
+			),
+			creditedArtists(data.artists, findArtist),
+			Promise.all(data.events.map(refs.event(release.events ?? []))),
+			Promise.all(
+				data.catalog_nums.map(async ({ catalog_number, label_id }) => ({
+					catalog_number,
+					label: label_id == null ? undefined : await findLabel(label_id),
+				})),
+			),
+			Promise.all(
+				data.credits.map(async ({ artist_id, role_id, on }) => ({
+					artist: await findArtist(artist_id),
+					role: await findRole(role_id),
+					on,
+				})),
+			),
+			Promise.all(
+				data.tracks.map(async (track) => ({
+					id: track.id,
+					disc_index: track.disc_index,
+					display_title: track.display_title,
+					duration: track.duration,
+					track_number: track.track_number,
+					artists: await creditedArtists(track.artists, findArtist),
+					song: await findSong(track.song_id),
+				})),
+			),
+		])
+
+	return {
+		...data,
+		release_date: DateWithPrecision.toInput(data.release_date),
+		recording_date_start: DateWithPrecision.toInput(data.recording_date_start),
+		recording_date_end: DateWithPrecision.toInput(data.recording_date_end),
+		localized_titles,
+		artists,
+		events,
+		catalog_nums,
+		credits,
+		tracks,
+	}
 }

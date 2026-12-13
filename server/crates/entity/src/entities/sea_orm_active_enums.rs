@@ -120,8 +120,8 @@ pub enum CorrectionStatus {
     Pending,
     #[sea_orm(string_value = "Approved")]
     Approved,
-    #[sea_orm(string_value = "Rejected")]
-    Rejected,
+    #[sea_orm(string_value = "Closed")]
+    Closed,
 }
 #[derive(
     Debug,
@@ -146,32 +146,6 @@ pub enum CorrectionType {
     Update,
     #[sea_orm(string_value = "Delete")]
     Delete,
-}
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    EnumIter,
-    DeriveActiveEnum,
-    Copy,
-    Serialize,
-    Deserialize,
-    enumset :: EnumSetType,
-    utoipa :: ToSchema,
-)]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "CorrectionUserType")]
-#[enumset(no_super_impls)]
-#[enumset(serialize_repr = "list")]
-pub enum CorrectionUserType {
-    #[sea_orm(string_value = "Author")]
-    Author,
-    #[sea_orm(string_value = "Co-Author")]
-    CoAuthor,
-    #[sea_orm(string_value = "Reviewer")]
-    Reviewer,
-    #[sea_orm(string_value = "Approver")]
-    Approver,
 }
 #[derive(
     Debug,
@@ -326,8 +300,8 @@ pub enum NotificationEventType {
     CorrectionUpdated,
     #[sea_orm(string_value = "CorrectionApproved")]
     CorrectionApproved,
-    #[sea_orm(string_value = "CorrectionRejected")]
-    CorrectionRejected,
+    #[sea_orm(string_value = "CorrectionClosed")]
+    CorrectionClosed,
     #[sea_orm(string_value = "CommentCreated")]
     CommentCreated,
     #[sea_orm(string_value = "UserFollowed")]

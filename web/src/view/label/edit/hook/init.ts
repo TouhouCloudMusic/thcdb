@@ -1,21 +1,17 @@
 import type { DeepPartial } from "@formisch/solid"
-import type { Label } from "@thc/api"
 
 import { DateWithPrecision } from "~/domain/shared"
+import type { Label, NewLabel } from "~/hey-api"
+import type { EntityFormProps } from "~/view/correction/pendingCorrection"
+import { localizedNames } from "~/view/entity/references"
+import type { ReferenceLoader } from "~/view/entity/references"
 
 import type { LabelFormInput } from "../schema"
 
-export type LabelFormInitProps =
-	| {
-			type: "new"
-	  }
-	| {
-			type: "edit"
-			label: Label
-	  }
+export type LabelFormProps = EntityFormProps<Label, LabelFormInput["data"]>
 
 export function toLabelFormInitValue(
-	input: LabelFormInitProps,
+	input: LabelFormProps,
 ): DeepPartial<LabelFormInput> {
 	if (input.type === "new") {
 		return {
@@ -30,13 +26,27 @@ export function toLabelFormInitValue(
 
 	return {
 		type: "Update",
-		data: {
-			name: input.label.name,
-			localized_names: input.label.localized_names,
-			founded_date: DateWithPrecision.toInput(input.label.founded_date),
-			dissolved_date: DateWithPrecision.toInput(input.label.dissolved_date),
-			founders: input.label.founders,
-			links: input.label.links,
-		},
+		description: input.edit.description,
+		data: input.initialData,
+	}
+}
+
+export async function prepareLabelEdit(
+	data: NewLabel,
+	label: Label,
+	refs: ReferenceLoader,
+) {
+	const [localized_names, founders] = await Promise.all([
+		localizedNames(data.localized_names, refs),
+		Promise.all((data.founders ?? []).map(refs.artist(label.founders))),
+	])
+
+	return {
+		...data,
+		localized_names,
+		founders,
+		founded_date: DateWithPrecision.toInput(data.founded_date),
+		dissolved_date: DateWithPrecision.toInput(data.dissolved_date),
+		links: data.links ?? [],
 	}
 }

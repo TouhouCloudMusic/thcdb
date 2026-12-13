@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 
-import { buttonStyles } from "~/component/atomic/button"
+import { buttonStyleAttrs } from "~/component/atomic/button"
 import { palette } from "~/style/color/palette.stylex"
-import { link } from "~/style/link"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 export const sidebar = stylex.create({
@@ -40,10 +39,7 @@ export const sidebar = stylex.create({
 	},
 })
 
-export const sidebarLink = stylex.attrs(
-	link.base,
-	buttonStyles.base,
-	buttonStyles.ghost,
-	buttonStyles.gray,
-	sidebar.item,
-).class
+export const sidebarLink = buttonStyleAttrs({
+	appearance: "ghost",
+	styles: sidebar.item,
+}).class

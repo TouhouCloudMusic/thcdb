@@ -15,6 +15,7 @@ pub struct Model {
     pub name: String,
     pub is_origin_language: bool,
     pub language_id: Option<i32>,
+    pub position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

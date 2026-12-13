@@ -5,7 +5,7 @@ use entity::{tag, tag_relation};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DerivePartialModel, EntityTrait, JoinType,
-    QueryFilter, QuerySelect, RelationTrait, Select,
+    QueryFilter, QueryOrder, QuerySelect, RelationTrait, Select,
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -63,6 +63,7 @@ pub async fn load_list_items(
             tag_relation::Column::TagId.is_in(tags.iter().map(|tag| tag.id)),
         )
         .filter(tag_relation::Column::Type.eq(TagRelationType::Inherit))
+        .order_by_asc(tag_relation::Column::Position)
         .into_tuple::<(i32, i32, String, TagType)>()
         .all(db)
         .await

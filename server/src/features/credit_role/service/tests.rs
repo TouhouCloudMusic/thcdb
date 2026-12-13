@@ -1,125 +1,91 @@
-use anyhow::{Context, Result};
-use entity::enums::CorrectionType;
-use entity::{credit_role, credit_role_inheritance};
+use std::sync::Arc;
+
+use anyhow::Result;
 use infra_testing::MockUser;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 
-use super::{NewCorrection, NewCreditRole, Service, correction_service};
-use crate::features::user::User;
-use crate::features::user_event::UserEventSender;
-use crate::infra::integration_test::test_connection;
-
-fn role_change(
-    author: &User,
-    name: &str,
-    super_roles: &[i32],
-    r#type: CorrectionType,
-) -> Result<NewCorrection<NewCreditRole>> {
-    Ok(NewCorrection {
-        data: serde_json::from_value(json!({
-            "name": name,
-            "super_roles": super_roles,
-        }))?,
-        author: author.clone(),
-        description: String::new(),
-        r#type,
-    })
-}
+use crate::adapter::inbound::rest::state::ArcAppState;
+use crate::features::correction::{self, test_support};
+use crate::features::credit_role as credit_role_feature;
+use crate::infra::integration_test::test_state;
 
 #[tokio::test]
-async fn approval_uses_the_latest_credit_role_revision_and_replaces_inheritance()
+async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritance()
 -> Result<()> {
-    let conn = test_connection().await?;
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let app = credit_role_feature::router()
+        .merge(correction::router())
+        .with_state(state.clone())
+        .into();
+    let conn = &state.sea_orm_repo.conn;
     let author = MockUser::with_label("credit_role_author")
-        .insert(&conn)
+        .insert(conn)
         .await?
         .into();
-    let approver = MockUser::with_label("credit_role_approver")
-        .insert(&conn)
-        .await?
-        .into();
-    let service = Service {
-        repo: infra_db::SeaOrmRepository::new(conn),
-        user_events: UserEventSender::new(1),
+    let approver =
+        test_support::moderator(conn, "credit_role_approver").await?;
+    let role = |name, super_roles: &[i32]| json!({"name": name, "super_roles": super_roles});
+    let create = |name, parents: &[i32]| {
+        test_support::create(&app, &author, "credit-role", role(name, parents))
     };
+    let original_parent = create("Original parent", &[]).await?;
+    let retained_parent = create("Retained parent", &[]).await?;
+    let new_parent = create("New parent", &[original_parent]).await?;
+    let role_id =
+        create("Original role", &[original_parent, retained_parent]).await?;
 
-    let original_parent = service
-        .create(role_change(
-            &author,
-            "Original parent",
-            &[],
-            CorrectionType::Create,
-        )?)
-        .await?
-        .entity_id;
-    let new_parent = service
-        .create(role_change(
-            &author,
-            "New parent",
-            &[],
-            CorrectionType::Create,
-        )?)
-        .await?
-        .entity_id;
-    let role_id = service
-        .create(role_change(
-            &author,
-            "Original role",
-            &[original_parent],
-            CorrectionType::Create,
-        )?)
-        .await?
-        .entity_id;
-
-    let correction_id = service
-        .upsert_correction(
-            role_id,
-            role_change(
-                &author,
-                "First proposal",
-                &[],
-                CorrectionType::Update,
-            )?,
-            correction_service::CorrectionUpsertMode::Create,
-        )
-        .await?
-        .submitted_id()
-        .context("the role update should become a pending correction")?;
-    let revised = service
-        .upsert_correction(
-            role_id,
-            role_change(
-                &author,
-                "Latest proposal",
-                &[new_parent],
-                CorrectionType::Update,
-            )?,
-            correction_service::CorrectionUpsertMode::Update { correction_id },
-        )
-        .await?;
-    assert_eq!(revised.submitted_id(), Some(correction_id));
-
-    correction_service::approve(
-        &service.repo,
-        service.user_events.clone(),
-        correction_id,
-        approver,
+    let correction_id = test_support::submit_edit(
+        &app,
+        &author,
+        "credit-role",
+        role_id,
+        None,
+        role("First proposal", &[new_parent, retained_parent]),
     )
     .await?;
+    let mut editor = test_support::open_editor(
+        &app,
+        &author,
+        "credit-role",
+        role_id,
+        Some(correction_id),
+    )
+    .await?;
+    editor["candidate"]["name"] = json!("Latest proposal");
+    let revised = test_support::post(
+        &app,
+        &author,
+        &format!("/credit-role/{role_id}/correction/{correction_id}"),
+        json!({
+            "data": editor["candidate"],
+            "baseline_snapshot": editor["baseline_snapshot"],
+            "submission_id": editor["submission"]["submission_id"],
+            "description": "",
+        }),
+    )
+    .await?;
+    assert_eq!(revised["correction_id"], correction_id);
 
-    let role = credit_role::Entity::find_by_id(role_id)
-        .one(&service.repo.conn)
-        .await?
-        .context("the approved credit role should exist")?;
-    let parents = credit_role_inheritance::Entity::find()
-        .filter(credit_role_inheritance::Column::RoleId.eq(role_id))
-        .all(&service.repo.conn)
-        .await?
-        .into_iter()
-        .map(|row| row.super_id)
-        .collect::<Vec<_>>();
-    assert_eq!(role.name, "Latest proposal");
-    assert_eq!(parents, [new_parent]);
+    test_support::approve_latest(&state, correction_id, approver).await?;
+
+    let approved =
+        test_support::open_editor(&app, &author, "credit-role", role_id, None)
+            .await?;
+    assert_eq!(approved["basis"]["name"], "Latest proposal");
+    assert_eq!(
+        approved["basis"]["super_roles"],
+        json!([retained_parent, new_parent])
+    );
+
+    let parent = test_support::open_editor(
+        &app,
+        &author,
+        "credit-role",
+        new_parent,
+        None,
+    )
+    .await?;
+    assert_eq!(parent["basis"]["super_roles"], json!([original_parent]));
     Ok(())
 }

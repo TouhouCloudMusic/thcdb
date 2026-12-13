@@ -1,7 +1,9 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { For, Show } from "solid-js"
+import * as v from "valibot"
 
+import { HttpUrl } from "~/domain/shared/schema"
 import { palette } from "~/style/color/palette.stylex"
 import { link } from "~/style/link"
 import { infoStyles } from "~/style/primitives"
@@ -21,14 +23,19 @@ export function ExternalLinks(props: { links?: readonly string[] | null }) {
 				<For each={props.links}>
 					{(url) => (
 						<li>
-							<a
-								{...stylex.attrs(link.base, link.withUnderline, styles.link)}
-								href={url}
-								target="_blank"
-								rel="noopener noreferrer"
+							<Show
+								when={v.is(HttpUrl, url)}
+								fallback={url}
 							>
-								{url.replace(/^https?:\/\//iu, "")}
-							</a>
+								<a
+									{...stylex.attrs(link.base, link.withUnderline, styles.link)}
+									href={url}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{url.replace(/^https?:\/\//iu, "")}
+								</a>
+							</Show>
 						</li>
 					)}
 				</For>

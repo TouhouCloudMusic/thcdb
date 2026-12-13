@@ -1,4 +1,6 @@
-use domain::shared::{DateWithPrecision, Location};
+use catalog_model::diagnostics::warn_invalid_ident;
+use domain::date::DateWithPrecision;
+use domain::location::Location;
 use entity::event;
 use entity::sea_orm_active_enums::DatePrecision;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
@@ -33,6 +35,7 @@ pub struct EventRow {
 
 impl From<EventRow> for EventListItem {
     fn from(event: EventRow) -> Self {
+        warn_invalid_ident("event", event.id, "name", &event.name);
         Self {
             id: event.id,
             name: event.name,
@@ -44,11 +47,11 @@ impl From<EventRow> for EventListItem {
                 event.end_date,
                 event.end_date_precision,
             ),
-            location: Location {
-                country: event.location_country,
-                province: event.location_province,
-                city: event.location_city,
-            },
+            location: Location::new_unchecked(
+                event.location_country,
+                event.location_province,
+                event.location_city,
+            ),
             short_description: event.short_description,
         }
     }

@@ -1,15 +1,15 @@
+mod aliases;
+pub mod correction;
 pub mod credits;
 pub mod find;
-mod history;
 pub mod list;
 pub mod model;
+pub mod mutation;
 mod read_model;
 mod reference;
 pub mod releases;
-pub mod write;
 
 use entity::artist;
-pub use history::{apply_history, load_history_snapshot};
 use infra_db::error::DatabaseError;
 pub use reference::ArtistReferenceRow;
 use sea_orm::{

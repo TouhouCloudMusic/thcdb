@@ -11,6 +11,7 @@ pub struct Model {
     pub release_id: i32,
     #[sea_orm(column_type = "Text", nullable)]
     pub name: Option<String>,
+    pub position: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

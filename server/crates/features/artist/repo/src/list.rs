@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use domain::shared::Location;
+use domain::location::Location;
 use entity::sea_orm_active_enums::{ArtistImageType, ArtistType};
 use entity::{artist, artist_image, image};
 use enumset::EnumSet;
@@ -63,6 +63,32 @@ pub async fn load(
     load_items(artists, db).await
 }
 
+pub(super) async fn load_profile_images(
+    db: &impl ConnectionTrait,
+    ids: impl Iterator<Item = i32>,
+) -> Result<HashMap<i32, String>, DatabaseError> {
+    let profile_images = artist_image::Entity::find()
+        .select_only()
+        .column(artist_image::Column::ArtistId)
+        .column(image::Column::ObjectKey)
+        .join(JoinType::InnerJoin, artist_image::Relation::Image.def())
+        .filter(artist_image::Column::ArtistId.is_in(ids))
+        .filter(artist_image::Column::Type.eq(ArtistImageType::Profile))
+        .order_by_desc(image::Column::UploadedAt)
+        .order_by_desc(image::Column::Id)
+        .into_tuple::<(i32, String)>()
+        .all(db)
+        .await
+        .db_context("load artist profile images")?;
+
+    let mut profile_image_urls = HashMap::new();
+    for (artist_id, object_key) in profile_images {
+        profile_image_urls.entry(artist_id).or_insert(object_key);
+    }
+
+    Ok(profile_image_urls)
+}
+
 /// Loads list associations and returns one item per row in the same order.
 pub async fn load_items(
     artists: Vec<ArtistRow>,
@@ -72,27 +98,8 @@ pub async fn load_items(
         return Ok(Vec::new());
     }
 
-    let profile_images = artist_image::Entity::find()
-        .select_only()
-        .column(artist_image::Column::ArtistId)
-        .column(image::Column::ObjectKey)
-        .join(JoinType::InnerJoin, artist_image::Relation::Image.def())
-        .filter(
-            artist_image::Column::ArtistId
-                .is_in(artists.iter().map(|artist| artist.id)),
-        )
-        .filter(artist_image::Column::Type.eq(ArtistImageType::Profile))
-        .order_by_desc(image::Column::UploadedAt)
-        .order_by_desc(image::Column::Id)
-        .into_tuple::<(i32, String)>()
-        .all(db)
-        .await
-        .db_context("load artist list profile images")?;
-
-    let mut profile_image_urls = HashMap::new();
-    for (artist_id, object_key) in profile_images {
-        profile_image_urls.entry(artist_id).or_insert(object_key);
-    }
+    let mut profile_image_urls =
+        load_profile_images(db, artists.iter().map(|artist| artist.id)).await?;
 
     Ok(artists
         .into_iter()
@@ -101,11 +108,11 @@ pub async fn load_items(
             name: artist.name,
             artist_type: artist.artist_type,
             profile_image_url: profile_image_urls.remove(&artist.id),
-            current_location: Location {
-                country: artist.current_location_country,
-                province: artist.current_location_province,
-                city: artist.current_location_city,
-            },
+            current_location: Location::new_unchecked(
+                artist.current_location_country,
+                artist.current_location_province,
+                artist.current_location_city,
+            ),
         })
         .collect())
 }

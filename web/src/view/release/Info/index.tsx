@@ -117,7 +117,7 @@ export function ReleaseInfoPage(props: ReleaseInfoPageProps) {
 						<div>
 							<ReleaseInfoTabs release={props.release} />
 							<EntityCorrectionMetadataSection
-								entityType="release"
+								entityType="Release"
 								entityId={props.release.id}
 								correctionHistory={props.correctionHistory}
 							/>

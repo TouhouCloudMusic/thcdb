@@ -1,21 +1,29 @@
+use std::collections::HashMap;
+
+use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
+use catalog_model::read::LocalizedName;
 use domain::credit_role::CreditRoleRef;
-use domain::shared::{
-    DateWithPrecision, LocalizedName, Location, SimpleArtist,
-};
+use domain::date::DateWithPrecision;
+use domain::location::Location;
 use entity::sea_orm_active_enums::ArtistType;
+use entity::{artist, artist_link, artist_localized_name, language};
+use libfp::Empty;
 use serde::Serialize;
+use sorted_vec::SortedVec;
 use utoipa::ToSchema;
 
-use crate::write::Tenure;
+use crate::model::{SimpleArtist, Tenure};
 
 #[serde_with::apply(
-    Vec => #[serde(skip_serializing_if = "Vec::is_empty")],
+    Vec       => #[serde(skip_serializing_if = "Vec::is_empty")],
+    SortedVec => #[serde(skip_serializing_if = "<[_]>::is_empty")],
 )]
-#[derive(Clone, Debug, Serialize, ToSchema)]
+#[derive(Serialize, ToSchema)]
 pub struct Membership {
     pub artist: SimpleArtist,
     pub roles: Vec<CreditRoleRef>,
-    pub tenure: Vec<Tenure>,
+    #[schema(value_type = Vec<Tenure>)]
+    pub tenure: SortedVec<Tenure>,
 }
 
 #[serde_with::apply(
@@ -23,7 +31,7 @@ pub struct Membership {
     Option   => #[serde(skip_serializing_if = "Option::is_none")],
     Location => #[serde(skip_serializing_if = "Location::is_empty")],
 )]
-#[derive(Clone, Debug, Serialize, ToSchema)]
+#[derive(Serialize, ToSchema)]
 pub struct Artist {
     pub id: i32,
     pub name: String,
@@ -46,6 +54,81 @@ pub struct Artist {
     pub start_location: Location,
     pub current_location: Location,
 
-    /// Groups list for individuals, member list for groups,
+    /// The groups an individual belongs to or the members of a group.
     pub memberships: Vec<Membership>,
+}
+
+impl Artist {
+    pub(super) fn from_storage(
+        artist: artist::Model,
+        aliases: Vec<SimpleArtist>,
+        links: Vec<artist_link::Model>,
+        names: Vec<artist_localized_name::Model>,
+        languages: &HashMap<i32, language::Model>,
+        memberships: Vec<Membership>,
+        profile_image_url: Option<String>,
+    ) -> Self {
+        warn_invalid_ident("artist", artist.id, "name", &artist.name);
+        for alias in artist.text_alias.iter().flatten() {
+            warn_invalid_ident("artist", artist.id, "text_alias", alias);
+        }
+
+        let links = links
+            .into_iter()
+            .enumerate()
+            .map(|(index, link)| {
+                warn_invalid_link("artist", artist.id, index, &link.url);
+                link.url
+            })
+            .collect();
+
+        let localized_names = names
+            .into_iter()
+            .map(|name| {
+                let language = languages.get(&name.language_id)
+                    .expect("each language referenced by a localized artist name should be loaded");
+                warn_invalid_ident(
+                    "artist",
+                    artist.id,
+                    "localized_names",
+                    &name.name,
+                );
+
+                LocalizedName {
+                    name: name.name,
+                    language: language.clone().into(),
+                }
+            })
+            .collect();
+
+        Self {
+            id: artist.id,
+            name: artist.name,
+            artist_type: artist.artist_type,
+            text_aliases: artist.text_alias,
+            start_date: artist
+                .start_date
+                .zip(artist.start_date_precision)
+                .map(Into::into),
+            end_date: artist
+                .end_date
+                .zip(artist.end_date_precision)
+                .map(Into::into),
+            aliases,
+            links,
+            localized_names,
+            start_location: Location::new_unchecked(
+                artist.start_location_country,
+                artist.start_location_province,
+                artist.start_location_city,
+            ),
+            current_location: Location::new_unchecked(
+                artist.current_location_country,
+                artist.current_location_province,
+                artist.current_location_city,
+            ),
+            memberships,
+            profile_image_url,
+        }
+    }
 }

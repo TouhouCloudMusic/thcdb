@@ -2,10 +2,10 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
-import type { CorrectionHistoryItem } from "@thc/api"
 import { For, Suspense } from "solid-js"
 
-import { buttonSizeStyles, buttonStyles } from "~/component/atomic/button"
+import { buttonStyleAttrs } from "~/component/atomic/button"
+import type { CorrectionHistoryItem } from "~/hey-api"
 import { palette } from "~/style/color/palette.stylex"
 import { link } from "~/style/link"
 import {
@@ -133,16 +133,11 @@ function CorrectionHistoryItemEntry(props: CorrectionHistoryItemProps) {
 					to="/correction/$id"
 					params={{ id: props.item.id.toString() }}
 					search={{ compare: props.previousId }}
-					class={
-						stylex.attrs(
-							link.base,
-							buttonStyles.base,
-							buttonStyles.outline,
-							buttonStyles.gray,
-							buttonSizeStyles.sm,
-							styles.viewDiff,
-						).class
-					}
+					{...buttonStyleAttrs({
+						appearance: "outline",
+						size: "sm",
+						styles: styles.viewDiff,
+					})}
 				>
 					{t`View diff`}
 				</Link>

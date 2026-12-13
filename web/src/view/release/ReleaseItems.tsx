@@ -2,9 +2,10 @@ import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
-import { For, Show } from "solid-js"
+import { Show } from "solid-js"
 
 import { Thumbnail } from "~/component/Thumbnail"
+import { ArtistCredit } from "~/component/display/credit"
 import { RELEASE_TYPE_LABELS } from "~/domain/release/constants"
 import { DateWithPrecision } from "~/domain/shared"
 import type { ReleaseListItem } from "~/hey-api"
@@ -27,6 +28,7 @@ type ReleaseItemData = Omit<ReleaseListItem, "catalog_numbers"> & {
 
 const artistsStyles = stylex.create({
 	root: {
+		whiteSpace: "pre",
 		fontSize: fontSizes.sm,
 		color: colors.textTertiary,
 	},
@@ -40,32 +42,14 @@ function ReleaseArtists(props: {
 	return (
 		<Show when={props.release.artists.length > 0}>
 			<div
-				{...stylex.attrs(artistsStyles.root, textStyles.ellipsis, props.styles)}
+				{...stylex.attrs(textStyles.ellipsis, artistsStyles.root, props.styles)}
 			>
-				<ReleaseArtistLinks release={props.release} />
+				<ArtistCredit
+					artists={props.release.artists}
+					styles={[link.base, link.secondary, artistsStyles.link]}
+				/>
 			</div>
 		</Show>
-	)
-}
-
-function ReleaseArtistLinks(props: { release: ReleaseItemData }) {
-	return (
-		<For each={props.release.artists}>
-			{(artist, index) => (
-				<>
-					<Link
-						to="/artist/$id"
-						params={{ id: artist.id.toString() }}
-						class={
-							stylex.attrs(link.base, link.secondary, artistsStyles.link).class
-						}
-					>
-						{artist.name}
-					</Link>
-					<Show when={index() < props.release.artists.length - 1}>{", "}</Show>
-				</>
-			)}
-		</For>
 	)
 }
 

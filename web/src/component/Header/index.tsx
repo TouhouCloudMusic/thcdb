@@ -8,13 +8,12 @@ import { HamburgerMenuIcon, MagnifyingGlassIcon } from "@thc/icons/radix"
 import { StrExt } from "@thc/toolkit/data"
 import { createSignal, Match, Show, Switch } from "solid-js"
 
-import { Button, buttonStyles } from "~/component/atomic/button"
+import { Button, buttonStyleAttrs } from "~/component/atomic/button"
 import { Select } from "~/component/atomic/form/select"
 import { unreadCountOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import type { SessionProfile } from "~/state/user"
 import { useCurrentUser } from "~/state/user"
 import { palette } from "~/style/color/palette.stylex"
-import { link } from "~/style/link"
 import { dividerStyles } from "~/style/primitives"
 import {
 	colors,
@@ -486,30 +485,19 @@ function UnauthenticatedButtons() {
 		<div {...stylex.attrs(styles.auth)}>
 			<Link
 				to="/auth/sign-in"
-				class={
-					stylex.attrs(
-						link.base,
-						buttonStyles.base,
-						buttonStyles.ghost,
-						buttonStyles.gray,
-						styles.authButton,
-						styles.signIn,
-					).class
-				}
+				{...buttonStyleAttrs({
+					appearance: "ghost",
+					styles: [styles.authButton, styles.signIn],
+				})}
 			>
 				{t`Sign In`}
 			</Link>
 			<Link
 				to="/auth/sign-up"
-				class={
-					stylex.attrs(
-						link.base,
-						buttonStyles.base,
-						buttonStyles.solid,
-						buttonStyles.gray,
-						styles.authButton,
-					).class
-				}
+				{...buttonStyleAttrs({
+					appearance: "solid",
+					styles: styles.authButton,
+				})}
 			>
 				{t`Sign Up`}
 			</Link>

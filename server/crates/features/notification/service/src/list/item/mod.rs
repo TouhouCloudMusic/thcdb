@@ -233,11 +233,11 @@ impl ParsedBody {
                     action: CorrectionModerationAction::Approved,
                 }
             }
-            (Aggregate::CorrectionModerated, Event::CorrectionRejected) => {
+            (Aggregate::CorrectionModerated, Event::CorrectionClosed) => {
                 Self::CorrectionModerated {
                     actor_id,
                     correction_id: correction_id.expect(CORRECTION_REF),
-                    action: CorrectionModerationAction::Rejected,
+                    action: CorrectionModerationAction::Closed,
                 }
             }
             (Aggregate::UserFollowed, Event::UserFollowed) => {

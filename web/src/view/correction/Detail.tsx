@@ -3,33 +3,28 @@ import { Trans, useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
-import { CorrectionQueryOption } from "@thc/query"
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
 import type { JSX } from "solid-js"
 
 import { inputStyles } from "~/component/atomic/Input"
 import { Avatar } from "~/component/atomic/avatar"
-import {
-	Button,
-	buttonSizeStyles,
-	buttonStyles,
-} from "~/component/atomic/button"
+import { Button, buttonStyleAttrs } from "~/component/atomic/button"
 import { Select } from "~/component/atomic/form/select"
 import { AlertDialog } from "~/component/dialog/AlertDialog"
-import { showErrorToast, showSuccessToast } from "~/component/toast"
-import { hasUserPermission } from "~/domain/user/authorization"
-import { USER_PERMISSION_NAMES } from "~/domain/user/constants"
+import { showToast } from "~/component/toast"
+import { ARTIST_TYPE_LABELS } from "~/domain/artist/constants"
 import type {
-	CorrectionDecision,
 	CorrectionDetail,
-	CorrectionDiffEntry,
+	CorrectionRole,
 	CorrectionStatus,
 	CorrectionType,
 	EntityType,
+	GetCorrectionResponse,
+	InvalidMembershipReference,
 } from "~/hey-api"
 import {
-	entityCorrectionsQueryKey,
-	moderateCorrectionMutation,
+	entityCorrectionsOptions,
+	getCorrectionQueryKey,
 	setCorrectionSubscriptionMutation,
 } from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
@@ -37,48 +32,23 @@ import { useCurrentUser } from "~/state/user"
 import { palette } from "~/style/color/palette.stylex"
 import { link } from "~/style/link"
 import { surfaceStyles } from "~/style/primitives"
-import {
-	radius,
-	colors,
-	fonts,
-	lineHeights,
-	fontSizes,
-	px,
-} from "~/style/tokens.stylex"
+import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 import { formatTimestamp } from "~/utils/dateTime"
-import { getErrorMessage } from "~/utils/getErrorMessage"
 import { useEntityComments } from "~/view/comment/useEntityComments"
 
 import { CorrectionComments } from "./CorrectionComments"
-import {
-	ENTITY_EDIT_ROUTE_MAP,
-	ENTITY_HISTORY_MAP,
-	ENTITY_ROUTE_MAP,
-} from "./entityMap"
-import { invalidatePendingCorrection } from "./pendingCorrection"
+import { DiffEntries } from "./DiffEntries"
+import { entityDetailRoute, entityPath } from "./entityMap"
+import { useCorrectionDetail } from "./useCorrectionDetail"
+import type {
+	CorrectionActionsModel,
+	ChangeState,
+	CorrectionReviewModel,
+} from "./useCorrectionDetail"
 
 const styles = stylex.create({
 	headerChild: {
 		marginBlockEnd: { default: null, ":not(:last-child)": px[16] },
-	},
-	fieldChild: {
-		marginBlockEnd: { default: null, ":not(:last-child)": px[4] },
-	},
-	listChild: {
-		borderBottomWidth: { default: null, ":not(:last-child)": "1px" },
-		borderBottomStyle: { default: null, ":not(:last-child)": "solid" },
-		borderColor: palette.slate[200],
-	},
-	diffHeadingChild: {
-		marginBlockEnd: { default: null, ":not(:last-child)": px[4] },
-	},
-	before: {
-		backgroundColor: palette.reimu[100],
-		borderColor: palette.reimu[200],
-	},
-	after: {
-		backgroundColor: palette.green[100],
-		borderColor: palette.green[200],
 	},
 	heading: {
 		display: "flex",
@@ -109,6 +79,10 @@ const styles = stylex.create({
 		lineHeight: lineHeights.sm,
 		color: colors.textTertiary,
 	},
+	metadataLabel: {
+		marginBlockEnd: px[4],
+		color: colors.textTertiary,
+	},
 	author: {
 		display: "inline-flex",
 		alignItems: "center",
@@ -116,94 +90,6 @@ const styles = stylex.create({
 		color: colors.textSecondary,
 	},
 	avatar: { width: px[20], height: px[20] },
-	mobileValueLabel: {
-		fontSize: fontSizes.xs,
-		lineHeight: lineHeights.xs,
-		fontWeight: 500,
-		letterSpacing: ".025em",
-		color: colors.textTertiary,
-		display: { default: null, "@media (min-width: 48rem)": "none" },
-	},
-	value: {
-		marginTop: 0,
-		marginRight: 0,
-		marginBottom: 0,
-		marginLeft: 0,
-		maxHeight: px[256],
-		overflow: "auto",
-		borderRadius: radius.md,
-		borderTopWidth: "1px",
-		borderTopStyle: "solid",
-		borderRightWidth: "1px",
-		borderRightStyle: "solid",
-		borderBottomWidth: "1px",
-		borderBottomStyle: "solid",
-		borderLeftWidth: "1px",
-		borderLeftStyle: "solid",
-		paddingLeft: px[12],
-		paddingRight: px[12],
-		paddingTop: px[8],
-		paddingBottom: px[8],
-		fontFamily: fonts.mono,
-		fontSize: fontSizes.xs,
-		lineHeight: "1.25rem",
-		whiteSpace: "pre-wrap",
-		color: palette.slate[800],
-	},
-	diffColumns: {
-		borderBottomWidth: "1px",
-		borderBottomStyle: "solid",
-		display: { default: "none", "@media (min-width: 48rem)": "grid" },
-		borderColor: palette.slate[200],
-		gridTemplateColumns: {
-			default: null,
-			"@media (min-width: 48rem)": "12rem 1fr 1fr",
-		},
-		gap: { default: null, "@media (min-width: 48rem)": px[12] },
-		paddingLeft: { default: null, "@media (min-width: 48rem)": px[16] },
-		paddingRight: { default: null, "@media (min-width: 48rem)": px[16] },
-		paddingTop: { default: null, "@media (min-width: 48rem)": px[8] },
-		paddingBottom: { default: null, "@media (min-width: 48rem)": px[8] },
-	},
-	columnLabel: {
-		fontSize: fontSizes.xs,
-		lineHeight: lineHeights.xs,
-		fontWeight: 500,
-		letterSpacing: ".025em",
-		color: colors.textTertiary,
-	},
-	item: {
-		display: "grid",
-		gap: px[12],
-		paddingLeft: px[16],
-		paddingRight: px[16],
-		paddingTop: px[12],
-		paddingBottom: px[12],
-		gridTemplateColumns: {
-			default: null,
-			"@media (min-width: 48rem)": "12rem 1fr 1fr",
-		},
-		alignItems: { default: null, "@media (min-width: 48rem)": "flex-start" },
-	},
-	fieldNameCell: { minWidth: 0 },
-	fieldName: {
-		overflow: "hidden",
-		textOverflow: "ellipsis",
-		whiteSpace: "nowrap",
-		fontFamily: fonts.mono,
-		fontSize: fontSizes.xs,
-		lineHeight: lineHeights.xs,
-		color: colors.textSecondary,
-	},
-	diffStatus: {
-		paddingLeft: px[16],
-		paddingRight: px[16],
-		paddingTop: px[12],
-		paddingBottom: px[12],
-		fontSize: fontSizes.sm,
-		lineHeight: lineHeights.sm,
-		color: colors.textTertiary,
-	},
 	actionSection: {
 		display: "flex",
 		flexDirection: "column",
@@ -220,6 +106,10 @@ const styles = stylex.create({
 		fontSize: fontSizes.xs,
 		lineHeight: lineHeights.xs,
 		color: palette.reimu[700],
+	},
+	membershipErrors: {
+		listStyleType: "disc",
+		paddingInlineStart: px[16],
 	},
 	pageLayout: {
 		paddingTop: px[32],
@@ -259,12 +149,6 @@ const styles = stylex.create({
 		paddingTop: px[12],
 		paddingBottom: px[12],
 	},
-	diffHeading: { minWidth: 0 },
-	compareStatus: {
-		fontSize: fontSizes.xs,
-		lineHeight: lineHeights.xs,
-		color: colors.textTertiary,
-	},
 	compare: {
 		display: "flex",
 		flexWrap: "wrap",
@@ -290,8 +174,13 @@ const CORRECTION_TYPE_LABELS = {
 const CORRECTION_STATUS_LABELS = {
 	Pending: msg`Pending`,
 	Approved: msg`Approved`,
-	Rejected: msg`Rejected`,
+	Closed: msg`Closed`,
 } satisfies Record<CorrectionStatus, ReturnType<typeof msg>>
+
+const CORRECTION_ROLE_LABELS = {
+	Author: msg({ message: "Author", context: "Correction" }),
+	Moderator: msg`Moderator`,
+} satisfies Record<CorrectionRole, ReturnType<typeof msg>>
 
 type CorrectionHeaderProps = {
 	correction: CorrectionDetail
@@ -300,7 +189,7 @@ type CorrectionHeaderProps = {
 
 function CorrectionHeader(props: CorrectionHeaderProps) {
 	const { t } = useLingui()
-	const entityRoute = () => ENTITY_ROUTE_MAP[props.correction.entity_type]
+	const entityRoute = () => entityDetailRoute(props.correction.entity_type)
 	const entityLabel = () =>
 		(
 			{
@@ -336,174 +225,64 @@ function CorrectionHeader(props: CorrectionHeaderProps) {
 
 			<div {...stylex.attrs(styles.headerChild, styles.metadata)}>
 				<div>
-					<div
-						{...stylex.attrs(styles.fieldChild, styles.fieldLabel)}
-					>{t`Type`}</div>
-					<span {...stylex.attrs(styles.fieldChild)}>
-						{t(CORRECTION_TYPE_LABELS[props.correction.type])}
-					</span>
+					<div {...stylex.attrs(styles.metadataLabel)}>{t`Type`}</div>
+					<span>{t(CORRECTION_TYPE_LABELS[props.correction.type])}</span>
 				</div>
+				<For each={props.correction.users}>
+					{(user) => (
+						<div>
+							<div {...stylex.attrs(styles.metadataLabel)}>
+								{t(CORRECTION_ROLE_LABELS[user.role])}
+							</div>
+							<Link
+								to="/profile/$username"
+								params={{ username: user.name }}
+								class={
+									stylex.attrs(link.base, link.withUnderline, styles.author)
+										.class
+								}
+							>
+								<Avatar
+									user={user}
+									styles={styles.avatar}
+								/>
+								<span>{user.name}</span>
+							</Link>
+						</div>
+					)}
+				</For>
 				<div>
-					<div {...stylex.attrs(styles.fieldChild, styles.fieldLabel)}>
-						{t({ message: "Author", context: "Correction" })}
-					</div>
-					<Link
-						to="/profile/$username"
-						params={{ username: props.correction.author.name }}
-						class={
-							stylex.attrs(
-								link.base,
-								link.withUnderline,
-								styles.fieldChild,
-								styles.author,
-							).class
-						}
-					>
-						<Avatar
-							user={props.correction.author}
-							styles={styles.avatar}
-						/>
-						<span>{props.correction.author.name}</span>
-					</Link>
-				</div>
-				<div>
-					<div
-						{...stylex.attrs(styles.fieldChild, styles.fieldLabel)}
-					>{t`Submitted at`}</div>
-					<span {...stylex.attrs(styles.fieldChild)}>
+					<div {...stylex.attrs(styles.metadataLabel)}>{t`Submitted at`}</div>
+					<span>
 						{formatTimestamp(props.correction.created_at, {
 							emptyText: t`None`,
 						})}
 					</span>
 				</div>
 				<div>
-					<div
-						{...stylex.attrs(styles.fieldChild, styles.fieldLabel)}
-					>{t`Status`}</div>
-					<span {...stylex.attrs(styles.fieldChild)}>
-						{t(CORRECTION_STATUS_LABELS[props.correction.status])}
-					</span>
+					<div {...stylex.attrs(styles.metadataLabel)}>{t`Status`}</div>
+					<span>{t(CORRECTION_STATUS_LABELS[props.correction.status])}</span>
 				</div>
 			</div>
 		</header>
 	)
 }
 
-const DIFF_TONE = {
-	before: styles.before,
-	after: styles.after,
-}
-
-type DiffValueProps = {
-	label: string
-	value: CorrectionDiffEntry["before" | "after"]
-	variant: "before" | "after"
-}
-
-function DiffValue(props: DiffValueProps) {
-	const { t } = useLingui()
-
-	return (
-		<div>
-			<div {...stylex.attrs(styles.fieldChild, styles.mobileValueLabel)}>
-				{props.label}
-			</div>
-			<pre
-				{...stylex.attrs(
-					styles.value,
-					DIFF_TONE[props.variant],
-					styles.fieldChild,
-				)}
-			>
-				{props.value === undefined
-					? t`None`
-					: JSON.stringify(props.value, null, 2)}
-			</pre>
-		</div>
-	)
-}
-
-type DiffEntriesProps = {
-	changes?: CorrectionDiffEntry[]
-	isLoading: boolean
-}
-
-function DiffEntries(props: DiffEntriesProps) {
-	const { t } = useLingui()
-	const entries = () => props.changes ?? []
-
-	return (
-		<Switch
-			fallback={
-				<div>
-					<div {...stylex.attrs(styles.diffColumns)}>
-						<div {...stylex.attrs(styles.columnLabel)}>{t`Field`}</div>
-						<div {...stylex.attrs(styles.columnLabel)}>{t`Before`}</div>
-						<div {...stylex.attrs(styles.columnLabel)}>{t`After`}</div>
-					</div>
-					<ul>
-						<For each={entries()}>
-							{(entry) => (
-								<li {...stylex.attrs(styles.listChild, styles.item)}>
-									<div {...stylex.attrs(styles.fieldNameCell)}>
-										<div
-											{...stylex.attrs(styles.fieldName)}
-											title={entry.path}
-										>
-											{entry.path}
-										</div>
-									</div>
-									<DiffValue
-										label={t`Before`}
-										value={entry.before}
-										variant="before"
-									/>
-									<DiffValue
-										label={t`After`}
-										value={entry.after}
-										variant="after"
-									/>
-								</li>
-							)}
-						</For>
-					</ul>
-				</div>
-			}
-		>
-			<Match when={props.isLoading}>
-				<div
-					{...stylex.attrs(styles.listChild, styles.diffStatus)}
-				>{t`Loading diff...`}</div>
-			</Match>
-			<Match when={entries().length === 0}>
-				<div
-					{...stylex.attrs(styles.listChild, styles.diffStatus)}
-				>{t`No changes detected.`}</div>
-			</Match>
-		</Switch>
-	)
-}
-
-const COMPARE_BASELINE_VALUE = "__baseline__"
-
 type ConfirmActionButtonProps = {
 	title: string
 	description: string
-	confirmText: string
+	label: string
 	tone: "green" | "reimu"
 	appearance: "solid" | "soft"
-	disabled: boolean
-	onConfirm: () => void
-	children: string
+	onConfirm: (() => void) | undefined
 }
 
 function ConfirmActionButton(props: ConfirmActionButtonProps) {
-	const { t } = useLingui()
 	const [open, setOpen] = createSignal(false)
 
 	const confirm = () => {
 		setOpen(false)
-		props.onConfirm()
+		props.onConfirm?.()
 	}
 
 	return (
@@ -513,102 +292,109 @@ function ConfirmActionButton(props: ConfirmActionButtonProps) {
 			triggerAs={(triggerProps) => (
 				<Button
 					{...triggerProps}
-					disabled={props.disabled}
+					disabled={!props.onConfirm}
 					appearance={props.appearance}
 					tone={props.tone}
 					size="sm"
 				>
-					{props.children}
+					{props.label}
 				</Button>
 			)}
 			title={props.title}
 			description={props.description}
-			confirmText={props.confirmText}
-			cancelText={t`Cancel`}
+			confirmText={props.label}
 			onCancel={() => setOpen(false)}
 			onConfirm={confirm}
 		/>
 	)
 }
 
-type CorrectionActionsProps = {
-	canManage: boolean
-	canEdit: boolean
-	correction: CorrectionDetail
-	isBusy: boolean
-	errorMessage?: string
-	onApprove: () => void
-	onReject: () => void
+function CorrectionActions(props: CorrectionActionsModel) {
+	const { t } = useLingui()
+
+	return (
+		<Show
+			when={props.submissionId}
+			keyed
+		>
+			<div {...stylex.attrs(styles.actions)}>
+				<Show when={props.editLink}>
+					{(linkProps) => (
+						<Link
+							{...linkProps()}
+							{...buttonStyleAttrs({ size: "sm" })}
+						>
+							{t`Edit`}
+						</Link>
+					)}
+				</Show>
+				<Show when={props.role === "moderator" && props}>
+					{(moderator) => (
+						<ConfirmActionButton
+							label={t`Approve`}
+							title={t`Approve correction?`}
+							description={t`This will apply the correction to the target entity.`}
+							tone="green"
+							appearance="solid"
+							onConfirm={moderator().approve}
+						/>
+					)}
+				</Show>
+				<ConfirmActionButton
+					label={t`Close correction`}
+					title={t`Close correction?`}
+					description={t`This will close the correction without applying the proposed changes.`}
+					tone="reimu"
+					appearance="soft"
+					onConfirm={props.close}
+				/>
+			</div>
+		</Show>
+	)
 }
 
-function CorrectionActions(props: CorrectionActionsProps) {
+function CorrectionReview(props: CorrectionReviewModel) {
 	const { t } = useLingui()
-	const isPending = () => props.correction.status === "Pending"
-	const editRoute = () => {
-		if (!props.canEdit || !isPending()) return
-		return ENTITY_EDIT_ROUTE_MAP[props.correction.entity_type]
+
+	const membershipError = (reference: InvalidMembershipReference) => {
+		const artistId = reference.artist_id
+		if (reference.reason === "Missing")
+			return t`Artist #${artistId} does not exist.`
+
+		const expected = t(ARTIST_TYPE_LABELS[reference.expected])
+		const actual = t(ARTIST_TYPE_LABELS[reference.actual])
+		return t`Artist #${artistId} must have type “${expected}” for this membership. The current type is “${actual}”.`
 	}
 
 	return (
-		<Show when={isPending()}>
-			<div {...stylex.attrs(styles.actionSection)}>
-				<div {...stylex.attrs(styles.actions)}>
-					<Show when={editRoute()}>
-						{(route) => (
-							<Link
-								to={route()}
-								params={{ id: props.correction.entity_id.toString() }}
-								search={{ correctionId: props.correction.id }}
-								class={
-									stylex.attrs(
-										link.base,
-										buttonStyles.base,
-										buttonStyles.soft,
-										buttonStyles.gray,
-										buttonSizeStyles.sm,
-									).class
-								}
-							>
-								{t`Edit`}
-							</Link>
-						)}
-					</Show>
-					<Show when={props.canManage}>
-						<ConfirmActionButton
-							title={t`Approve correction?`}
-							description={t({
-								message: "This will apply the correction to the target entity.",
-							})}
-							confirmText={t`Approve`}
-							tone="green"
-							appearance="solid"
-							disabled={props.isBusy || !isPending()}
-							onConfirm={props.onApprove}
-						>
-							{t`Approve`}
-						</ConfirmActionButton>
-						<ConfirmActionButton
-							title={t`Reject correction?`}
-							description={t({
-								message: "This will mark the correction as rejected.",
-							})}
-							confirmText={t`Reject`}
-							tone="reimu"
-							appearance="soft"
-							disabled={props.isBusy || !isPending()}
-							onConfirm={props.onReject}
-						>
-							{t`Reject`}
-						</ConfirmActionButton>
-					</Show>
+		<div {...stylex.attrs(styles.actionSection)}>
+			<Show when={props.actions}>
+				{(actions) => <CorrectionActions {...actions()} />}
+			</Show>
+			<Show when={props.upstreamChanges}>
+				<div {...stylex.attrs(styles.actionError)}>
+					{t`The published data differs from the submission baseline. Review and resubmit this correction before approval.`}
 				</div>
-				<Show when={props.errorMessage}>
-					{(message) => (
-						<div {...stylex.attrs(styles.actionError)}>{message()}</div>
-					)}
-				</Show>
-			</div>
-		</Show>
+			</Show>
+			<Show when={props.issues.length > 0}>
+				<div
+					role="alert"
+					{...stylex.attrs(styles.actionError)}
+				>
+					{t`Edit the correction to remove or replace each invalid membership before approval.`}
+					<ul {...stylex.attrs(styles.membershipErrors)}>
+						<For each={props.issues}>
+							{(issue) => <li>{membershipError(issue.reference)}</li>}
+						</For>
+					</ul>
+				</div>
+			</Show>
+			<Show when={props.errorMessage}>
+				{(message) => (
+					<div {...stylex.attrs(styles.actionError)}>{message()}</div>
+				)}
+			</Show>
+		</div>
 	)
 }
 
@@ -633,19 +419,22 @@ function CorrectionSubscribeButton(props: CorrectionSubscribeButtonProps) {
 			// oxlint-disable-next-line promise/prefer-catch -- Only a rejected subscription request should show the failure toast.
 			.then(
 				userCtx.bindCurrentSession((response) => {
-					queryClient.setQueryData<CorrectionDetail>(
-						["correction::detail", correctionId],
-						(detail) =>
-							detail
-								? {
-										...detail,
-										is_subscribed: response.data.subscribed,
-									}
-								: detail,
+					queryClient.setQueryData<GetCorrectionResponse>(
+						getCorrectionQueryKey({ path: { id: correctionId } }),
+						(cached) => {
+							if (!cached) return
+							return {
+								...cached,
+								data: {
+									...cached.data,
+									is_subscribed: response.data.subscribed,
+								},
+							}
+						},
 					)
 				}),
 				userCtx.bindCurrentSession(() => {
-					showErrorToast({ title: t`Failed to update subscription` })
+					showToast({ tone: "error", title: t`Failed to update subscription` })
 				}),
 			)
 	}
@@ -665,100 +454,31 @@ function CorrectionSubscribeButton(props: CorrectionSubscribeButtonProps) {
 	)
 }
 
-type CorrectionDetailPageProps = {
-	correctionId: number
-	compareId?: number | null
+const COMPARE_BASELINE_VALUE = "__baseline__"
+
+type CorrectionComparisonSelectProps = {
+	correction: CorrectionDetail
+	compareId?: number
 	onCompareIdChange: (value: number | undefined) => void
 }
 
-export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
+function CorrectionComparisonSelect(props: CorrectionComparisonSelectProps) {
 	const { t } = useLingui()
-	const queryClient = useQueryClient()
-	const userCtx = useCurrentUser()
-	const correctionQuery = useQuery(() =>
-		CorrectionQueryOption.detail(props.correctionId),
-	)
-
-	const moderateMutation = useMutation(() => ({
-		...moderateCorrectionMutation(),
-		onMutate: () => {
-			const correction = correctionQuery.data
-			if (!correction) return
-
-			return {
-				entityType: ENTITY_HISTORY_MAP[correction.entity_type],
-				entityId: correction.entity_id,
-			}
-		},
-		onSuccess: (_response, variables, entity) => {
-			void queryClient.invalidateQueries({
-				queryKey: ["correction::detail", variables.path.id],
-			})
-			void queryClient.invalidateQueries({ queryKey: ["correction::diff"] })
-			void queryClient.invalidateQueries({ queryKey: ["correction::history"] })
-			if (entity) {
-				void queryClient.invalidateQueries({
-					queryKey: entityCorrectionsQueryKey({
-						path: { entity_type: entity.entityType, id: entity.entityId },
-					}),
-				})
-				void invalidatePendingCorrection(
-					queryClient,
-					entity.entityType,
-					entity.entityId,
-				)
-			}
-
-			showSuccessToast({
-				title:
-					variables.query.decision === "Approve"
-						? t`Correction approved`
-						: t`Correction rejected`,
-				description: t`Status updated`,
-			})
-		},
+	const historyQuery = useQuery(() => ({
+		...entityCorrectionsOptions({
+			path: entityPath(
+				props.correction.entity_type,
+				props.correction.entity_id,
+			),
+		}),
+		select: (response) => response.data,
+		reconcile: false,
+		throwOnError: true,
 	}))
-
-	const canManage = () =>
-		hasUserPermission(
-			userCtx.authorization,
-			USER_PERMISSION_NAMES.CorrectionManage,
-		)
-	const canEdit = () =>
-		canManage() || userCtx.profile?.name === correctionQuery.data?.author.name
-
-	const activeCompareId = createMemo(() => {
-		const compare = props.compareId
-		if (!compare || compare === props.correctionId) return
-		return compare
-	})
-
-	const diffQuery = useQuery(() => {
-		const compare = activeCompareId()
-		if (compare) {
-			return CorrectionQueryOption.compare(compare, props.correctionId)
-		}
-		return CorrectionQueryOption.diff(props.correctionId)
-	})
-
-	const historyQuery = useQuery(() => {
-		const correction = correctionQuery.data
-		if (!correction) {
-			return {
-				queryKey: ["correction::history", "pending", props.correctionId],
-				queryFn: () => [],
-			}
-		}
-
-		return CorrectionQueryOption.history(
-			ENTITY_HISTORY_MAP[correction.entity_type],
-			correction.entity_id,
-		)
-	})
 
 	const compareOptions = createMemo(() => {
 		const items = historyQuery.data ?? []
-		return items.filter((item) => item.id !== props.correctionId)
+		return items.filter((item) => item.id !== props.correction.id)
 	})
 
 	const compareSelectOptions = createMemo(() => [
@@ -767,23 +487,17 @@ export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
 	])
 
 	const getCompareLabel = (value: string) => {
-		if (value === COMPARE_BASELINE_VALUE) return t`Previous approved baseline`
+		if (value === COMPARE_BASELINE_VALUE) return t`Submission baseline`
 		const target = compareOptions().find((item) => item.id.toString() === value)
 		if (!target) return value
-		return `#${target.id} ${t(CORRECTION_TYPE_LABELS[target.type])} (${formatTimestamp(target.handled_at ?? target.created_at, { emptyText: t`None` })})`
-	}
 
-	const submitCorrectionDecision = (decision: CorrectionDecision) => {
-		moderateMutation.mutate({
-			path: { id: props.correctionId },
-			query: { decision },
+		const type = t(CORRECTION_TYPE_LABELS[target.type])
+		const date = formatTimestamp(target.handled_at ?? target.created_at, {
+			emptyText: t`None`,
 		})
+		return `#${target.id} ${type} (${date})`
 	}
 
-	const actionErrorMessage = createMemo(() => {
-		if (!moderateMutation.isError) return
-		return getErrorMessage(moderateMutation.error, t`Request failed.`)
-	})
 	const changeCompareId = (value: string | undefined) => {
 		const next =
 			value === undefined || value === COMPARE_BASELINE_VALUE
@@ -793,9 +507,72 @@ export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
 	}
 
 	return (
+		<label {...stylex.attrs(styles.compare)}>
+			<span {...stylex.attrs(styles.fieldLabel)}>{t`Compare`}</span>
+			<Select.Root<string>
+				options={compareSelectOptions()}
+				optionTextValue={getCompareLabel}
+				value={props.compareId?.toString() ?? COMPARE_BASELINE_VALUE}
+				onChange={changeCompareId}
+			>
+				<Select.Trigger styles={[inputStyles.like, styles.compareSelect]} />
+				<Select.Content />
+			</Select.Root>
+		</label>
+	)
+}
+
+function CorrectionChanges(props: {
+	state: ChangeState
+	onRefresh: () => void
+}) {
+	const { t } = useLingui()
+
+	return (
+		<Switch>
+			<Match when={props.state.kind === "ready" && props.state.data}>
+				{(changes) => <DiffEntries changes={changes()} />}
+			</Match>
+			<Match when={props.state.kind === "loading"}>
+				<output {...stylex.attrs(styles.diffHeader)}>{t`Loading...`}</output>
+			</Match>
+			<Match when={props.state.kind === "error" && props.state.reason}>
+				{(reason) => (
+					<output {...stylex.attrs(styles.diffHeader)}>
+						<span {...stylex.attrs(styles.actionError)}>
+							{reason() === "submissionMismatch"
+								? t`The comparison and the correction refer to different submissions.`
+								: t`Could not load the latest changes.`}
+						</span>
+						<Button
+							appearance="soft"
+							size="sm"
+							onClick={props.onRefresh}
+						>
+							{t`Refresh`}
+						</Button>
+					</output>
+				)}
+			</Match>
+		</Switch>
+	)
+}
+
+type CorrectionDetailPageProps = {
+	correctionId: number
+	compareId?: number | null
+	onCompareIdChange: (value: number | undefined) => void
+}
+
+export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
+	const { t } = useLingui()
+	const queryClient = useQueryClient()
+	const controller = useCorrectionDetail(props)
+
+	return (
 		<PageLayout styles={styles.pageLayout}>
 			<Show
-				when={correctionQuery.data}
+				when={controller.correction()}
 				fallback={
 					<div {...stylex.attrs(styles.fieldLabel)}>{t`Loading...`}</div>
 				}
@@ -812,72 +589,45 @@ export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
 											isSubscribed={correction().is_subscribed ?? false}
 										/>
 									</Show>
-									<CorrectionActions
-										canManage={canManage()}
-										canEdit={canEdit()}
-										correction={correction()}
-										isBusy={moderateMutation.isPending}
-										errorMessage={actionErrorMessage()}
-										onApprove={() => submitCorrectionDecision("Approve")}
-										onReject={() => submitCorrectionDecision("Reject")}
-									/>
+									<Show when={controller.review()}>
+										{(review) => <CorrectionReview {...review()} />}
+									</Show>
 								</>
 							}
 						/>
 						<div {...stylex.attrs(surfaceStyles.card, styles.card)}>
 							<div {...stylex.attrs(styles.diffHeader)}>
-								<div {...stylex.attrs(styles.diffHeading)}>
-									<div
-										{...stylex.attrs(
-											styles.fieldLabel,
-											styles.diffHeadingChild,
-										)}
-									>{t`DIFF`}</div>
-									<Switch>
-										<Match when={diffQuery.isLoading}>
-											<div
-												{...stylex.attrs(
-													styles.compareStatus,
-													styles.diffHeadingChild,
-												)}
-											>{t`Loading...`}</div>
-										</Match>
-										<Match when={!diffQuery.data}>
-											<div
-												{...stylex.attrs(
-													styles.compareStatus,
-													styles.diffHeadingChild,
-												)}
-											>
-												{t`No diff data.`}
-											</div>
-										</Match>
-									</Switch>
+								<div {...stylex.attrs(styles.fieldLabel)}>
+									{controller.compareId()
+										? t`Comparison with an earlier correction`
+										: t`Proposed changes`}
 								</div>
 
-								<label {...stylex.attrs(styles.compare)}>
-									<span {...stylex.attrs(styles.fieldLabel)}>{t`Compare`}</span>
-									<Select.Root<string>
-										options={compareSelectOptions()}
-										optionTextValue={getCompareLabel}
-										value={
-											activeCompareId()?.toString() ?? COMPARE_BASELINE_VALUE
-										}
-										onChange={changeCompareId}
-									>
-										<Select.Trigger
-											styles={[inputStyles.like, styles.compareSelect]}
-										/>
-										<Select.Content />
-									</Select.Root>
-								</label>
+								<CorrectionComparisonSelect
+									correction={correction()}
+									compareId={controller.compareId()}
+									onCompareIdChange={props.onCompareIdChange}
+								/>
 							</div>
 
-							<DiffEntries
-								changes={diffQuery.data?.changes}
-								isLoading={diffQuery.isLoading}
+							<CorrectionChanges
+								state={controller.changes()}
+								onRefresh={controller.refresh}
 							/>
 						</div>
+
+						<Show when={controller.review()?.upstreamChanges}>
+							{(changes) => (
+								<div {...stylex.attrs(surfaceStyles.card, styles.card)}>
+									<div {...stylex.attrs(styles.diffHeader)}>
+										<div {...stylex.attrs(styles.fieldLabel)}>
+											{t`Published data compared with the submission baseline`}
+										</div>
+									</div>
+									<DiffEntries changes={changes()} />
+								</div>
+							)}
+						</Show>
 
 						<Show
 							when={correction().id}
@@ -889,13 +639,14 @@ export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
 									entityId: correctionId,
 									onCommentCreated: () => {
 										void queryClient.invalidateQueries({
-											queryKey:
-												CorrectionQueryOption.detail(correctionId).queryKey,
+											queryKey: getCorrectionQueryKey({
+												path: { id: correctionId },
+											}),
 										})
 									},
 									initialPage: {
 										data: correction().comments,
-										updatedAt: correctionQuery.dataUpdatedAt,
+										updatedAt: controller.updatedAt(),
 									},
 								}))
 

@@ -1,3 +1,4 @@
+import type { ArrayElement } from "@thc/toolkit/types"
 import { createMemo, createSignal } from "solid-js"
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
@@ -76,7 +77,7 @@ const STORY_LIST_STATES = [
 	"load-more-error",
 ] as const
 
-type StoryListState = (typeof STORY_LIST_STATES)[number]
+type StoryListState = ArrayElement<typeof STORY_LIST_STATES>
 
 function StoryRoot(props: { listState: StoryListState }) {
 	const [state, setState] = createSignal<NotificationState>("inbox")

@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, FixedOffset};
-use domain::shared::{DateWithPrecision, PageResponse, SimpleArtist};
+use domain::date::DateWithPrecision;
+use domain::pagination::PageResponse;
 use entity::enums::EntityType;
 use entity::sea_orm_active_enums::{ArtistImageType, ReleaseImageType};
 use entity::{
     artist as artist_entity, artist_image as artist_image_entity,
     event as event_entity, image as image_entity, label as label_entity,
-    release as release_entity, release_artist as release_artist_entity,
-    release_image as release_image_entity,
+    release as release_entity, release_image as release_image_entity,
     release_track as release_track_entity, song as song_entity,
-    song_artist as song_artist_entity, tag as tag_entity, user as user_entity,
+    tag as tag_entity, user as user_entity,
     user_collection as user_collection_entity,
     user_collection_follow as user_collection_follow_entity,
     user_collection_item as user_collection_item_entity,
@@ -19,8 +19,8 @@ use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::prelude::Expr;
 use sea_orm::{
     ActiveEnum, ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
-    FromQueryResult, IntoActiveModel, LoaderTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect, QueryTrait, Select,
+    FromQueryResult, IntoActiveModel, PaginatorTrait, QueryFilter, QueryOrder,
+    QuerySelect, QueryTrait, Select,
 };
 use sea_query::{
     Alias, ExprTrait, Func, JoinType, OnConflict, Order, Query,
@@ -1099,44 +1099,32 @@ async fn load_release_summaries(
         .await
         .db_context("load user collection release summaries")?;
 
-    let artists_per_release = releases
-        .load_many_to_many(
-            artist_entity::Entity,
-            release_artist_entity::Entity,
-            conn,
-        )
-        .await
-        .db_context("load user collection release artists")?;
+    let mut artists_per_release =
+        release_repo::load_artists(ids, conn)
+            .await
+            .db_context("load user collection release artists")?;
 
     let mut cover_map = load_release_cover_image_keys(ids, conn).await?;
 
     Ok(releases
         .into_iter()
-        .zip(artists_per_release)
-        .map(|(r, artists)| {
+        .map(|release| {
+            let id = release.id;
             let release_date = DateWithPrecision::from_option(
-                r.release_date,
-                r.release_date_precision,
+                release.release_date,
+                release.release_date_precision,
             );
-            let cover_art_url = cover_map.remove(&r.id);
-            let artists = artists
-                .into_iter()
-                .map(|a| SimpleArtist {
-                    id: a.id,
-                    name: a.name,
-                })
-                .collect();
-            (
-                r.id,
-                ReleaseSummary {
-                    id: r.id,
-                    title: r.title,
-                    release_type: r.release_type,
-                    release_date,
-                    cover_art_url,
-                    artists,
-                },
-            )
+            let cover_art_url = cover_map.remove(&id);
+            let artists = artists_per_release.remove(&id).unwrap_or_default();
+            let summary = ReleaseSummary {
+                id,
+                title: release.title,
+                release_type: release.release_type,
+                release_date,
+                cover_art_url,
+                artists,
+            };
+            (id, summary)
         })
         .collect())
 }
@@ -1182,14 +1170,10 @@ async fn load_song_summaries(
         .await
         .db_context("load user collection song summaries")?;
 
-    let song_artists_per_song = songs
-        .load_many_to_many(
-            artist_entity::Entity,
-            song_artist_entity::Entity,
-            conn,
-        )
-        .await
-        .db_context("load user collection song artists")?;
+    let mut artists_per_song =
+        song_repo::read::load_artists(ids, conn)
+            .await
+            .db_context("load user collection song artists")?;
 
     // Find the first (smallest) release_id per song via release_track
     let release_tracks = release_track_entity::Entity::find()
@@ -1221,24 +1205,17 @@ async fn load_song_summaries(
 
     Ok(songs
         .into_iter()
-        .zip(song_artists_per_song)
-        .map(|(song, song_artists)| {
+        .map(|song_entity::Model { id, title, .. }| {
             let cover_art_url = first_release_per_song
-                .get(&song.id)
+                .get(&id)
                 .and_then(|release_id| release_cover_map.get(release_id))
                 .cloned();
-            let artists = song_artists
-                .into_iter()
-                .map(|a| SimpleArtist {
-                    id: a.id,
-                    name: a.name,
-                })
-                .collect();
+            let artists = artists_per_song.remove(&id).unwrap_or_default();
             (
-                song.id,
+                id,
                 SongSummary {
-                    id: song.id,
-                    title: song.title,
+                    id,
+                    title,
                     artists,
                     cover_art_url,
                 },

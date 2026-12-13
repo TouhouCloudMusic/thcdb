@@ -3,6 +3,10 @@ import type { NewCorrectionNewArtist } from "@thc/api"
 import { ArtistApi } from "@thc/api"
 import { Either } from "effect"
 
+import {
+	pendingCorrectionRequest,
+	shouldThrowError,
+} from "../correction/mutation"
 import type { EntityCorrectionMutationParams } from "../correction/mutation"
 import { toMutationError } from "../shared/error"
 
@@ -16,18 +20,18 @@ export const getInstance = () =>
 					? await ArtistApi.create({
 							body: params.data,
 						})
-					: params.correctionId === undefined
+					: params.submission === undefined
 						? await ArtistApi.upsertCorrection({
 								path: { id: params.id },
 								body: params.data,
 							})
-						: await ArtistApi.updatePendingCorrection({
-								path: {
-									id: params.id,
-									correction_id: params.correctionId,
-								},
-								body: params.data,
-							})
+						: await ArtistApi.updatePendingCorrection(
+								pendingCorrectionRequest(
+									params.id,
+									params.data,
+									params.submission,
+								),
+							)
 			return Either.match(result, {
 				onRight: (data) => data,
 				onLeft: (error) => {
@@ -36,5 +40,5 @@ export const getInstance = () =>
 			})
 		},
 		mutationKey: [`artist::mutate`],
-		throwOnError: true,
+		throwOnError: shouldThrowError,
 	}))

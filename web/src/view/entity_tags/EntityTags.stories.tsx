@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex"
+import type { ArrayElement } from "@thc/toolkit/types"
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
 import { PRIMARY_TAG_RELEVANCE_THRESHOLD } from "~/domain/tag/constants"
@@ -108,7 +109,7 @@ const STATES = [
 	"Secondary only",
 	"Loading",
 ] as const
-type State = (typeof STATES)[number]
+type State = ArrayElement<typeof STATES>
 
 const TAGS_BY_STATE = {
 	Complete: MOCK_TAGS,

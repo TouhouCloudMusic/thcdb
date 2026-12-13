@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use domain::shared::{Language, LocalizedTitle, SimpleLabel};
+use catalog_model::read::LocalizedTitle;
+use domain::language::Language;
 use entity::sea_orm_active_enums::DatePrecision;
 use entity::{
     credit_role, label as label_entity, release_catalog_number, release_credit,
@@ -8,6 +9,7 @@ use entity::{
 };
 
 use super::{conv_catalog_numbers, conv_credits, conv_localized_titles};
+use crate::detail::SimpleLabel;
 use crate::{CatalogNumber, ReleaseArtist, ReleaseCredit};
 
 #[test]
@@ -25,25 +27,37 @@ fn catalog_numbers_use_label_ids_instead_of_input_order() {
             catalog_number: "CAT-2".to_string(),
             label_id: Some(2),
         },
-    ];
-    let labels = vec![
-        label_entity::Model {
-            id: 2,
-            name: "Label 2".to_string(),
-            founded_date: None,
-            founded_date_precision: DatePrecision::Year,
-            dissolved_date: None,
-            dissolved_date_precision: DatePrecision::Year,
-        },
-        label_entity::Model {
-            id: 1,
-            name: "Label 1".to_string(),
-            founded_date: None,
-            founded_date_precision: DatePrecision::Year,
-            dissolved_date: None,
-            dissolved_date_precision: DatePrecision::Year,
+        release_catalog_number::Model {
+            id: 103,
+            release_id: 1,
+            catalog_number: "CAT-3".to_string(),
+            label_id: None,
         },
     ];
+    let labels = HashMap::from([
+        (
+            2,
+            label_entity::Model {
+                id: 2,
+                name: "Label 2".to_string(),
+                founded_date: None,
+                founded_date_precision: DatePrecision::Year,
+                dissolved_date: None,
+                dissolved_date_precision: DatePrecision::Year,
+            },
+        ),
+        (
+            1,
+            label_entity::Model {
+                id: 1,
+                name: "Label 1".to_string(),
+                founded_date: None,
+                founded_date_precision: DatePrecision::Year,
+                dissolved_date: None,
+                dissolved_date_precision: DatePrecision::Year,
+            },
+        ),
+    ]);
 
     assert_eq!(
         conv_catalog_numbers(&catalog_numbers, &labels),
@@ -62,12 +76,16 @@ fn catalog_numbers_use_label_ids_instead_of_input_order() {
                     name: "Label 2".into(),
                 }),
             },
+            CatalogNumber {
+                catalog_number: "CAT-3".to_string(),
+                label: None,
+            },
         ]
     );
 }
 
 #[test]
-fn localized_titles_use_language_ids() {
+fn localized_titles_use_language_ids() -> anyhow::Result<()> {
     let localized_titles = vec![
         release_localized_title::Model {
             release_id: 1,
@@ -100,7 +118,7 @@ fn localized_titles_use_language_ids() {
     ]);
 
     assert_eq!(
-        conv_localized_titles(&localized_titles, &languages),
+        conv_localized_titles(&localized_titles, &languages)?,
         vec![
             LocalizedTitle {
                 language: languages[&1].clone(),
@@ -112,6 +130,7 @@ fn localized_titles_use_language_ids() {
             },
         ]
     );
+    Ok(())
 }
 
 #[test]
@@ -122,7 +141,7 @@ fn credits_match_artists_and_roles_by_id_and_preserve_track_scope() {
             release_id: 1,
             artist_id: 1,
             role_id: 10,
-            on: Some(vec![1]),
+            on: Some(vec![2, 0, 2]),
         },
         release_credit::Model {
             id: 2,
@@ -148,20 +167,26 @@ fn credits_match_artists_and_roles_by_id_and_preserve_track_scope() {
             },
         ),
     ]);
-    let credit_roles = vec![
-        credit_role::Model {
-            id: 20,
-            name: "Role 2".to_string(),
-            short_description: String::new(),
-            description: String::new(),
-        },
-        credit_role::Model {
-            id: 10,
-            name: "Role 1".to_string(),
-            short_description: String::new(),
-            description: String::new(),
-        },
-    ];
+    let credit_roles = HashMap::from([
+        (
+            20,
+            credit_role::Model {
+                id: 20,
+                name: "Role 2".to_string(),
+                short_description: String::new(),
+                description: String::new(),
+            },
+        ),
+        (
+            10,
+            credit_role::Model {
+                id: 10,
+                name: "Role 1".to_string(),
+                short_description: String::new(),
+                description: String::new(),
+            },
+        ),
+    ]);
 
     assert_eq!(
         conv_credits(&credits, &credit_artists, &credit_roles),
@@ -175,7 +200,7 @@ fn credits_match_artists_and_roles_by_id_and_preserve_track_scope() {
                     id: 10,
                     name: "Role 1".to_string(),
                 },
-                on: Some(vec![1]).into(),
+                on: Some(vec![0, 2]).into(),
             },
             ReleaseCredit {
                 artist: ReleaseArtist {

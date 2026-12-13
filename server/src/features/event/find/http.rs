@@ -1,5 +1,5 @@
 use axum::extract::{Path, Query, State};
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use entity::enums::EntityType;
 use entity::event;
 use event_repo::{Event, EventListItem};
@@ -106,31 +106,36 @@ async fn explore_event(
         "incoming explore query"
     );
 
-    let mut select = event::Entity::find();
-    if let Some(from) = filter.start_date_from {
-        select = select.filter(event::Column::StartDate.gte(from));
-    }
-    if let Some(to) = filter.start_date_to {
-        select = select.filter(event::Column::StartDate.lte(to));
-    }
-    let select = crate::features::correction::order_by_latest_correction(
-        select,
-        event::Column::Id,
-        EntityType::Event,
-        sort_field,
-        sort_direction.into(),
-    );
-    let page = utils::find_many_page(
-        &repo.conn,
-        select,
-        pagination,
-        event::Column::Id,
-        |select| async {
-            event_repo::load_list(select, &repo.conn)
-                .await
-                .map_err(Into::into)
-        },
-    )
-    .await?;
+    let page = repo
+        .conn
+        .with_read_transaction(async |tx| {
+            let mut select = event::Entity::find();
+            if let Some(from) = filter.start_date_from {
+                select = select.filter(event::Column::StartDate.gte(from));
+            }
+            if let Some(to) = filter.start_date_to {
+                select = select.filter(event::Column::StartDate.lte(to));
+            }
+            let select =
+                crate::features::correction::order_by_latest_correction(
+                    select,
+                    event::Column::Id,
+                    EntityType::Event,
+                    sort_field,
+                    sort_direction.into(),
+                );
+
+            utils::find_many_page(
+                tx,
+                select,
+                pagination,
+                event::Column::Id,
+                |select| async {
+                    event_repo::load_list(select, tx).await.map_err(Into::into)
+                },
+            )
+            .await
+        })
+        .await?;
     Ok(Data::from(page))
 }

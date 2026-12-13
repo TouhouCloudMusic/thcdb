@@ -1,4 +1,4 @@
-import { getInput, insert, remove, setInput } from "@formisch/solid"
+import { getInput, insert, remove, setInput, swap } from "@formisch/solid"
 import type { FieldStore } from "@formisch/solid"
 import type { SimpleArtist } from "@thc/api"
 import { batch } from "solid-js"
@@ -17,24 +17,58 @@ function hasArtist(field: ArtistsField, id: number) {
 	return field.input.some((artist) => artist.id === id)
 }
 
-function removeArtist(field: ArtistsField, id: number) {
-	field.onInput(field.input.filter((artist) => artist.id !== id))
-}
-
-function addArtist(field: ArtistsField, artist: SimpleArtist) {
-	if (hasArtist(field, artist.id)) return
-
-	field.onInput([...field.input, artist])
-}
-
 export function createReleaseTracksModel(form: ReleaseFormStore) {
+	const removeArtist = (field: ArtistsField, id: number) => {
+		const at = field.input.findIndex((artist) => artist.id === id)
+		if (at !== -1) remove(form, { path: field.path, at })
+	}
+
+	const addArtist = (field: ArtistsField, artist: SimpleArtist) => {
+		if (hasArtist(field, artist.id)) return
+		insert(form, { path: field.path, initialInput: artist })
+	}
+
 	const addTrack = (discIndex: number) =>
 		insert(form, {
 			path: ["data", "tracks"],
 			initialInput: { disc_index: discIndex },
 		})
 
-	return { addTrack, hasArtist, addArtist, removeArtist }
+	const swapDiscs = (first: number, second: number) => {
+		const tracks = getInput(form, { path: ["data", "tracks"] })
+		batch(() => {
+			swap(form, { path: ["data", "discs"], at: first, and: second })
+			for (const [index, track] of tracks.entries()) {
+				const disc = track.disc_index
+				if (disc === first || disc === second) {
+					setInput(form, {
+						path: ["data", "tracks", index, "disc_index"],
+						input: disc === first ? second : first,
+					})
+				}
+			}
+		})
+	}
+
+	const swapTracks = (first: number, second: number) => {
+		const credits = getInput(form, { path: ["data", "credits"] })
+		batch(() => {
+			swap(form, { path: ["data", "tracks"], at: first, and: second })
+			for (const [index, { on }] of credits.entries()) {
+				if (!on || on.includes(first) === on.includes(second)) continue
+				setInput(form, {
+					path: ["data", "credits", index, "on"],
+					input: on
+						.map((track) =>
+							track === first ? second : track === second ? first : track,
+						)
+						.sort((a, b) => a - b),
+				})
+			}
+		})
+	}
+
+	return { addTrack, swapDiscs, swapTracks, hasArtist, addArtist, removeArtist }
 }
 
 export function removeTrack(form: ReleaseFormStore, removedIndex: number) {

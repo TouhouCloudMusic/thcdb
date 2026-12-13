@@ -221,7 +221,7 @@ msgstr "Admin"
 msgid "Admin Settings"
 msgstr "Admin Settings"
 
-#: src/view/correction/Detail.tsx
+#: src/view/correction/DiffEntries.tsx
 msgid "After"
 msgstr "After"
 
@@ -359,6 +359,14 @@ msgstr "Arrangement"
 msgid "Artist"
 msgstr "Artist"
 
+#: src/view/correction/Detail.tsx
+msgid "Artist #{artistId} does not exist."
+msgstr "Artist #{artistId} does not exist."
+
+#: src/view/correction/Detail.tsx
+msgid "Artist #{artistId} must have type “{expected}” for this membership. The current type is “{actual}”."
+msgstr "Artist #{artistId} must have type “{expected}” for this membership. The current type is “{actual}”."
+
 #: src/view/image_queue/listRow.tsx
 msgid "Artist image"
 msgstr "Artist image"
@@ -419,7 +427,7 @@ msgstr "Back to profile"
 msgid "Based on"
 msgstr "Based on"
 
-#: src/view/correction/Detail.tsx
+#: src/view/correction/DiffEntries.tsx
 msgid "Before"
 msgstr "Before"
 
@@ -480,6 +488,10 @@ msgstr "Catalog Numbers"
 msgid "Catalog Nums"
 msgstr "Catalog Nums"
 
+#: src/view/correction/pendingCorrection.tsx
+msgid "Change at least one field before submitting a correction."
+msgstr "Change at least one field before submitting a correction."
+
 #: src/view/auth/reset_password/forgot_password.tsx
 msgid "Change email"
 msgstr "Change email"
@@ -503,6 +515,22 @@ msgstr "Clear visibility filter"
 #: src/component/ImageCropDialog/index.tsx
 msgid "Close"
 msgstr "Close"
+
+#: src/view/correction/Detail.tsx
+msgid "Close correction"
+msgstr "Close correction"
+
+#: src/view/correction/Detail.tsx
+msgid "Close correction?"
+msgstr "Close correction?"
+
+#: src/view/notification/NotificationCard.tsx
+msgid "closed"
+msgstr "closed"
+
+#: src/view/correction/Detail.tsx
+msgid "Closed"
+msgstr "Closed"
 
 #: src/view/tag/Info/Relations.tsx
 #: src/view/tag/TagTree.tsx
@@ -567,6 +595,10 @@ msgstr "Comments"
 msgid "Compare"
 msgstr "Compare"
 
+#: src/view/correction/Detail.tsx
+msgid "Comparison with an earlier correction"
+msgstr "Comparison with an earlier correction"
+
 #: src/domain/release/constants.ts
 msgid "Compilation"
 msgstr "Compilation"
@@ -595,6 +627,10 @@ msgstr "Correction"
 msgid "Correction approved"
 msgstr "Correction approved"
 
+#: src/view/correction/Detail.tsx
+msgid "Correction closed"
+msgstr "Correction closed"
+
 #: src/view/event/edit/comp/EventFormDesc.tsx
 #: src/view/label/edit/comp/LabelFormDesc.tsx
 #: src/view/release/edit/index.tsx
@@ -613,10 +649,6 @@ msgstr "Correction history of <0>{0}</0>"
 msgid "Correction of {0} <0>{1}</0>"
 msgstr "Correction of {0} <0>{1}</0>"
 
-#: src/view/correction/Detail.tsx
-msgid "Correction rejected"
-msgstr "Correction rejected"
-
 #. placeholder {0}: correctionHistory().length
 #: src/view/correction/EntityCorrectionMetadataSection.tsx
 msgid "Corrections · {0}"
@@ -629,6 +661,10 @@ msgstr "Could not copy trace ID"
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 msgid "Could not load credits"
 msgstr "Could not load credits"
+
+#: src/view/correction/Detail.tsx
+msgid "Could not load the latest changes."
+msgstr "Could not load the latest changes."
 
 #: src/route/release/$id.tsx
 #: src/route/song/$id.tsx
@@ -728,6 +764,10 @@ msgstr "Credit role"
 msgid "Credit type"
 msgstr "Credit type"
 
+#: src/component/form/ArtistCreditRow.tsx
+msgid "Credit name"
+msgstr "Credit name"
+
 #: src/view/release/edit/comp/ReleaseCreditsField.tsx
 #: src/view/release/Info/ReleaseInfoTabs.tsx
 #: src/view/song/edit/comp/SongCreditsField.tsx
@@ -770,6 +810,10 @@ msgstr "Current song is the derived version"
 msgid "Current song is the source"
 msgstr "Current song is the source"
 
+#: src/component/form/ArtistCreditRow.tsx
+msgid "Custom join phrase"
+msgstr "Custom join phrase"
+
 #: src/view/Homepage/component/HomeStats.tsx
 msgid "Database statistics"
 msgstr "Database statistics"
@@ -781,6 +825,10 @@ msgstr "Date"
 #: src/component/form/DateWithPrecision/index.tsx
 msgid "Day"
 msgstr "Day"
+
+#: src/view/song/Info/comp/SongInfoRelations.tsx
+msgid "Default order"
+msgstr "Default order"
 
 #: src/view/collection/CollectionDetail.tsx
 #: src/view/comment/CommentThread.tsx
@@ -897,6 +945,10 @@ msgstr "Drop an image here, or pick a file"
 msgid "Duration (ms)"
 msgstr "Duration (ms)"
 
+#: src/view/song/Info/comp/SongInfoRelations.tsx
+msgid "Earliest release first"
+msgstr "Earliest release first"
+
 #: src/view/correction/Detail.tsx
 msgid "Edit"
 msgstr "Edit"
@@ -960,6 +1012,10 @@ msgstr "Edit Song"
 #: src/view/tag/edit/index.tsx
 msgid "Edit Tag"
 msgstr "Edit Tag"
+
+#: src/view/correction/Detail.tsx
+msgid "Edit the correction to remove or replace each invalid membership before approval."
+msgstr "Edit the correction to remove or replace each invalid membership before approval."
 
 #: src/view/user/Profile.tsx
 msgid "Edits"
@@ -1151,7 +1207,7 @@ msgstr "Failed to update subscription"
 msgid "Feedback"
 msgstr "Feedback"
 
-#: src/view/correction/Detail.tsx
+#: src/view/correction/DiffEntries.tsx
 msgid "Field"
 msgstr "Field"
 
@@ -1346,6 +1402,10 @@ msgstr "Item count"
 msgid "items"
 msgstr "items"
 
+#: src/component/form/ArtistCreditRow.tsx
+msgid "Join phrase"
+msgstr "Join phrase"
+
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Join year"
 msgstr "Join year"
@@ -1391,6 +1451,10 @@ msgstr "Languages"
 #: src/component/Pagination.tsx
 msgid "Last page"
 msgstr "Last page"
+
+#: src/view/song/Info/comp/SongInfoRelations.tsx
+msgid "Latest release first"
+msgstr "Latest release first"
 
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Leave year"
@@ -1620,7 +1684,6 @@ msgid "New password"
 msgstr "New password"
 
 #: src/view/artist/profile/comp/ArtistCredits.tsx
-#: src/view/song/Info/comp/SongInfoRelations.tsx
 msgid "Newest first"
 msgstr "Newest first"
 
@@ -1656,7 +1719,7 @@ msgstr "No artists found."
 msgid "No biography provided."
 msgstr "No biography provided."
 
-#: src/view/correction/Detail.tsx
+#: src/view/correction/DiffEntries.tsx
 msgid "No changes detected."
 msgstr "No changes detected."
 
@@ -1785,6 +1848,10 @@ msgstr "No releases use this tag"
 msgid "No results found."
 msgstr "No results found."
 
+#: src/component/form/ArtistCreditRow.tsx
+msgid "No separator"
+msgstr "No separator"
+
 #: src/view/release/edit/comp/TrackFieldItem.tsx
 msgid "No song selected"
 msgstr "No song selected"
@@ -1835,6 +1902,7 @@ msgstr "No users match the current filters."
 
 #: src/view/correction/CorrectionHistorySection.tsx
 #: src/view/correction/Detail.tsx
+#: src/view/correction/DiffEntries.tsx
 msgid "None"
 msgstr "None"
 
@@ -1852,7 +1920,6 @@ msgid "Notifications ({hotkey})"
 msgstr "Notifications ({hotkey})"
 
 #: src/view/artist/profile/comp/ArtistCredits.tsx
-#: src/view/song/Info/comp/SongInfoRelations.tsx
 msgid "Oldest first"
 msgstr "Oldest first"
 
@@ -1875,6 +1942,14 @@ msgstr "Open image queue"
 #: src/component/Header/index.tsx
 msgid "Open navigation menu"
 msgstr "Open navigation menu"
+
+#: src/view/correction/pendingCorrection.tsx
+msgid "Open the latest correction"
+msgstr "Open the latest correction"
+
+#: src/view/correction/pendingCorrection.tsx
+msgid "Open the latest published data"
+msgstr "Open the latest published data"
 
 #: src/component/Header/index.tsx
 msgid "Open user menu"
@@ -2015,6 +2090,11 @@ msgstr "profile image"
 msgid "Proposed"
 msgstr "Proposed"
 
+#: src/view/correction/Detail.tsx
+#: src/view/correction/pendingCorrection.tsx
+msgid "Proposed changes"
+msgstr "Proposed changes"
+
 #: src/component/form/Location/index.tsx
 msgid "Province"
 msgstr "Province"
@@ -2023,6 +2103,11 @@ msgstr "Province"
 #: src/view/user/Profile.tsx
 msgid "Public"
 msgstr "Public"
+
+#: src/view/correction/Detail.tsx
+#: src/view/correction/pendingCorrection.tsx
+msgid "Published data compared with the submission baseline"
+msgstr "Published data compared with the submission baseline"
 
 #: src/view/rating/EntityRating.tsx
 msgid "Rating"
@@ -2045,13 +2130,12 @@ msgid "Recording start"
 msgstr "Recording start"
 
 #: src/view/correction/Detail.tsx
+msgid "Refresh"
+msgstr "Refresh"
+
 #: src/view/image_queue/submission.tsx
 msgid "Reject"
 msgstr "Reject"
-
-#: src/view/correction/Detail.tsx
-msgid "Reject correction?"
-msgstr "Reject correction?"
 
 #: src/view/image_queue/submission.tsx
 msgid "Reject image?"
@@ -2062,7 +2146,6 @@ msgid "rejected"
 msgstr "rejected"
 
 #: src/component/image_queue/statusLabels.ts
-#: src/view/correction/Detail.tsx
 msgid "Rejected"
 msgstr "Rejected"
 
@@ -2096,7 +2179,6 @@ msgstr "Release cover update"
 #: src/view/release/edit/index.tsx
 #: src/view/release/explore/filter.tsx
 #: src/view/release/Info/comp/ReleaseInfoDetails.tsx
-#: src/view/song/Info/comp/SongInfoRelations.tsx
 #: src/view/tag/Info/index.tsx
 msgid "Release date"
 msgstr "Release date"
@@ -2126,6 +2208,10 @@ msgstr "Remove"
 #: src/view/collection/CollectionItemCard.tsx
 msgid "Remove from collection"
 msgstr "Remove from collection"
+
+#: src/component/form/ArtistCreditRow.tsx
+msgid "Remove artist"
+msgstr "Remove artist"
 
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Remove membership period"
@@ -2469,6 +2555,7 @@ msgstr "Sort"
 
 #: src/component/feature/entity_explore/CorrectionSortFieldSelect.tsx
 #: src/view/release/explore/filter.tsx
+#: src/view/song/Info/comp/SongInfoRelations.tsx
 msgid "Sort by"
 msgstr "Sort by"
 
@@ -2555,6 +2642,10 @@ msgstr "Status: {0}"
 msgid "Strong enough"
 msgstr "Strong enough"
 
+#: src/view/correction/Detail.tsx
+msgid "Submission baseline"
+msgstr "Submission baseline"
+
 #: src/component/form/FormActionBar.tsx
 #: src/view/image_upload/EntityImageUploadPage.tsx
 msgid "Submit"
@@ -2615,6 +2706,30 @@ msgstr "TanStack Router"
 msgid "Text Aliases"
 msgstr "Text Aliases"
 
+#: src/view/correction/Detail.tsx
+msgid "The comparison and the correction refer to different submissions."
+msgstr "The comparison and the correction refer to different submissions."
+
+#: src/view/correction/Detail.tsx
+msgid "The correction changed. Refreshing the comparison."
+msgstr "The correction changed. Refreshing the comparison."
+
+#: src/view/correction/Detail.tsx
+msgid "The correction or the published data changed. Review the latest changes."
+msgstr "The correction or the published data changed. Review the latest changes."
+
+#: src/view/correction/Detail.tsx
+msgid "The published data differs from the submission baseline. Review and resubmit this correction before approval."
+msgstr "The published data differs from the submission baseline. Review and resubmit this correction before approval."
+
+#: src/view/correction/pendingCorrection.tsx
+msgid "The published data differs from the submission baseline. This form starts from the latest published values. Review the previous proposal and reapply the changes you want to keep."
+msgstr "The published data differs from the submission baseline. This form starts from the latest published values. Review the previous proposal and reapply the changes you want to keep."
+
+#: src/view/correction/pendingCorrection.tsx
+msgid "The published data or the correction changed. Review the latest version in a new tab. Your edits are still here."
+msgstr "The published data or the correction changed. Review the latest version in a new tab. Your edits are still here."
+
 #: src/view/notification/NotificationCard.tsx
 msgid "The {imageTypeText} change to {target} was {actionText}."
 msgstr "The {imageTypeText} change to {target} was {actionText}."
@@ -2643,6 +2758,10 @@ msgstr "This entity already has a pending correction. You can review that correc
 msgid "This page requires an authenticated account."
 msgstr "This page requires an authenticated account."
 
+#: src/view/correction/pendingCorrection.tsx
+msgid "This revision matches the current correction. Change a field or the description."
+msgstr "This revision matches the current correction. Change a field or the description."
+
 #: src/view/image_queue/user.tsx
 msgid "This user has no image queue history."
 msgstr "This user has no image queue history."
@@ -2652,8 +2771,8 @@ msgid "This will apply the correction to the target entity."
 msgstr "This will apply the correction to the target entity."
 
 #: src/view/correction/Detail.tsx
-msgid "This will mark the correction as rejected."
-msgstr "This will mark the correction as rejected."
+msgid "This will close the correction without applying the proposed changes."
+msgstr "This will close the correction without applying the proposed changes."
 
 #: src/view/release/edit/comp/LocalizedTitlesField.tsx
 #: src/view/release/edit/comp/TitleField.tsx

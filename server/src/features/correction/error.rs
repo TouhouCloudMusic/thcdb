@@ -1,4 +1,7 @@
 use axum::response::IntoResponse;
+use correction_core::PendingCorrectionError;
+use domain::validation::ValidationError;
+use infra_db::error::MutationError;
 
 use crate::infra::database::error::DatabaseError;
 use crate::shared::error::{InternalError, PermissionDenied};
@@ -9,88 +12,68 @@ use crate::shared::http::api_response::AppError;
 )]
 pub enum SubmissionError {
     #[display("{_0}")]
-    Validation(#[error(ignore)] String),
+    #[from]
+    Validation(ValidationError),
     #[display("Permission denied")]
     PermissionDenied,
     #[display("Correction not found")]
     NotFound,
+    #[display("The correction has a newer submission")]
+    SubmissionChanged,
     #[display("{_0}")]
-    #[from]
-    Database(#[error(source)] DatabaseError),
-    #[display("{_0}")]
-    #[from]
-    Internal(#[error(source)] InternalError),
+    #[from(InternalError, DatabaseError, infra_db::error::DatabaseError)]
+    Internal(InternalError),
 }
 
-impl From<infra_db::error::DatabaseError> for SubmissionError {
-    fn from(source: infra_db::error::DatabaseError) -> Self {
-        Self::Database(source.into())
+impl SubmissionError {
+    pub(super) fn invalid_baseline() -> Self {
+        ValidationError::new("Invalid correction baseline").into()
+    }
+}
+
+impl From<std::convert::Infallible> for SubmissionError {
+    fn from(error: std::convert::Infallible) -> Self {
+        match error {}
+    }
+}
+
+impl From<MutationError> for SubmissionError {
+    fn from(source: MutationError) -> Self {
+        match source {
+            MutationError::Validation(error) => error.into(),
+            MutationError::Database(error) => error.into(),
+        }
+    }
+}
+
+impl From<PendingCorrectionError> for SubmissionError {
+    fn from(source: PendingCorrectionError) -> Self {
+        match source {
+            PendingCorrectionError::AlreadyHandled => Self::NotFound,
+            PendingCorrectionError::SubmissionChanged => {
+                Self::SubmissionChanged
+            }
+            PendingCorrectionError::Database(source) => source.into(),
+        }
     }
 }
 
 impl IntoResponse for SubmissionError {
     fn into_response(self) -> axum::response::Response {
         match self {
-            SubmissionError::Validation(message) => {
-                AppError::bad_request(message).into_response()
+            SubmissionError::Validation(error) => {
+                AppError::bad_request(error.to_string()).into_response()
             }
             SubmissionError::PermissionDenied => {
                 PermissionDenied.into_response()
             }
             SubmissionError::NotFound => {
-                AppError::not_found("Correction not found").into_response()
+                AppError::not_found(self.to_string()).into_response()
             }
-            SubmissionError::Database(source) => source.into_response(),
+            SubmissionError::SubmissionChanged => {
+                AppError::conflict(self.to_string()).into_response()
+            }
             SubmissionError::Internal(source) => source.into_response(),
-        }
-    }
-}
-
-#[derive(
-    Debug, derive_more::Display, derive_more::Error, derive_more::From,
-)]
-pub enum ModerationError {
-    #[display("Correction not found")]
-    NotFound,
-    #[display("Correction already handled")]
-    AlreadyHandled,
-    #[display("{_0}")]
-    #[from]
-    Database(#[error(source)] DatabaseError),
-    #[display("{_0}")]
-    #[from]
-    Internal(#[error(source)] InternalError),
-}
-
-impl From<correction_core::ModerationError> for ModerationError {
-    fn from(source: correction_core::ModerationError) -> Self {
-        match source {
-            correction_core::ModerationError::NotFound => Self::NotFound,
-            correction_core::ModerationError::AlreadyHandled => {
-                Self::AlreadyHandled
-            }
-            correction_core::ModerationError::Database(source) => source.into(),
-        }
-    }
-}
-
-impl From<infra_db::error::DatabaseError> for ModerationError {
-    fn from(source: infra_db::error::DatabaseError) -> Self {
-        Self::Database(source.into())
-    }
-}
-
-impl IntoResponse for ModerationError {
-    fn into_response(self) -> axum::response::Response {
-        match self {
-            ModerationError::NotFound => {
-                AppError::not_found("Correction not found").into_response()
-            }
-            ModerationError::AlreadyHandled => {
-                AppError::conflict("Correction already handled").into_response()
-            }
-            ModerationError::Database(source) => source.into_response(),
-            ModerationError::Internal(source) => source.into_response(),
         }
     }
 }
@@ -105,10 +88,10 @@ pub(crate) enum ReadError {
     InvalidRequest(#[error(ignore)] &'static str),
     #[display("{_0}")]
     #[from]
-    Database(#[error(source)] DatabaseError),
+    Comment(comment_service::Error),
     #[display("{_0}")]
-    #[from]
-    Comment(#[error(source)] comment_service::Error),
+    #[from(InternalError, DatabaseError, infra_db::error::DatabaseError)]
+    Internal(InternalError),
 }
 
 impl IntoResponse for ReadError {
@@ -120,7 +103,7 @@ impl IntoResponse for ReadError {
             ReadError::InvalidRequest(message) => {
                 AppError::bad_request(message).into_response()
             }
-            ReadError::Database(source) => source.into_response(),
+            ReadError::Internal(source) => source.into_response(),
             ReadError::Comment(source) => {
                 AppError::from(source).into_response()
             }
@@ -128,38 +111,205 @@ impl IntoResponse for ReadError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "integration-test"))]
 mod tests {
-    use axum::http::StatusCode;
-    use axum::response::IntoResponse;
+    use std::sync::Arc;
 
-    use super::SubmissionError;
+    use anyhow::Result;
+    use axum::Router;
+    use infra_testing::MockUser;
+    use serde_json::{Value, json};
 
-    #[test]
-    fn validation_returns_bad_request() {
-        use artist_repo::write::ValidationError as ArtistError;
-        use song_repo::write::ValidationError as SongError;
+    use crate::adapter::inbound::rest::state::ArcAppState;
+    use crate::features::correction::test_support;
+    use crate::features::user::User;
+    use crate::features::{artist, correction, label, release, song, tag};
+    use crate::infra::integration_test::fixture::{MockArtist, MockSong};
+    use crate::infra::integration_test::test_state;
 
-        for (err, message) in [
+    #[tokio::test]
+    async fn blank_fields_invalid_tenures_and_duplicate_artists_return_400()
+    -> Result<()> {
+        let (state, _images) = test_state().await?;
+        let conn = &state.sea_orm_repo.conn;
+        let author: User = MockUser::with_label("validation_author")
+            .insert(conn)
+            .await?
+            .into();
+        let member = MockArtist::named("Existing member").insert(conn).await?;
+        let app: Router = artist::router()
+            .merge(song::router())
+            .with_state(ArcAppState::new(Arc::new(state)))
+            .into();
+
+        for (path, data) in [
+            ("/song", json!({"title": " \u{3000}"})),
             (
-                SubmissionError::from(SongError::SelfRelation),
-                "Validation error: Song relation cannot target the same song",
+                "/song",
+                json!({"title": "Song", "artists": [
+                    {"artist_id": member.id, "credit_name": "\u{0085}"}
+                ]}),
             ),
             (
-                SubmissionError::from(SongError::DuplicateRelation),
-                "Validation error: Song relation cannot be duplicated",
+                "/artist",
+                json!({
+                    "name": "Group",
+                    "artist_type": "Multiple",
+                    "memberships": [{
+                        "artist_id": member.id,
+                        "roles": [],
+                        "tenure": [{"join_year": 2001, "leave_year": 2000}]
+                    }]
+                }),
             ),
             (
-                SubmissionError::from(ArtistError::UnknownTypeArtistHasMembers),
-                "Validation error: Unknown type artist cannot have members",
-            ),
-            (
-                SubmissionError::from(ArtistError::InvalidTenure),
-                "Validation error: Invalid tenure",
+                "/song",
+                json!({"title": "Song", "artists": [
+                    {"artist_id": member.id},
+                    {"artist_id": member.id, "credit_name": "Another name"}
+                ]}),
             ),
         ] {
-            assert_eq!(err.to_string(), message);
-            assert_eq!(err.into_response().status(), StatusCode::BAD_REQUEST);
+            test_support::assert_bad_request(
+                &app,
+                &author,
+                path,
+                json!({"data": data, "description": ""}),
+            )
+            .await?;
         }
+        Ok(())
+    }
+
+    async fn assert_invalid_references(
+        app: &Router,
+        author: &User,
+        entity: &str,
+        valid: Value,
+        invalid: Vec<Value>,
+    ) -> Result<()> {
+        let id = test_support::create(app, author, entity, valid).await?;
+        let editor =
+            test_support::open_editor(app, author, entity, id, None).await?;
+        for data in invalid {
+            test_support::assert_bad_request(
+                app,
+                author,
+                &format!("/{entity}"),
+                json!({"data": data, "description": ""}),
+            )
+            .await?;
+            test_support::assert_bad_request(
+                app,
+                author,
+                &format!("/{entity}/{id}"),
+                json!({
+                    "data": data, "description": "",
+                    "baseline_snapshot": editor["baseline_snapshot"]
+                }),
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn creating_or_editing_rejects_missing_and_duplicate_references()
+    -> Result<()> {
+        let (state, _images) = test_state().await?;
+        let conn = &state.sea_orm_repo.conn;
+        let author = MockUser::with_label("reference_author")
+            .insert(conn)
+            .await?
+            .into();
+        let artist = MockArtist::named("Contributor").insert(conn).await?;
+        let track = MockSong::titled("Track").insert(conn).await?;
+        let app = label::router()
+            .merge(artist::router())
+            .merge(song::router())
+            .merge(release::router())
+            .merge(tag::router())
+            .merge(correction::router())
+            .with_state(ArcAppState::new(Arc::new(state)))
+            .into();
+
+        let release = |artists: &[i32]| {
+            let artists = artists
+                .iter()
+                .map(|id| json!({"artist_id": id}))
+                .collect::<Vec<_>>();
+            json!({
+                "release_type": "Album", "title": "Album", "artists": [],
+                "catalog_nums": [], "credits": [], "discs": [{}],
+                "events": [], "localized_titles": [], "links": [],
+                "tracks": [{"song_id": track.id, "disc_index": 0, "artists": artists}]
+            })
+        };
+        let target = test_support::create(
+            &app,
+            &author,
+            "tag",
+            json!({"name": "Target", "type": "Genre"}),
+        )
+        .await?;
+        let tag = |second_type: &str| {
+            json!({
+                "name": "Duplicate target", "type": "Genre",
+                "relations": [
+                    {"related_tag_id": target, "type": "Inherit"},
+                    {"related_tag_id": target, "type": second_type}
+                ]
+            })
+        };
+        let missing = i32::MAX;
+        let duplicate = json!({"language_id": 1, "name": "Translation"});
+        for (entity, valid, invalid) in [
+            (
+                "artist",
+                json!({"name": "Artist", "artist_type": "Solo"}),
+                vec![json!({
+                    "name": "Artist", "artist_type": "Solo",
+                    "localized_names": [duplicate, duplicate]
+                })],
+            ),
+            (
+                "label",
+                json!({"name": "Label"}),
+                vec![
+                    json!({"name": "Label", "founders": [artist.id, missing]}),
+                    json!({"name": "Label", "founders": [artist.id, artist.id]}),
+                ],
+            ),
+            (
+                "song",
+                json!({"title": "Song"}),
+                vec![
+                    json!({"title": "Song", "localized_titles": [duplicate, duplicate]}),
+                    json!({"title": "Song", "credits": [
+                        {"artist_id": artist.id, "role_id": missing}
+                    ]}),
+                    json!({"title": "Song", "credits": [
+                        {"artist_id": artist.id}, {"artist_id": artist.id}
+                    ]}),
+                ],
+            ),
+            (
+                "tag",
+                json!({"name": "Source", "type": "Genre"}),
+                vec![tag("Derive"), tag("Inherit")],
+            ),
+            (
+                "release",
+                release(&[]),
+                vec![
+                    release(&[artist.id, missing]),
+                    release(&[artist.id, artist.id]),
+                ],
+            ),
+        ] {
+            assert_invalid_references(&app, &author, entity, valid, invalid)
+                .await?;
+        }
+        Ok(())
     }
 }

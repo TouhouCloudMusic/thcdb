@@ -3,6 +3,7 @@ import { Link } from "@tanstack/solid-router"
 import { For, Show } from "solid-js"
 
 import { Thumbnail } from "~/component/Thumbnail"
+import { ArtistCredit } from "~/component/display/credit"
 import type { SongListing } from "~/hey-api"
 import { textStyles } from "~/style"
 import { link } from "~/style/link"
@@ -13,6 +14,7 @@ import { imgUrl } from "~/utils/adapter/static_file"
 const songItemStyles = stylex.create({
 	thumbnail: { borderRadius: radius.sm },
 	title: { fontSize: fontSizes.base, lineHeight: lineHeights.base },
+	artists: { whiteSpace: "pre" },
 })
 
 export function SongItem(props: { song: SongListing }) {
@@ -43,29 +45,13 @@ export function SongItem(props: { song: SongListing }) {
 				</Link>
 
 				<Show when={props.song.artists.length > 0}>
-					<div {...stylex.attrs(listItemStyles.metadata)}>
-						<For each={props.song.artists}>
-							{(artist, index) => (
-								<>
-									<Link
-										to="/artist/$id"
-										params={{ id: artist.id.toString() }}
-										class={
-											stylex.attrs(
-												link.base,
-												link.withUnderline,
-												link.secondary,
-											).class
-										}
-									>
-										{artist.name}
-									</Link>
-									<Show when={index() < props.song.artists.length - 1}>
-										{", "}
-									</Show>
-								</>
-							)}
-						</For>
+					<div
+						{...stylex.attrs(listItemStyles.metadata, songItemStyles.artists)}
+					>
+						<ArtistCredit
+							artists={props.song.artists}
+							styles={[link.base, link.withUnderline, link.secondary]}
+						/>
 					</div>
 				</Show>
 

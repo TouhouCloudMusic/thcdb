@@ -1,11 +1,13 @@
 import * as v from "valibot"
 
 import { NewCorrection } from "~/domain/shared/schema"
-import { NewSong, NewSongRelation } from "~/domain/song"
+import { NewSong, NewSongRelation, UniqueSongRelations } from "~/domain/song"
+import { SONG_RELATION_DIRECTIONS } from "~/domain/song/constants"
 import {
 	ArtistReference,
 	CreditRoleReference,
 	LanguageReference,
+	SelectedArtists,
 	LocalizedName,
 	SongReference,
 } from "~/view/entity/schema"
@@ -44,22 +46,28 @@ const SelectedLanguage = v.message(
 	"Language not selected",
 )
 
-const UniqueSongRelations = NewSong.entries.relations.pipe[1]
 const SongFields = v.object({
 	...NewSong.entries,
-	artists: v.array(ArtistReference),
+	artists: SelectedArtists,
 	languages: v.array(SelectedLanguage),
 	localized_titles: v.array(LocalizedName),
 	credits: v.array(SongCredit),
-	relations: v.pipe(v.array(SongRelation), UniqueSongRelations),
+	relations: v.pipe(
+		v.array(SongRelation),
+		UniqueSongRelations,
+		v.transform((relations) =>
+			SONG_RELATION_DIRECTIONS.flatMap((direction) =>
+				relations.filter((relation) => relation.direction === direction),
+			),
+		),
+	),
 })
 
 export const SongFormSchema = NewCorrection(
 	v.pipe(
 		SongFields,
-		v.transform(({ artists, languages, ...data }) => ({
+		v.transform(({ languages, ...data }) => ({
 			...data,
-			artists: artists.map((artist) => artist.id),
 			languages: languages.map((language) => language.id),
 		})),
 	),

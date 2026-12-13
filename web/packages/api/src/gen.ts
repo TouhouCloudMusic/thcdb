@@ -479,14 +479,14 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/correction/{id}/revisions": {
+    "/correction/{id}/submissions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["get_correction_revisions"];
+        get: operations["get_correction_submissions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -519,6 +519,22 @@ export type paths = {
             cookie?: never;
         };
         get: operations["compare_corrections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/correction/edit/{entity_type}/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_correction_edit_data"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1698,7 +1714,7 @@ export type components = {
             id: number;
             links?: string[];
             localized_names?: components["schemas"]["LocalizedName"][];
-            /** @description Groups list for individuals, member list for groups, */
+            /** @description The groups an individual belongs to or the members of a group. */
             memberships?: components["schemas"]["Membership"][];
             name: string;
             /** @description Profile image of artist */
@@ -1711,6 +1727,12 @@ export type components = {
         ArtistCommonFilter: {
             artist_type?: components["schemas"]["ArtistType"][];
             exclusion?: number[];
+        };
+        ArtistCredit: {
+            /** Format: int32 */
+            artist_id: number;
+            credit_name?: null | components["schemas"]["NonBlankString"];
+            join_phrase?: string | null;
         };
         ArtistCredits: {
             next_cursor?: string | null;
@@ -1733,11 +1755,6 @@ export type components = {
             /** Format: binary */
             data: string;
             description: string;
-        };
-        ArtistReleaseArtist: {
-            /** Format: int32 */
-            id: number;
-            name: string;
         };
         ArtistSongCredit: {
             /** Format: int32 */
@@ -1772,6 +1789,11 @@ export type components = {
         CatalogNumber: {
             catalog_number: string;
             label?: null | components["schemas"]["SimpleLabel"];
+        };
+        CatalogNumberInput: {
+            catalog_number: string;
+            /** Format: int32 */
+            label_id?: number | null;
         };
         CollectionReference: {
             /** Format: int32 */
@@ -1831,9 +1853,8 @@ export type components = {
         /** @enum {string} */
         CommentState: "Active" | "Deleted";
         /** @enum {string} */
-        CorrectionDecision: "Approve" | "Reject";
+        CorrectionDecision: "Approve" | "Close";
         CorrectionDetail: {
-            author: components["schemas"]["UserSummary"];
             comments: components["schemas"]["CommentPage"];
             /** Format: date-time */
             created_at: string;
@@ -1847,27 +1868,55 @@ export type components = {
             id: number;
             /** @description Whether the querist subscribes to this correction. `None` if querist is not signed in. */
             is_subscribed?: boolean | null;
+            /** Format: int64 */
+            latest_submission_id: number;
+            proposed_changes: components["schemas"]["CorrectionDiffEntry"][];
+            review: null | components["schemas"]["PendingReview"];
             status: components["schemas"]["CorrectionStatus"];
             type: components["schemas"]["CorrectionType"];
+            users: components["schemas"]["CorrectionParticipant"][];
         };
         CorrectionDiff: {
             /** Format: int32 */
             base_correction_id?: number | null;
-            /** Format: int32 */
-            base_history_id?: number | null;
+            /** Format: int64 */
+            base_submission_id?: number | null;
             changes: components["schemas"]["CorrectionDiffEntry"][];
             /** Format: int32 */
             entity_id: number;
             entity_type: components["schemas"]["EntityType"];
             /** Format: int32 */
             target_correction_id: number;
-            /** Format: int32 */
-            target_history_id: number;
+            /** Format: int64 */
+            target_submission_id: number;
         };
         CorrectionDiffEntry: {
             after?: unknown;
             before?: unknown;
             path: string;
+        };
+        CorrectionEditData: components["schemas"]["CorrectionEditMode"] & {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            basis: unknown;
+        };
+        CorrectionEditMode: {
+            /** @enum {string} */
+            kind: "New";
+        } | {
+            candidate: unknown;
+            description: string;
+            /** @enum {string} */
+            kind: "Edit";
+            submission: components["schemas"]["SubmissionRef"];
+        } | {
+            description: string;
+            /** @enum {string} */
+            kind: "Outdated";
+            proposed_changes: components["schemas"]["CorrectionDiffEntry"][];
+            submission: components["schemas"]["SubmissionRef"];
+            upstream_changes: components["schemas"]["CorrectionDiffEntry"][];
         };
         CorrectionHistoryItem: {
             author: components["schemas"]["UserSummary"];
@@ -1881,17 +1930,27 @@ export type components = {
             type: components["schemas"]["CorrectionType"];
         };
         /** @enum {string} */
-        CorrectionModerationAction: "Approved" | "Rejected";
-        CorrectionRevisionSummary: {
-            author: components["schemas"]["UserSummary"];
-            description: string;
+        CorrectionModerationAction: "Approved" | "Closed";
+        CorrectionParticipant: {
             /** Format: int32 */
-            entity_history_id: number;
+            id: number;
+            name: string;
+            role: components["schemas"]["CorrectionRole"];
         };
+        /** @enum {string} */
+        CorrectionRole: "Author" | "Moderator";
         /** @enum {string} */
         CorrectionSortField: "created_at" | "updated_at";
         /** @enum {string} */
-        CorrectionStatus: "Pending" | "Approved" | "Rejected";
+        CorrectionStatus: "Pending" | "Approved" | "Closed";
+        CorrectionSubmissionSummary: {
+            author: components["schemas"]["UserSummary"];
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+            /** Format: date-time */
+            submitted_at: string;
+        };
         /** @enum {string} */
         CorrectionSubmitKind: "Submitted" | "Conflict";
         CorrectionSubmitResult: {
@@ -1903,6 +1962,130 @@ export type components = {
         };
         /** @enum {string} */
         CorrectionType: "Create" | "Update" | "Delete";
+        CreateCorrectionRequest_NewArtist: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                /** @description List of id of artist aliases */
+                aliases?: number[] | null;
+                artist_type: components["schemas"]["ArtistType"];
+                current_location?: null | components["schemas"]["Location"];
+                end_date?: null | components["schemas"]["DateWithPrecision"];
+                links?: null | components["schemas"]["Links"];
+                localized_names?: components["schemas"]["NewLocalizedName"][] | null;
+                /** @description The groups an individual belongs to or the members of a group. */
+                memberships?: components["schemas"]["NewMembership"][] | null;
+                name: components["schemas"]["EntityIdent"];
+                start_date?: null | components["schemas"]["DateWithPrecision"];
+                start_location?: null | components["schemas"]["Location"];
+                /** @description Aliases without own page */
+                text_aliases?: components["schemas"]["EntityIdent"][] | null;
+            };
+            description: string;
+        };
+        CreateCorrectionRequest_NewCreditRole: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                description?: string | null;
+                name: components["schemas"]["EntityIdent"];
+                short_description?: string | null;
+                super_roles?: number[] | null;
+            };
+            description: string;
+        };
+        CreateCorrectionRequest_NewEvent: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                alternative_names?: components["schemas"]["EntityIdent"][] | null;
+                description?: string | null;
+                end_date?: null | components["schemas"]["DateWithPrecision"];
+                links?: null | components["schemas"]["Links"];
+                location?: null | components["schemas"]["Location"];
+                name: components["schemas"]["EntityIdent"];
+                short_description?: string | null;
+                start_date?: null | components["schemas"]["DateWithPrecision"];
+            };
+            description: string;
+        };
+        CreateCorrectionRequest_NewLabel: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                dissolved_date?: null | components["schemas"]["DateWithPrecision"];
+                founded_date?: null | components["schemas"]["DateWithPrecision"];
+                founders?: number[] | null;
+                links?: null | components["schemas"]["Links"];
+                localized_names?: components["schemas"]["NewLocalizedName"][] | null;
+                name: components["schemas"]["EntityIdent"];
+            };
+            description: string;
+        };
+        CreateCorrectionRequest_NewRelease: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                artists: components["schemas"]["ArtistCredit"][];
+                catalog_nums: components["schemas"]["CatalogNumberInput"][];
+                credits: components["schemas"]["CreditInput"][];
+                discs: components["schemas"]["DiscInput"][];
+                events: number[];
+                links: components["schemas"]["Links"];
+                localized_titles: components["schemas"]["NewLocalizedTitle"][];
+                recording_date_end?: null | components["schemas"]["DateWithPrecision"];
+                recording_date_start?: null | components["schemas"]["DateWithPrecision"];
+                release_date?: null | components["schemas"]["DateWithPrecision"];
+                release_type: components["schemas"]["ReleaseType"];
+                title: components["schemas"]["EntityIdent"];
+                tracks: components["schemas"]["TrackInput"][];
+            };
+            description: string;
+        };
+        CreateCorrectionRequest_NewSong: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                artists?: components["schemas"]["ArtistCredit"][] | null;
+                credits?: components["schemas"]["NewSongCredit"][] | null;
+                languages?: number[] | null;
+                links?: null | components["schemas"]["Links"];
+                localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
+                relations?: components["schemas"]["NewSongRelation"][] | null;
+                title: components["schemas"]["EntityIdent"];
+            };
+            description: string;
+        };
+        CreateCorrectionRequest_NewSongLyricsEdit: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                content: string;
+                is_main: boolean;
+            };
+            description: string;
+        };
+        CreateCorrectionRequest_NewTag: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                alt_names?: components["schemas"]["EntityIdent"][] | null;
+                description?: string | null;
+                name: components["schemas"]["EntityIdent"];
+                relations?: components["schemas"]["NewTagRelation"][] | null;
+                short_description?: string | null;
+                type: components["schemas"]["TagType"];
+            };
+            description: string;
+        };
         CreateEntityCommentRequest: {
             content: string;
             /** Format: int32 */
@@ -1916,15 +2099,22 @@ export type components = {
             entity_id: number;
             entity_type: components["schemas"]["UserCollectionItemEntityType"];
         };
-        Credit: {
-            artist: components["schemas"]["ArtistReleaseArtist"][];
-            cover_url?: string | null;
-            release_date?: null | components["schemas"]["DateWithPrecision"];
-            /** Format: int32 */
-            release_id: number;
-            release_type: components["schemas"]["ReleaseType"];
+        Credit: components["schemas"]["Discography"] & {
             roles: components["schemas"]["CreditRoleRef"][];
-            title: string;
+        };
+        CreditedArtist: {
+            credit_name?: string | null;
+            /** Format: int32 */
+            id: number;
+            join_phrase?: string | null;
+            name: string;
+        };
+        CreditInput: {
+            /** Format: int32 */
+            artist_id: number;
+            on?: number[] | null;
+            /** Format: int32 */
+            role_id: number;
         };
         CreditRole: {
             description: string;
@@ -1951,7 +2141,7 @@ export type components = {
         };
         CursorResponse_Discography: {
             items: {
-                artist: components["schemas"]["ArtistReleaseArtist"][];
+                artist: components["schemas"]["CreditedArtist"][];
                 cover_url?: string | null;
                 release_date?: null | components["schemas"]["DateWithPrecision"];
                 /** Format: int32 */
@@ -2027,7 +2217,7 @@ export type components = {
         CursorResponse_SearchResult_ReleaseListItem: {
             items: {
                 item: {
-                    artists: components["schemas"]["SimpleArtist"][];
+                    artists: components["schemas"]["CreditedArtist"][];
                     catalog_numbers: string[];
                     cover_art_url?: string | null;
                     /** Format: int32 */
@@ -2044,7 +2234,7 @@ export type components = {
         CursorResponse_SearchResult_SongListing: {
             items: {
                 item: {
-                    artists: components["schemas"]["SimpleArtist"][];
+                    artists: components["schemas"]["CreditedArtist"][];
                     cover_art_url?: string | null;
                     /** Format: int32 */
                     id: number;
@@ -2110,16 +2300,26 @@ export type components = {
             data: {
                 /** Format: int32 */
                 base_correction_id?: number | null;
-                /** Format: int32 */
-                base_history_id?: number | null;
+                /** Format: int64 */
+                base_submission_id?: number | null;
                 changes: components["schemas"]["CorrectionDiffEntry"][];
                 /** Format: int32 */
                 entity_id: number;
                 entity_type: components["schemas"]["EntityType"];
                 /** Format: int32 */
                 target_correction_id: number;
-                /** Format: int32 */
-                target_history_id: number;
+                /** Format: int64 */
+                target_submission_id: number;
+            };
+            /** @enum {string} */
+            status: "Ok";
+        };
+        Data_CorrectionEditData: {
+            data: components["schemas"]["CorrectionEditMode"] & {
+                baseline_snapshot: {
+                    [key: string]: unknown;
+                };
+                basis: unknown;
             };
             /** @enum {string} */
             status: "Ok";
@@ -2181,12 +2381,14 @@ export type components = {
             /** @enum {string} */
             status: "Ok";
         };
-        Data_Vec_CorrectionRevisionSummary: {
+        Data_Vec_CorrectionSubmissionSummary: {
             data: {
                 author: components["schemas"]["UserSummary"];
                 description: string;
-                /** Format: int32 */
-                entity_history_id: number;
+                /** Format: int64 */
+                submission_id: number;
+                /** Format: date-time */
+                submitted_at: string;
             }[];
             /** @enum {string} */
             status: "Ok";
@@ -2456,14 +2658,28 @@ export type components = {
             index: number;
             name?: string | null;
         };
-        /** @enum {string} */
-        EditableUserRole: "Moderator";
-        EditSongLyrics: {
-            content: string;
-            is_main: boolean;
+        DiscInput: {
+            /**
+             * Format: int32
+             * @description The ID of an existing disc on this release, or `None` for a new disc.
+             */
+            id?: number | null;
+            name?: string | null;
+        };
+        Discography: {
+            artist: components["schemas"]["CreditedArtist"][];
+            cover_url?: string | null;
+            release_date?: null | components["schemas"]["DateWithPrecision"];
+            /** Format: int32 */
+            release_id: number;
+            release_type: components["schemas"]["ReleaseType"];
+            title: string;
         };
         /** @enum {string} */
+        EditableUserRole: "Moderator";
+        /** @enum {string} */
         EntityCommentTarget: "artist" | "release" | "song" | "label" | "event" | "correction" | "image-queue";
+        /** @description Nonblank name or title of at most 128 UTF-16 code units. */
         EntityIdent: string;
         EntityMeta: {
             /** Format: int32 */
@@ -2621,6 +2837,19 @@ export type components = {
             other: components["schemas"]["CursorResponse_Discography"];
             single: components["schemas"]["CursorResponse_Discography"];
         };
+        InvalidMembershipReference: {
+            /** Format: int32 */
+            artist_id: number;
+            /** @enum {string} */
+            reason: "Missing";
+        } | {
+            actual: components["schemas"]["ArtistType"];
+            /** Format: int32 */
+            artist_id: number;
+            expected: components["schemas"]["ArtistType"];
+            /** @enum {string} */
+            reason: "TypeMismatch";
+        };
         Label: {
             dissolved_date?: null | components["schemas"]["DateWithPrecision"];
             founded_date?: null | components["schemas"]["DateWithPrecision"];
@@ -2650,6 +2879,7 @@ export type components = {
             id: number;
             name: string;
         };
+        Links: components["schemas"]["HttpUrl"][];
         LocalizedName: {
             language: components["schemas"]["Language"];
             name: string;
@@ -2659,9 +2889,9 @@ export type components = {
             title: string;
         };
         Location: {
-            city?: string | null;
-            country?: string | null;
-            province?: string | null;
+            city?: null | components["schemas"]["NonBlankString"];
+            country?: null | components["schemas"]["NonBlankString"];
+            province?: null | components["schemas"]["NonBlankString"];
         };
         MarkReadRequest: {
             through_seq: string;
@@ -2685,28 +2915,15 @@ export type components = {
             artist_type: components["schemas"]["ArtistType"];
             current_location?: null | components["schemas"]["Location"];
             end_date?: null | components["schemas"]["DateWithPrecision"];
-            links?: components["schemas"]["HttpUrl"][] | null;
+            links?: null | components["schemas"]["Links"];
             localized_names?: components["schemas"]["NewLocalizedName"][] | null;
-            /** @description Groups list for individuals, member list for groups, */
+            /** @description The groups an individual belongs to or the members of a group. */
             memberships?: components["schemas"]["NewMembership"][] | null;
             name: components["schemas"]["EntityIdent"];
             start_date?: null | components["schemas"]["DateWithPrecision"];
             start_location?: null | components["schemas"]["Location"];
             /** @description Aliases without own page */
             text_aliases?: components["schemas"]["EntityIdent"][] | null;
-        };
-        NewCatalogNumber: {
-            catalog_number: string;
-            /** Format: int32 */
-            label_id?: number | null;
-        };
-        NewCorrection_EditSongLyrics: {
-            data: {
-                content: string;
-                is_main: boolean;
-            };
-            description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewArtist: {
             data: {
@@ -2715,9 +2932,9 @@ export type components = {
                 artist_type: components["schemas"]["ArtistType"];
                 current_location?: null | components["schemas"]["Location"];
                 end_date?: null | components["schemas"]["DateWithPrecision"];
-                links?: components["schemas"]["HttpUrl"][] | null;
+                links?: null | components["schemas"]["Links"];
                 localized_names?: components["schemas"]["NewLocalizedName"][] | null;
-                /** @description Groups list for individuals, member list for groups, */
+                /** @description The groups an individual belongs to or the members of a group. */
                 memberships?: components["schemas"]["NewMembership"][] | null;
                 name: components["schemas"]["EntityIdent"];
                 start_date?: null | components["schemas"]["DateWithPrecision"];
@@ -2726,7 +2943,6 @@ export type components = {
                 text_aliases?: components["schemas"]["EntityIdent"][] | null;
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewCreditRole: {
             data: {
@@ -2736,65 +2952,60 @@ export type components = {
                 super_roles?: number[] | null;
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewEvent: {
             data: {
-                alternative_names?: string[] | null;
+                alternative_names?: components["schemas"]["EntityIdent"][] | null;
                 description?: string | null;
                 end_date?: null | components["schemas"]["DateWithPrecision"];
-                links?: components["schemas"]["HttpUrl"][] | null;
+                links?: null | components["schemas"]["Links"];
                 location?: null | components["schemas"]["Location"];
                 name: components["schemas"]["EntityIdent"];
                 short_description?: string | null;
                 start_date?: null | components["schemas"]["DateWithPrecision"];
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewLabel: {
             data: {
                 dissolved_date?: null | components["schemas"]["DateWithPrecision"];
                 founded_date?: null | components["schemas"]["DateWithPrecision"];
                 founders?: number[] | null;
-                links?: components["schemas"]["HttpUrl"][] | null;
+                links?: null | components["schemas"]["Links"];
                 localized_names?: components["schemas"]["NewLocalizedName"][] | null;
                 name: components["schemas"]["EntityIdent"];
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewRelease: {
             data: {
-                artists: number[];
-                catalog_nums: components["schemas"]["NewCatalogNumber"][];
-                credits: components["schemas"]["NewCredit"][];
-                discs: components["schemas"]["NewDisc"][];
+                artists: components["schemas"]["ArtistCredit"][];
+                catalog_nums: components["schemas"]["CatalogNumberInput"][];
+                credits: components["schemas"]["CreditInput"][];
+                discs: components["schemas"]["DiscInput"][];
                 events: number[];
-                links: components["schemas"]["HttpUrl"][];
+                links: components["schemas"]["Links"];
                 localized_titles: components["schemas"]["NewLocalizedTitle"][];
                 recording_date_end?: null | components["schemas"]["DateWithPrecision"];
                 recording_date_start?: null | components["schemas"]["DateWithPrecision"];
                 release_date?: null | components["schemas"]["DateWithPrecision"];
                 release_type: components["schemas"]["ReleaseType"];
-                title: string;
-                tracks: components["schemas"]["NewTrack"][];
+                title: components["schemas"]["EntityIdent"];
+                tracks: components["schemas"]["TrackInput"][];
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewSong: {
             data: {
-                artists?: number[] | null;
+                artists?: components["schemas"]["ArtistCredit"][] | null;
                 credits?: components["schemas"]["NewSongCredit"][] | null;
                 languages?: number[] | null;
-                links?: components["schemas"]["HttpUrl"][] | null;
+                links?: null | components["schemas"]["Links"];
                 localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
                 relations?: components["schemas"]["NewSongRelation"][] | null;
                 title: components["schemas"]["EntityIdent"];
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewSongLyrics: {
             data: {
@@ -2806,11 +3017,10 @@ export type components = {
                 song_id: number;
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
         };
         NewCorrection_NewTag: {
             data: {
-                alt_names?: string[] | null;
+                alt_names?: components["schemas"]["EntityIdent"][] | null;
                 description?: string | null;
                 name: components["schemas"]["EntityIdent"];
                 relations?: components["schemas"]["NewTagRelation"][] | null;
@@ -2818,14 +3028,6 @@ export type components = {
                 type: components["schemas"]["TagType"];
             };
             description: string;
-            type: components["schemas"]["CorrectionType"];
-        };
-        NewCredit: {
-            /** Format: int32 */
-            artist_id: number;
-            on?: number[] | null;
-            /** Format: int32 */
-            role_id: number;
         };
         NewCreditRole: {
             description?: string | null;
@@ -2833,14 +3035,11 @@ export type components = {
             short_description?: string | null;
             super_roles?: number[] | null;
         };
-        NewDisc: {
-            name?: string | null;
-        };
         NewEvent: {
-            alternative_names?: string[] | null;
+            alternative_names?: components["schemas"]["EntityIdent"][] | null;
             description?: string | null;
             end_date?: null | components["schemas"]["DateWithPrecision"];
-            links?: components["schemas"]["HttpUrl"][] | null;
+            links?: null | components["schemas"]["Links"];
             location?: null | components["schemas"]["Location"];
             name: components["schemas"]["EntityIdent"];
             short_description?: string | null;
@@ -2850,19 +3049,19 @@ export type components = {
             dissolved_date?: null | components["schemas"]["DateWithPrecision"];
             founded_date?: null | components["schemas"]["DateWithPrecision"];
             founders?: number[] | null;
-            links?: components["schemas"]["HttpUrl"][] | null;
+            links?: null | components["schemas"]["Links"];
             localized_names?: components["schemas"]["NewLocalizedName"][] | null;
             name: components["schemas"]["EntityIdent"];
         };
         NewLocalizedName: {
             /** Format: int32 */
             language_id: number;
-            name: string;
+            name: components["schemas"]["EntityIdent"];
         };
         NewLocalizedTitle: {
             /** Format: int32 */
             language_id: number;
-            title: string;
+            title: components["schemas"]["EntityIdent"];
         };
         NewMembership: {
             /** Format: int32 */
@@ -2871,25 +3070,25 @@ export type components = {
             tenure: components["schemas"]["Tenure"][];
         };
         NewRelease: {
-            artists: number[];
-            catalog_nums: components["schemas"]["NewCatalogNumber"][];
-            credits: components["schemas"]["NewCredit"][];
-            discs: components["schemas"]["NewDisc"][];
+            artists: components["schemas"]["ArtistCredit"][];
+            catalog_nums: components["schemas"]["CatalogNumberInput"][];
+            credits: components["schemas"]["CreditInput"][];
+            discs: components["schemas"]["DiscInput"][];
             events: number[];
-            links: components["schemas"]["HttpUrl"][];
+            links: components["schemas"]["Links"];
             localized_titles: components["schemas"]["NewLocalizedTitle"][];
             recording_date_end?: null | components["schemas"]["DateWithPrecision"];
             recording_date_start?: null | components["schemas"]["DateWithPrecision"];
             release_date?: null | components["schemas"]["DateWithPrecision"];
             release_type: components["schemas"]["ReleaseType"];
-            title: string;
-            tracks: components["schemas"]["NewTrack"][];
+            title: components["schemas"]["EntityIdent"];
+            tracks: components["schemas"]["TrackInput"][];
         };
         NewSong: {
-            artists?: number[] | null;
+            artists?: components["schemas"]["ArtistCredit"][] | null;
             credits?: components["schemas"]["NewSongCredit"][] | null;
             languages?: number[] | null;
-            links?: components["schemas"]["HttpUrl"][] | null;
+            links?: null | components["schemas"]["Links"];
             localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
             relations?: components["schemas"]["NewSongRelation"][] | null;
             title: components["schemas"]["EntityIdent"];
@@ -2908,6 +3107,10 @@ export type components = {
             /** Format: int32 */
             song_id: number;
         };
+        NewSongLyricsEdit: {
+            content: string;
+            is_main: boolean;
+        };
         NewSongRelation: {
             description: string;
             direction: components["schemas"]["SongRelationDirection"];
@@ -2916,7 +3119,7 @@ export type components = {
             relation_type: components["schemas"]["SongRelationType"];
         };
         NewTag: {
-            alt_names?: string[] | null;
+            alt_names?: components["schemas"]["EntityIdent"][] | null;
             description?: string | null;
             name: components["schemas"]["EntityIdent"];
             relations?: components["schemas"]["NewTagRelation"][] | null;
@@ -2928,17 +3131,8 @@ export type components = {
             related_tag_id: number;
             type: components["schemas"]["TagRelationType"];
         };
-        NewTrack: {
-            artists: number[];
-            /** Format: int32 */
-            disc_index: number;
-            display_title?: string | null;
-            /** Format: int32 */
-            duration?: number | null;
-            /** Format: int32 */
-            song_id: number;
-            track_number?: string | null;
-        };
+        /** @description Text containing at least one non-whitespace character. */
+        NonBlankString: string;
         NonEmptyString: string;
         NotificationBody: {
             actor: components["schemas"]["UserSummary"];
@@ -3106,7 +3300,7 @@ export type components = {
         };
         PageResponse_ReleaseListItem: {
             items: {
-                artists: components["schemas"]["SimpleArtist"][];
+                artists: components["schemas"]["CreditedArtist"][];
                 catalog_numbers: string[];
                 cover_art_url?: string | null;
                 /** Format: int32 */
@@ -3126,7 +3320,7 @@ export type components = {
         };
         PageResponse_SongListing: {
             items: {
-                artists: components["schemas"]["SimpleArtist"][];
+                artists: components["schemas"]["CreditedArtist"][];
                 cover_art_url?: string | null;
                 /** Format: int32 */
                 id: number;
@@ -3220,6 +3414,10 @@ export type components = {
             /** Format: int64 */
             total_pages: number;
         };
+        PendingReview: {
+            issues: components["schemas"]["ReviewIssue"][];
+            upstream_changes: components["schemas"]["CorrectionDiffEntry"][];
+        };
         /** @enum {string} */
         Permission: "correction.manage" | "comment.manage" | "image.queue.manage" | "admin.user.read" | "admin.user.role.write";
         PopularItems: {
@@ -3239,7 +3437,7 @@ export type components = {
             snapshot_inbox_seq: string;
         };
         Release: {
-            artists?: components["schemas"]["ReleaseArtist"][];
+            artists?: components["schemas"]["CreditedArtist"][];
             catalog_nums?: components["schemas"]["CatalogNumber"][];
             cover_art_url?: string | null;
             credits?: components["schemas"]["ReleaseCredit"][];
@@ -3283,7 +3481,7 @@ export type components = {
             name?: string | null;
         };
         ReleaseListItem: {
-            artists: components["schemas"]["SimpleArtist"][];
+            artists: components["schemas"]["CreditedArtist"][];
             catalog_numbers: string[];
             cover_art_url?: string | null;
             /** Format: int32 */
@@ -3300,7 +3498,7 @@ export type components = {
         /** @enum {string} */
         ReleaseSortField: "release_date" | "created_at" | "updated_at";
         ReleaseSummary: {
-            artists?: components["schemas"]["SimpleArtist"][];
+            artists?: components["schemas"]["CreditedArtist"][];
             cover_art_url?: string | null;
             /** Format: int32 */
             id: number;
@@ -3309,7 +3507,7 @@ export type components = {
             title: string;
         };
         ReleaseTrack: {
-            artists?: components["schemas"]["ReleaseArtist"][];
+            artists?: components["schemas"]["CreditedArtist"][];
             /** Format: int32 */
             disc_id: number;
             display_title?: string | null;
@@ -3344,6 +3542,11 @@ export type components = {
         };
         ResetPasswordRequest: {
             password: string;
+        };
+        ReviewIssue: {
+            /** @enum {string} */
+            kind: "InvalidMembershipReference";
+            reference: components["schemas"]["InvalidMembershipReference"];
         };
         /** @enum {string} */
         Score: "Veto" | "Low" | "Medium" | "High";
@@ -3390,7 +3593,7 @@ export type components = {
             name: string;
         };
         Song: {
-            artists?: components["schemas"]["SimpleArtist"][];
+            artists?: components["schemas"]["CreditedArtist"][];
             credits?: components["schemas"]["SongCredit"][];
             /** Format: int32 */
             id: number;
@@ -3410,7 +3613,7 @@ export type components = {
             rating: components["schemas"]["RatingSummary"];
         };
         SongListing: {
-            artists: components["schemas"]["SimpleArtist"][];
+            artists: components["schemas"]["CreditedArtist"][];
             cover_art_url?: string | null;
             /** Format: int32 */
             id: number;
@@ -3440,7 +3643,7 @@ export type components = {
         /** @enum {string} */
         SongRelationDirection: "Source" | "Derived";
         SongRelationSummary: {
-            artists: components["schemas"]["SimpleArtist"][];
+            artists: components["schemas"]["CreditedArtist"][];
             /** Format: int32 */
             id: number;
             release?: null | components["schemas"]["SongRelease"];
@@ -3457,7 +3660,7 @@ export type components = {
             track_positions: components["schemas"]["ReleaseTrackPosition"][];
         };
         SongSummary: {
-            artists?: components["schemas"]["SimpleArtist"][];
+            artists?: components["schemas"]["CreditedArtist"][];
             cover_art_url?: string | null;
             /** Format: int32 */
             id: number;
@@ -3465,6 +3668,12 @@ export type components = {
         };
         /** @enum {string} */
         SortDirection: "asc" | "desc";
+        SubmissionRef: {
+            /** Format: int32 */
+            correction_id: number;
+            /** Format: int64 */
+            submission_id: number;
+        };
         SubscriptionStatus: {
             subscribed: boolean;
         };
@@ -3532,9 +3741,164 @@ export type components = {
         };
         /** @enum {integer} */
         ThumbnailSize: 6 | 7 | 8 | 9 | 10 | 11;
+        TrackInput: {
+            artists: components["schemas"]["ArtistCredit"][];
+            disc_index: number;
+            display_title?: string | null;
+            /** Format: int32 */
+            duration?: number | null;
+            /**
+             * Format: int32
+             * @description The ID of an existing track on this release, or `None` for a new track.
+             */
+            id?: number | null;
+            /** Format: int32 */
+            song_id: number;
+            track_number?: string | null;
+        };
         UnreadCount: {
             /** Format: int32 */
             count: number;
+        };
+        UpdateCorrectionRequest_NewArtist: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                /** @description List of id of artist aliases */
+                aliases?: number[] | null;
+                artist_type: components["schemas"]["ArtistType"];
+                current_location?: null | components["schemas"]["Location"];
+                end_date?: null | components["schemas"]["DateWithPrecision"];
+                links?: null | components["schemas"]["Links"];
+                localized_names?: components["schemas"]["NewLocalizedName"][] | null;
+                /** @description The groups an individual belongs to or the members of a group. */
+                memberships?: components["schemas"]["NewMembership"][] | null;
+                name: components["schemas"]["EntityIdent"];
+                start_date?: null | components["schemas"]["DateWithPrecision"];
+                start_location?: null | components["schemas"]["Location"];
+                /** @description Aliases without own page */
+                text_aliases?: components["schemas"]["EntityIdent"][] | null;
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+        };
+        UpdateCorrectionRequest_NewCreditRole: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                description?: string | null;
+                name: components["schemas"]["EntityIdent"];
+                short_description?: string | null;
+                super_roles?: number[] | null;
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+        };
+        UpdateCorrectionRequest_NewEvent: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                alternative_names?: components["schemas"]["EntityIdent"][] | null;
+                description?: string | null;
+                end_date?: null | components["schemas"]["DateWithPrecision"];
+                links?: null | components["schemas"]["Links"];
+                location?: null | components["schemas"]["Location"];
+                name: components["schemas"]["EntityIdent"];
+                short_description?: string | null;
+                start_date?: null | components["schemas"]["DateWithPrecision"];
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+        };
+        UpdateCorrectionRequest_NewLabel: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                dissolved_date?: null | components["schemas"]["DateWithPrecision"];
+                founded_date?: null | components["schemas"]["DateWithPrecision"];
+                founders?: number[] | null;
+                links?: null | components["schemas"]["Links"];
+                localized_names?: components["schemas"]["NewLocalizedName"][] | null;
+                name: components["schemas"]["EntityIdent"];
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+        };
+        UpdateCorrectionRequest_NewRelease: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                artists: components["schemas"]["ArtistCredit"][];
+                catalog_nums: components["schemas"]["CatalogNumberInput"][];
+                credits: components["schemas"]["CreditInput"][];
+                discs: components["schemas"]["DiscInput"][];
+                events: number[];
+                links: components["schemas"]["Links"];
+                localized_titles: components["schemas"]["NewLocalizedTitle"][];
+                recording_date_end?: null | components["schemas"]["DateWithPrecision"];
+                recording_date_start?: null | components["schemas"]["DateWithPrecision"];
+                release_date?: null | components["schemas"]["DateWithPrecision"];
+                release_type: components["schemas"]["ReleaseType"];
+                title: components["schemas"]["EntityIdent"];
+                tracks: components["schemas"]["TrackInput"][];
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+        };
+        UpdateCorrectionRequest_NewSong: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                artists?: components["schemas"]["ArtistCredit"][] | null;
+                credits?: components["schemas"]["NewSongCredit"][] | null;
+                languages?: number[] | null;
+                links?: null | components["schemas"]["Links"];
+                localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
+                relations?: components["schemas"]["NewSongRelation"][] | null;
+                title: components["schemas"]["EntityIdent"];
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+        };
+        UpdateCorrectionRequest_NewSongLyricsEdit: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                content: string;
+                is_main: boolean;
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
+        };
+        UpdateCorrectionRequest_NewTag: {
+            baseline_snapshot: {
+                [key: string]: unknown;
+            };
+            data: {
+                alt_names?: components["schemas"]["EntityIdent"][] | null;
+                description?: string | null;
+                name: components["schemas"]["EntityIdent"];
+                relations?: components["schemas"]["NewTagRelation"][] | null;
+                short_description?: string | null;
+                type: components["schemas"]["TagType"];
+            };
+            description: string;
+            /** Format: int64 */
+            submission_id: number;
         };
         UploadAvatar: {
             /** Format: binary */
@@ -3645,18 +4009,19 @@ export type components = {
 export type AlternativeName = components['schemas']['AlternativeName'];
 export type Artist = components['schemas']['Artist'];
 export type ArtistCommonFilter = components['schemas']['ArtistCommonFilter'];
+export type ArtistCredit = components['schemas']['ArtistCredit'];
 export type ArtistCredits = components['schemas']['ArtistCredits'];
 export type ArtistCreditScope = components['schemas']['ArtistCreditScope'];
 export type ArtistCreditSort = components['schemas']['ArtistCreditSort'];
 export type ArtistListItem = components['schemas']['ArtistListItem'];
 export type ArtistProfileImageFormData = components['schemas']['ArtistProfileImageFormData'];
-export type ArtistReleaseArtist = components['schemas']['ArtistReleaseArtist'];
 export type ArtistSongCredit = components['schemas']['ArtistSongCredit'];
 export type ArtistSongCreditRelease = components['schemas']['ArtistSongCreditRelease'];
 export type ArtistSummary = components['schemas']['ArtistSummary'];
 export type ArtistType = components['schemas']['ArtistType'];
 export type AuthCredential = components['schemas']['AuthCredential'];
 export type CatalogNumber = components['schemas']['CatalogNumber'];
+export type CatalogNumberInput = components['schemas']['CatalogNumberInput'];
 export type CollectionReference = components['schemas']['CollectionReference'];
 export type Comment = components['schemas']['Comment'];
 export type CommentAuthor = components['schemas']['CommentAuthor'];
@@ -3667,17 +4032,31 @@ export type CorrectionDecision = components['schemas']['CorrectionDecision'];
 export type CorrectionDetail = components['schemas']['CorrectionDetail'];
 export type CorrectionDiff = components['schemas']['CorrectionDiff'];
 export type CorrectionDiffEntry = components['schemas']['CorrectionDiffEntry'];
+export type CorrectionEditData = components['schemas']['CorrectionEditData'];
+export type CorrectionEditMode = components['schemas']['CorrectionEditMode'];
 export type CorrectionHistoryItem = components['schemas']['CorrectionHistoryItem'];
 export type CorrectionModerationAction = components['schemas']['CorrectionModerationAction'];
-export type CorrectionRevisionSummary = components['schemas']['CorrectionRevisionSummary'];
+export type CorrectionParticipant = components['schemas']['CorrectionParticipant'];
+export type CorrectionRole = components['schemas']['CorrectionRole'];
 export type CorrectionSortField = components['schemas']['CorrectionSortField'];
 export type CorrectionStatus = components['schemas']['CorrectionStatus'];
+export type CorrectionSubmissionSummary = components['schemas']['CorrectionSubmissionSummary'];
 export type CorrectionSubmitKind = components['schemas']['CorrectionSubmitKind'];
 export type CorrectionSubmitResult = components['schemas']['CorrectionSubmitResult'];
 export type CorrectionType = components['schemas']['CorrectionType'];
+export type CreateCorrectionRequestNewArtist = components['schemas']['CreateCorrectionRequest_NewArtist'];
+export type CreateCorrectionRequestNewCreditRole = components['schemas']['CreateCorrectionRequest_NewCreditRole'];
+export type CreateCorrectionRequestNewEvent = components['schemas']['CreateCorrectionRequest_NewEvent'];
+export type CreateCorrectionRequestNewLabel = components['schemas']['CreateCorrectionRequest_NewLabel'];
+export type CreateCorrectionRequestNewRelease = components['schemas']['CreateCorrectionRequest_NewRelease'];
+export type CreateCorrectionRequestNewSong = components['schemas']['CreateCorrectionRequest_NewSong'];
+export type CreateCorrectionRequestNewSongLyricsEdit = components['schemas']['CreateCorrectionRequest_NewSongLyricsEdit'];
+export type CreateCorrectionRequestNewTag = components['schemas']['CreateCorrectionRequest_NewTag'];
 export type CreateEntityCommentRequest = components['schemas']['CreateEntityCommentRequest'];
 export type CreateUserCollectionItemRequest = components['schemas']['CreateUserCollectionItemRequest'];
 export type Credit = components['schemas']['Credit'];
+export type CreditedArtist = components['schemas']['CreditedArtist'];
+export type CreditInput = components['schemas']['CreditInput'];
 export type CreditRole = components['schemas']['CreditRole'];
 export type CreditRoleRef = components['schemas']['CreditRoleRef'];
 export type CreditRoleSummary = components['schemas']['CreditRoleSummary'];
@@ -3693,13 +4072,14 @@ export type CursorResponseSearchResultTagListItem = components['schemas']['Curso
 export type CursorResponseTagAggregate = components['schemas']['CursorResponse_TagAggregate'];
 export type CursorResponseUserImageQueueItem = components['schemas']['CursorResponse_UserImageQueueItem'];
 export type DataCorrectionDiff = components['schemas']['Data_CorrectionDiff'];
+export type DataCorrectionEditData = components['schemas']['Data_CorrectionEditData'];
 export type DataCorrectionSubmitResult = components['schemas']['Data_CorrectionSubmitResult'];
 export type DataI32 = components['schemas']['Data_i32'];
 export type DataOptionCurrentImageMetadata = components['schemas']['Data_Option_CurrentImageMetadata'];
 export type DataOptionI32 = components['schemas']['Data_Option_i32'];
 export type DataRatingSummary = components['schemas']['Data_RatingSummary'];
 export type DataVecCorrectionHistoryItem = components['schemas']['Data_Vec_CorrectionHistoryItem'];
-export type DataVecCorrectionRevisionSummary = components['schemas']['Data_Vec_CorrectionRevisionSummary'];
+export type DataVecCorrectionSubmissionSummary = components['schemas']['Data_Vec_CorrectionSubmissionSummary'];
 export type DataArtistCredits = components['schemas']['DataArtistCredits'];
 export type DataComment = components['schemas']['DataComment'];
 export type DataCommentPage = components['schemas']['DataCommentPage'];
@@ -3766,8 +4146,9 @@ export type DatePrecision = components['schemas']['DatePrecision'];
 export type DateWithPrecision = components['schemas']['DateWithPrecision'];
 export type DeleteVoteBody = components['schemas']['DeleteVoteBody'];
 export type Disc = components['schemas']['Disc'];
+export type DiscInput = components['schemas']['DiscInput'];
+export type Discography = components['schemas']['Discography'];
 export type EditableUserRole = components['schemas']['EditableUserRole'];
-export type EditSongLyrics = components['schemas']['EditSongLyrics'];
 export type EntityCommentTarget = components['schemas']['EntityCommentTarget'];
 export type EntityIdent = components['schemas']['EntityIdent'];
 export type EntityMeta = components['schemas']['EntityMeta'];
@@ -3793,10 +4174,12 @@ export type ImageQueueTarget = components['schemas']['ImageQueueTarget'];
 export type ImageQueueType = components['schemas']['ImageQueueType'];
 export type ImageSummary = components['schemas']['ImageSummary'];
 export type InitDiscography = components['schemas']['InitDiscography'];
+export type InvalidMembershipReference = components['schemas']['InvalidMembershipReference'];
 export type Label = components['schemas']['Label'];
 export type LabelListItem = components['schemas']['LabelListItem'];
 export type LabelSummary = components['schemas']['LabelSummary'];
 export type Language = components['schemas']['Language'];
+export type Links = components['schemas']['Links'];
 export type LocalizedName = components['schemas']['LocalizedName'];
 export type LocalizedTitle = components['schemas']['LocalizedTitle'];
 export type Location = components['schemas']['Location'];
@@ -3805,8 +4188,6 @@ export type MarkUnreadRequest = components['schemas']['MarkUnreadRequest'];
 export type Membership = components['schemas']['Membership'];
 export type Message = components['schemas']['Message'];
 export type NewArtist = components['schemas']['NewArtist'];
-export type NewCatalogNumber = components['schemas']['NewCatalogNumber'];
-export type NewCorrectionEditSongLyrics = components['schemas']['NewCorrection_EditSongLyrics'];
 export type NewCorrectionNewArtist = components['schemas']['NewCorrection_NewArtist'];
 export type NewCorrectionNewCreditRole = components['schemas']['NewCorrection_NewCreditRole'];
 export type NewCorrectionNewEvent = components['schemas']['NewCorrection_NewEvent'];
@@ -3815,9 +4196,7 @@ export type NewCorrectionNewRelease = components['schemas']['NewCorrection_NewRe
 export type NewCorrectionNewSong = components['schemas']['NewCorrection_NewSong'];
 export type NewCorrectionNewSongLyrics = components['schemas']['NewCorrection_NewSongLyrics'];
 export type NewCorrectionNewTag = components['schemas']['NewCorrection_NewTag'];
-export type NewCredit = components['schemas']['NewCredit'];
 export type NewCreditRole = components['schemas']['NewCreditRole'];
-export type NewDisc = components['schemas']['NewDisc'];
 export type NewEvent = components['schemas']['NewEvent'];
 export type NewLabel = components['schemas']['NewLabel'];
 export type NewLocalizedName = components['schemas']['NewLocalizedName'];
@@ -3827,10 +4206,11 @@ export type NewRelease = components['schemas']['NewRelease'];
 export type NewSong = components['schemas']['NewSong'];
 export type NewSongCredit = components['schemas']['NewSongCredit'];
 export type NewSongLyrics = components['schemas']['NewSongLyrics'];
+export type NewSongLyricsEdit = components['schemas']['NewSongLyricsEdit'];
 export type NewSongRelation = components['schemas']['NewSongRelation'];
 export type NewTag = components['schemas']['NewTag'];
 export type NewTagRelation = components['schemas']['NewTagRelation'];
-export type NewTrack = components['schemas']['NewTrack'];
+export type NonBlankString = components['schemas']['NonBlankString'];
 export type NonEmptyString = components['schemas']['NonEmptyString'];
 export type NotificationBody = components['schemas']['NotificationBody'];
 export type NotificationCategory = components['schemas']['NotificationCategory'];
@@ -3850,6 +4230,7 @@ export type PageResponseTagListItem = components['schemas']['PageResponse_TagLis
 export type PageResponseUserCollection = components['schemas']['PageResponse_UserCollection'];
 export type PageResponseUserCollectionItemDetail = components['schemas']['PageResponse_UserCollectionItemDetail'];
 export type PageResponseUserSummary = components['schemas']['PageResponse_UserSummary'];
+export type PendingReview = components['schemas']['PendingReview'];
 export type Permission = components['schemas']['Permission'];
 export type PopularItems = components['schemas']['PopularItems'];
 export type Rating = components['schemas']['Rating'];
@@ -3872,6 +4253,7 @@ export type ReorderUserCollectionItemsRequest = components['schemas']['ReorderUs
 export type ResendVerificationEmailRequest = components['schemas']['ResendVerificationEmailRequest'];
 export type ResendVerificationEmailResponse = components['schemas']['ResendVerificationEmailResponse'];
 export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest'];
+export type ReviewIssue = components['schemas']['ReviewIssue'];
 export type Score = components['schemas']['Score'];
 export type SearchResponse = components['schemas']['SearchResponse'];
 export type SetRatingRequest = components['schemas']['SetRatingRequest'];
@@ -3894,6 +4276,7 @@ export type SongRelationType = components['schemas']['SongRelationType'];
 export type SongRelease = components['schemas']['SongRelease'];
 export type SongSummary = components['schemas']['SongSummary'];
 export type SortDirection = components['schemas']['SortDirection'];
+export type SubmissionRef = components['schemas']['SubmissionRef'];
 export type SubscriptionStatus = components['schemas']['SubscriptionStatus'];
 export type Tag = components['schemas']['Tag'];
 export type TagAggregateVote = components['schemas']['TagAggregateVote'];
@@ -3906,7 +4289,16 @@ export type TagSummary = components['schemas']['TagSummary'];
 export type TagType = components['schemas']['TagType'];
 export type Tenure = components['schemas']['Tenure'];
 export type ThumbnailSize = components['schemas']['ThumbnailSize'];
+export type TrackInput = components['schemas']['TrackInput'];
 export type UnreadCount = components['schemas']['UnreadCount'];
+export type UpdateCorrectionRequestNewArtist = components['schemas']['UpdateCorrectionRequest_NewArtist'];
+export type UpdateCorrectionRequestNewCreditRole = components['schemas']['UpdateCorrectionRequest_NewCreditRole'];
+export type UpdateCorrectionRequestNewEvent = components['schemas']['UpdateCorrectionRequest_NewEvent'];
+export type UpdateCorrectionRequestNewLabel = components['schemas']['UpdateCorrectionRequest_NewLabel'];
+export type UpdateCorrectionRequestNewRelease = components['schemas']['UpdateCorrectionRequest_NewRelease'];
+export type UpdateCorrectionRequestNewSong = components['schemas']['UpdateCorrectionRequest_NewSong'];
+export type UpdateCorrectionRequestNewSongLyricsEdit = components['schemas']['UpdateCorrectionRequest_NewSongLyricsEdit'];
+export type UpdateCorrectionRequestNewTag = components['schemas']['UpdateCorrectionRequest_NewTag'];
 export type UploadAvatar = components['schemas']['UploadAvatar'];
 export type UploadProfileBanner = components['schemas']['UploadProfileBanner'];
 export type UserCollection = components['schemas']['UserCollection'];
@@ -4655,7 +5047,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewArtist"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewArtist"];
             };
         };
         responses: {
@@ -4751,7 +5143,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewArtist"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewArtist"];
             };
         };
         responses: {
@@ -5672,6 +6064,7 @@ export interface operations {
         parameters: {
             query: {
                 decision: components["schemas"]["CorrectionDecision"];
+                submission_id: number;
             };
             header?: never;
             path: {
@@ -5688,6 +6081,18 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Message"];
                 };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Too Many Requests */
             429: {
@@ -5756,7 +6161,7 @@ export interface operations {
             };
         };
     };
-    get_correction_revisions: {
+    get_correction_submissions: {
         parameters: {
             query?: never;
             header?: never;
@@ -5772,7 +6177,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Data_Vec_CorrectionRevisionSummary"];
+                    "application/json": components["schemas"]["Data_Vec_CorrectionSubmissionSummary"];
                 };
             };
             /** @description Too Many Requests */
@@ -5863,6 +6268,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionDiff"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        /** @enum {string} */
+                        status: "Err";
+                    };
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    get_correction_edit_data: {
+        parameters: {
+            query?: {
+                correction_id?: number;
+            };
+            header?: never;
+            path: {
+                entity_id: number;
+                entity_type: "artist" | "label" | "release" | "song" | "tag" | "event" | "song-lyrics" | "credit-role";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Data_CorrectionEditData"];
                 };
             };
             /** @description Too Many Requests */
@@ -5988,7 +6439,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewCreditRole"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewCreditRole"];
             };
         };
         responses: {
@@ -6038,7 +6489,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewCreditRole"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewCreditRole"];
             };
         };
         responses: {
@@ -6300,7 +6751,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewEvent"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewEvent"];
             };
         };
         responses: {
@@ -6350,7 +6801,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewEvent"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewEvent"];
             };
         };
         responses: {
@@ -6912,7 +7363,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewLabel"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewLabel"];
             };
         };
         responses: {
@@ -6962,7 +7413,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewLabel"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewLabel"];
             };
         };
         responses: {
@@ -8020,7 +8471,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewRelease"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewRelease"];
             };
         };
         responses: {
@@ -8070,7 +8521,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewRelease"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewRelease"];
             };
         };
         responses: {
@@ -9027,7 +9478,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_EditSongLyrics"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewSongLyricsEdit"];
             };
         };
         responses: {
@@ -9077,7 +9528,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_EditSongLyrics"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewSongLyricsEdit"];
             };
         };
         responses: {
@@ -9210,7 +9661,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewSong"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewSong"];
             };
         };
         responses: {
@@ -9306,7 +9757,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewSong"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewSong"];
             };
         };
         responses: {
@@ -9543,7 +9994,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewTag"];
+                "application/json": components["schemas"]["CreateCorrectionRequest_NewTag"];
             };
         };
         responses: {
@@ -9593,7 +10044,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCorrection_NewTag"];
+                "application/json": components["schemas"]["UpdateCorrectionRequest_NewTag"];
             };
         };
         responses: {
@@ -10084,11 +10535,12 @@ export enum ApiPaths {
     public_user_collections = "/collections/public",
     search_user_collections = "/collections/search",
     delete_comment = "/comment/{id}",
+    get_correction_edit_data = "/correction/edit/{entity_type}/{entity_id}",
     compare_corrections = "/correction/{id1}/compare/{id2}",
     get_correction = "/correction/{id}",
     moderate_correction = "/correction/{id}",
     get_correction_diff = "/correction/{id}/diff",
-    get_correction_revisions = "/correction/{id}/revisions",
+    get_correction_submissions = "/correction/{id}/submissions",
     set_correction_subscription = "/correction/{id}/subscription",
     create_credit_role = "/credit-role",
     find_many_credit_roles_summary = "/credit-role/summary",

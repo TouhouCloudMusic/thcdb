@@ -1,27 +1,34 @@
 mod compare;
 mod detail;
 mod diff;
+mod edit;
 mod error;
 mod history;
 mod http;
+pub(crate) mod input;
 mod model;
 mod moderation;
 mod pending;
 mod repo;
-mod revisions;
 pub mod service;
 mod shared;
+mod submission;
+mod submissions;
 pub(crate) mod subscription;
+#[cfg(all(test, feature = "integration-test"))]
+pub(crate) mod test_support;
 
-pub(crate) use error::{ModerationError, ReadError, SubmissionError};
+pub(crate) use correction_core::ModerationError;
+pub(crate) use error::{ReadError, SubmissionError};
 pub use http::router;
 pub use model::{
-    Correction, CorrectionDecision, CorrectionDiff, CorrectionDiffEntry,
-    CorrectionEntity, CorrectionFilter, CorrectionFilterStatus,
-    CorrectionSubmitResult, NewCorrection, NewCorrectionMeta,
-    NewCorrectionRequest,
+    CorrectionDecision, CorrectionDiff, CorrectionDiffEntry, CorrectionEntity,
+    CorrectionSubmitResult, CreateCorrectionRequest, NewCorrection,
+    NewCorrectionRequest, UpdateCorrectionRequest,
 };
 pub(crate) use repo::{
-    correction_sorted_entity_ids, find_pending_history_id,
-    order_by_latest_correction,
+    correction_sorted_entity_ids, order_by_latest_correction,
+};
+pub(crate) use submission::{
+    Submission, pending_candidate, record_auto_approved_creation,
 };

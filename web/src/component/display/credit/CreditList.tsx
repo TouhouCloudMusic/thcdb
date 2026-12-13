@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
-import { For } from "solid-js"
+import { For, Show } from "solid-js"
 
-import type { GroupedSongCredit } from "~/domain/song"
+import type { Song } from "~/hey-api"
 import { palette } from "~/style/color/palette.stylex"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
@@ -39,16 +39,13 @@ const styles = stylex.create({
 			":hover": { default: null, "@media (hover: hover)": "underline" },
 		},
 	},
-	roles: {
+	role: {
 		textAlign: "right",
 		fontSize: fontSizes.sm,
 		lineHeight: 1.625,
 		letterSpacing: ".05em",
 		color: colors.textTertiary,
 		textUnderlineOffset: "4px",
-	},
-	role: {
-		marginBlockEnd: { default: px[4], ":last-child": 0 },
 		textDecorationLine: {
 			default: null,
 			":hover": { default: null, "@media (hover: hover)": "underline" },
@@ -56,7 +53,7 @@ const styles = stylex.create({
 	},
 })
 
-export function CreditList(props: { credits: GroupedSongCredit[] }) {
+export function CreditList(props: { credits: Song["credits"] }) {
 	return (
 		<For each={props.credits}>
 			{(credit) => (
@@ -74,12 +71,12 @@ export function CreditList(props: { credits: GroupedSongCredit[] }) {
 							</Link>
 						</div>
 
-						<ul {...stylex.attrs(styles.roles)}>
+						<Show when={credit.role}>
 							{/* TODO: Role link */}
-							<For each={credit.roles}>
-								{(role) => <li {...stylex.attrs(styles.role)}>{role.name}</li>}
-							</For>
-						</ul>
+							{(role) => (
+								<span {...stylex.attrs(styles.role)}>{role().name}</span>
+							)}
+						</Show>
 					</div>
 				</li>
 			)}

@@ -3,6 +3,10 @@ import type { NewCorrectionNewLabel } from "@thc/api"
 import { LabelApi } from "@thc/api"
 import { Either } from "effect"
 
+import {
+	pendingCorrectionRequest,
+	shouldThrowError,
+} from "../correction/mutation"
 import type { EntityCorrectionMutationParams } from "../correction/mutation"
 import { toMutationError } from "../shared/error"
 
@@ -24,18 +28,18 @@ export const getInstance = () =>
 			}
 
 			const result =
-				params.correctionId === undefined
+				params.submission === undefined
 					? await LabelApi.upsertCorrection({
 							path: { id: params.id },
 							body: params.data,
 						})
-					: await LabelApi.updatePendingCorrection({
-							path: {
-								id: params.id,
-								correction_id: params.correctionId,
-							},
-							body: params.data,
-						})
+					: await LabelApi.updatePendingCorrection(
+							pendingCorrectionRequest(
+								params.id,
+								params.data,
+								params.submission,
+							),
+						)
 			return Either.match(result, {
 				onRight: (message) => message,
 				onLeft: (error) => {
@@ -44,5 +48,5 @@ export const getInstance = () =>
 			})
 		},
 		mutationKey: ["label::mutate"],
-		throwOnError: true,
+		throwOnError: shouldThrowError,
 	}))

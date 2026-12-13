@@ -1,5 +1,7 @@
 pub use infra_db::error::{BrokenEntityReference, DatabaseFailure};
 
+use crate::shared::error::InternalError;
+
 impl From<DatabaseError> for DatabaseFailure {
     fn from(source: DatabaseError) -> Self {
         source.0.into()
@@ -30,6 +32,18 @@ impl From<infra_db::error::DatabaseError> for DatabaseError {
 impl std::fmt::Display for DatabaseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
+    }
+}
+
+impl From<DatabaseError> for InternalError {
+    fn from(error: DatabaseError) -> Self {
+        Self::new(error)
+    }
+}
+
+impl From<infra_db::error::DatabaseError> for InternalError {
+    fn from(error: infra_db::error::DatabaseError) -> Self {
+        Self::new(error)
     }
 }
 

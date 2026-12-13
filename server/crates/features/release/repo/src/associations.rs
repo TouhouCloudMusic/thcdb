@@ -1,48 +1,41 @@
 use std::collections::HashMap;
 
-use domain::shared::SimpleArtist;
+use artist_repo::credits::load_artist_credits;
+use artist_repo::model::CreditedArtist;
 use entity::sea_orm_active_enums::ReleaseImageType;
-use entity::{artist, image, release_artist, release_image};
+use entity::{image, release_artist, release_image, release_track_artist};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, JoinType, QueryFilter,
     QueryOrder, QuerySelect, RelationTrait,
 };
 
-/// Loads each release's artists in a stable order.
+pub(crate) const RELEASE_ARTIST_COLUMNS: [release_artist::Column; 4] = [
+    release_artist::Column::ArtistId,
+    release_artist::Column::Position,
+    release_artist::Column::CreditName,
+    release_artist::Column::JoinPhrase,
+];
+
+pub(crate) const TRACK_ARTIST_COLUMNS: [release_track_artist::Column; 4] = [
+    release_track_artist::Column::ArtistId,
+    release_track_artist::Column::Position,
+    release_track_artist::Column::CreditName,
+    release_track_artist::Column::JoinPhrase,
+];
+
+/// Loads each release's artists in credit order.
 pub async fn load_artists(
     release_ids: &[i32],
     db: &impl ConnectionTrait,
-) -> Result<HashMap<i32, Vec<SimpleArtist>>, DatabaseError> {
-    if release_ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-
-    let artist_rows = release_artist::Entity::find()
-        .select_only()
-        .column(release_artist::Column::ReleaseId)
-        .column(artist::Column::Id)
-        .column(artist::Column::Name)
-        .join(JoinType::InnerJoin, release_artist::Relation::Artist.def())
-        .filter(
-            release_artist::Column::ReleaseId
-                .is_in(release_ids.iter().copied()),
-        )
-        .order_by_asc(release_artist::Column::ArtistId)
-        .into_tuple::<(i32, i32, String)>()
-        .all(db)
-        .await
-        .db_context("load release list artists")?;
-
-    let mut artists: HashMap<i32, Vec<SimpleArtist>> = HashMap::new();
-    for (release_id, id, name) in artist_rows {
-        artists
-            .entry(release_id)
-            .or_default()
-            .push(SimpleArtist { id, name });
-    }
-
-    Ok(artists)
+) -> Result<HashMap<i32, Vec<CreditedArtist>>, DatabaseError> {
+    load_artist_credits(
+        db,
+        (release_artist::Column::ReleaseId, release_ids),
+        RELEASE_ARTIST_COLUMNS,
+    )
+    .await
+    .db_context("load release list artists")
 }
 
 /// Loads the latest cover's object key for each release.

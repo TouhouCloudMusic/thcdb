@@ -4,7 +4,11 @@ import { For, createMemo, createSignal } from "solid-js"
 
 import { Tab } from "~/component/atomic/Tab"
 import { Select } from "~/component/atomic/form/select"
-import { SONG_RELATION_TYPE_LABELS } from "~/domain/song/constants"
+import {
+	SONG_RELATION_DIRECTIONS,
+	SONG_RELATION_GROUP_LABELS,
+	SONG_RELATION_TYPE_LABELS,
+} from "~/domain/song/constants"
 import type {
 	SongRelation,
 	SongRelationDirection,
@@ -15,6 +19,8 @@ import { palette } from "~/style/color/palette.stylex"
 import { radius, colors, fontSizes, px } from "~/style/tokens.stylex"
 
 import { SongRelationItem } from "./SongRelationItem"
+
+type RelationOrder = "default" | "asc" | "desc"
 
 type RelationFilterOption<T extends string> = { value: T; label: string }
 
@@ -100,10 +106,11 @@ const relationsStyles = stylex.create({
 
 export function SongInfoRelations(props: { relations: SongRelation[] }) {
 	const { t } = useLingui()
-	const [direction, setDirection] =
-		createSignal<SongRelationDirection>("Derived")
+	const [direction, setDirection] = createSignal<SongRelationDirection>(
+		SONG_RELATION_DIRECTIONS[0],
+	)
 	const [kind, setKind] = createSignal<SongRelationType | "All">("All")
-	const [order, setOrder] = createSignal<"asc" | "desc">("asc")
+	const [order, setOrder] = createSignal<RelationOrder>("default")
 	const datedRelations = createMemo(() =>
 		props.relations.map((relation) => ({
 			relation,
@@ -112,20 +119,20 @@ export function SongInfoRelations(props: { relations: SongRelation[] }) {
 	)
 	const relations = createMemo(() => {
 		const sortOrder = order()
-		return datedRelations()
-			.filter(
-				({ relation }) =>
-					relation.direction === direction()
-					&& (kind() === "All" || relation.type === kind()),
+		const filtered = datedRelations().filter(
+			({ relation }) =>
+				relation.direction === direction()
+				&& (kind() === "All" || relation.type === kind()),
+		)
+		if (sortOrder === "default") return filtered
+		return filtered.toSorted((left, right) => {
+			if (!left.releaseDate) return right.releaseDate ? 1 : 0
+			if (!right.releaseDate) return -1
+			const comparison = left.releaseDate.value.localeCompare(
+				right.releaseDate.value,
 			)
-			.toSorted((left, right) => {
-				if (!left.releaseDate) return right.releaseDate ? 1 : 0
-				if (!right.releaseDate) return -1
-				const comparison = left.releaseDate.value.localeCompare(
-					right.releaseDate.value,
-				)
-				return sortOrder === "asc" ? comparison : -comparison
-			})
+			return sortOrder === "asc" ? comparison : -comparison
+		})
 	})
 
 	return (
@@ -138,18 +145,16 @@ export function SongInfoRelations(props: { relations: SongRelation[] }) {
 				aria-label={t`Relations`}
 				styles={relationsStyles.directionTabs}
 			>
-				<Tab.Trigger
-					value="Derived"
-					styles={relationsStyles.directionTab}
-				>
-					{t`Based on`}
-				</Tab.Trigger>
-				<Tab.Trigger
-					value="Source"
-					styles={relationsStyles.directionTab}
-				>
-					{t`Derived versions`}
-				</Tab.Trigger>
+				<For each={SONG_RELATION_DIRECTIONS}>
+					{(group) => (
+						<Tab.Trigger
+							value={group}
+							styles={relationsStyles.directionTab}
+						>
+							{t(SONG_RELATION_GROUP_LABELS[group])}
+						</Tab.Trigger>
+					)}
+				</For>
 			</Tab.List>
 			<div {...stylex.attrs(relationsStyles.filters)}>
 				<div {...stylex.attrs(relationsStyles.filterGrid)}>
@@ -165,13 +170,14 @@ export function SongInfoRelations(props: { relations: SongRelation[] }) {
 							})),
 						]}
 					/>
-					<RelationFilter<"asc" | "desc">
-						label={t`Release date`}
+					<RelationFilter<RelationOrder>
+						label={t`Sort by`}
 						value={order()}
 						onChange={setOrder}
 						options={[
-							{ value: "asc", label: t`Oldest first` },
-							{ value: "desc", label: t`Newest first` },
+							{ value: "default", label: t`Default order` },
+							{ value: "asc", label: t`Earliest release first` },
+							{ value: "desc", label: t`Latest release first` },
 						]}
 					/>
 				</div>

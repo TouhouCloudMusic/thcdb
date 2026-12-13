@@ -1,15 +1,55 @@
 use anyhow::{Context, Result};
-use domain::shared::SimpleArtist;
-use entity::{
-    release, release_artist, release_disc, release_track, song, song_artist,
-};
+use artist_repo::model::CreditedArtist;
+use entity::{release_artist, song, song_artist};
+use infra_testing::release::insert_release_with_tracks;
 use sea_orm::ActiveValue::Set;
-use sea_orm::{ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use song_repo::list::load;
 
-use crate::infra::integration_test::fixture::{
-    MockArtist, MockRelease, MockSong,
-};
+use crate::infra::integration_test::fixture::{MockArtist, MockSong};
+
+async fn insert_releases(
+    tx: &impl ConnectionTrait,
+    track_song_ids: [i32; 3],
+    own_artist_id: i32,
+    release_artist_id: i32,
+) -> Result<Vec<i32>> {
+    let solo = [(own_artist_id, Some("Release alias"), Some(" feat. "))];
+    let duet = [
+        (release_artist_id, Some("Release alias"), Some(" feat. ")),
+        (own_artist_id, None, None),
+    ];
+    let date = Some("2020-01-01".parse()?);
+    let mut release_ids = Vec::new();
+    for (title, date, artists) in [
+        ("Undated release", None, solo.as_slice()),
+        ("First dated release", date, duet.as_slice()),
+        ("Same date later ID", date, solo.as_slice()),
+    ] {
+        let release = insert_release_with_tracks(
+            tx,
+            title,
+            date,
+            track_song_ids.into_iter().map(|song_id| (song_id, None)),
+        )
+        .await?;
+        release_ids.push(release.id);
+        release_artist::Entity::insert_many((0..).zip(artists).map(
+            |(position, &(artist_id, credit_name, join_phrase))| {
+                release_artist::ActiveModel {
+                    release_id: Set(release.id),
+                    artist_id: Set(artist_id),
+                    position: Set(position),
+                    credit_name: Set(credit_name.map(str::to_owned)),
+                    join_phrase: Set(join_phrase.map(str::to_owned)),
+                }
+            },
+        ))
+        .exec(tx)
+        .await?;
+    }
+    Ok(release_ids)
+}
 
 #[tokio::test]
 async fn song_artists_take_precedence_over_the_first_release_artists()
@@ -31,48 +71,20 @@ async fn song_artists_take_precedence_over_the_first_release_artists()
     song_artist::Entity::insert(song_artist::ActiveModel {
         song_id: Set(own.id),
         artist_id: Set(own_artist.id),
+        position: Set(0),
+        credit_name: Set(Some("Song alias".to_owned())),
+        join_phrase: Set(None),
     })
     .exec(&tx)
     .await?;
 
-    let mut release_ids = Vec::new();
-    for (title, date, artist_id) in [
-        ("Undated release", None, own_artist.id),
-        ("First dated release", Some("2020-01-01"), release_artist.id),
-        ("Same date later ID", Some("2020-01-01"), own_artist.id),
-    ] {
-        let release_id = release::Entity::insert(release::ActiveModel {
-            release_date: Set(date.map(str::parse).transpose()?),
-            ..MockRelease::titled(title).into_active_model()
-        })
-        .exec(&tx)
-        .await?
-        .last_insert_id;
-        release_ids.push(release_id);
-        release_artist::Entity::insert(release_artist::ActiveModel {
-            release_id: Set(release_id),
-            artist_id: Set(artist_id),
-        })
-        .exec(&tx)
-        .await?;
-        let disc_id = release_disc::Entity::insert(release_disc::ActiveModel {
-            release_id: Set(release_id),
-            ..Default::default()
-        })
-        .exec(&tx)
-        .await?
-        .last_insert_id;
-        for song_id in [own.id, fallback.id, fallback.id] {
-            release_track::Entity::insert(release_track::ActiveModel {
-                release_id: Set(release_id),
-                song_id: Set(song_id),
-                disc_id: Set(disc_id),
-                ..Default::default()
-            })
-            .exec(&tx)
-            .await?;
-        }
-    }
+    let release_ids = insert_releases(
+        &tx,
+        [own.id, fallback.id, fallback.id],
+        own_artist.id,
+        release_artist.id,
+    )
+    .await?;
 
     let loaded = load(
         song::Entity::find().filter(song::Column::Id.is_in([
@@ -95,20 +107,32 @@ async fn song_artists_take_precedence_over_the_first_release_artists()
         .iter()
         .find(|song| song.id == own.id)
         .context("song with its own artist is listed")?;
-    assert!(standalone_listing.artists.is_empty());
+    assert_eq!(standalone_listing.artists.as_slice(), &[]);
     assert!(standalone_listing.releases.is_empty());
     assert_eq!(
         fallback_listing.artists,
-        [SimpleArtist {
-            id: release_artist.id,
-            name: release_artist.name
-        }]
+        [
+            CreditedArtist {
+                id: release_artist.id,
+                name: release_artist.name,
+                credit_name: Some("Release alias".to_owned()),
+                join_phrase: Some(" feat. ".to_owned()),
+            },
+            CreditedArtist {
+                id: own_artist.id,
+                name: own_artist.name.clone(),
+                credit_name: None,
+                join_phrase: None,
+            }
+        ]
     );
     assert_eq!(
         own_listing.artists,
-        [SimpleArtist {
+        [CreditedArtist {
             id: own_artist.id,
-            name: own_artist.name
+            name: own_artist.name,
+            credit_name: Some("Song alias".to_owned()),
+            join_phrase: None,
         }]
     );
     assert_eq!(

@@ -1,11 +1,11 @@
 import * as v from "valibot"
 
 import {
-	CatalogNumber,
-	NewCredit,
+	CatalogNumberInput,
+	CreditInput,
 	NewLocalizedTitle,
-	NewRelease,
-	NewTrack,
+	ReleaseInput,
+	TrackInput,
 } from "~/domain/release"
 import { EntityId, NewCorrection } from "~/domain/shared/schema"
 import type { SimpleEvent, SimpleLabel } from "~/hey-api"
@@ -14,6 +14,7 @@ import {
 	ArtistReference,
 	CreditRoleReference,
 	LanguageReference,
+	SelectedArtists,
 	SongReference,
 } from "~/view/entity/schema"
 
@@ -42,10 +43,10 @@ const localizedTitleSchema = v.pipe(
 
 const catalogNumberSchema = v.pipe(
 	v.object({
-		...v.omit(CatalogNumber, ["label_id"]).entries,
+		...v.omit(CatalogNumberInput, ["label_id"]).entries,
 		label: v.optional(LabelReference),
 	}),
-	v.transform(({ label, ...catalog }): CatalogNumber => ({
+	v.transform(({ label, ...catalog }): CatalogNumberInput => ({
 		...catalog,
 		label_id: label?.id,
 	})),
@@ -53,7 +54,7 @@ const catalogNumberSchema = v.pipe(
 
 const creditSchema = v.pipe(
 	v.object({
-		...v.omit(NewCredit, ["artist_id", "role_id"]).entries,
+		...v.omit(CreditInput, ["artist_id", "role_id"]).entries,
 		artist: ArtistReference,
 		role: CreditRoleReference,
 	}),
@@ -66,24 +67,19 @@ const creditSchema = v.pipe(
 
 const trackSchema = v.pipe(
 	v.object({
-		...v.omit(NewTrack, ["song_id", "artists"]).entries,
+		...v.omit(TrackInput, ["song_id", "artists"]).entries,
 		song: SongReference,
-		artists: v.array(ArtistReference),
+		artists: SelectedArtists,
 	}),
-	v.transform(({ song, artists, ...track }) => ({
+	v.transform(({ song, ...track }) => ({
 		...track,
 		song_id: song.id,
-		artists: artists.map((artist) => artist.id),
 	})),
 )
 
-const releaseFields = NewRelease.pipe[0].entries
+const releaseFields = ReleaseInput.pipe[0].entries
 const atLeastOneArtist = releaseFields.artists.pipe[1]
-const artistsSchema = v.pipe(
-	v.array(ArtistReference),
-	v.transform((artists) => artists.map((artist) => artist.id)),
-	atLeastOneArtist,
-)
+const artistsSchema = v.pipe(SelectedArtists, atLeastOneArtist)
 
 const release = v.pipe(
 	v.object({
@@ -98,7 +94,7 @@ const release = v.pipe(
 		credits: v.array(creditSchema),
 		tracks: v.array(trackSchema),
 	}),
-	NewRelease.pipe[1],
+	ReleaseInput.pipe[1],
 )
 
 export const ReleaseFormSchema = NewCorrection(release)

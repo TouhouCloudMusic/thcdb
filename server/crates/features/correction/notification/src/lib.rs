@@ -25,11 +25,11 @@ pub async fn create_review_requested(
     .await
 }
 
-pub async fn create_updated(
+pub async fn create_submission_updated(
     conn: &DatabaseTransaction,
     actor_id: i32,
     correction_id: i32,
-    entity_history_id: i32,
+    submission_id: i64,
 ) -> Result<NotificationRecipients, DatabaseError> {
     let recipients =
         repo::load_subscribers(conn, correction_id, actor_id).await?;
@@ -40,7 +40,7 @@ pub async fn create_updated(
             actor_id,
             recipients,
             correction_id,
-            entity_history_id,
+            submission_id,
         },
     )
     .await
@@ -50,13 +50,14 @@ pub async fn create_moderated(
     conn: &DatabaseTransaction,
     actor_id: i32,
     correction_id: i32,
+    author_id: i32,
     action: CorrectionModerationAction,
 ) -> Result<NotificationRecipients, DatabaseError> {
-    let recipients = repo::load_author(conn, correction_id)
-        .await?
-        .filter(|author_id| *author_id != actor_id)
-        .into_iter()
-        .collect();
+    let recipients = if author_id == actor_id {
+        Vec::new()
+    } else {
+        vec![author_id]
+    };
 
     notification_core::create_notifications(
         conn,

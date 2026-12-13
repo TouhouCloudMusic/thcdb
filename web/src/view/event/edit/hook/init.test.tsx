@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest"
 import { NewEventCorrection } from "~/domain/event"
 import { createMockEvent } from "~/mock/event"
 import { createMockNamedReference } from "~/mock/reference"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 
-import { toEventFormInitValue } from "./init"
+import { prepareEventEdit, toEventFormInitValue } from "./init"
 
 describe("event form initialization", () => {
 	it("maps event fields for edit form", () => {
@@ -25,9 +26,19 @@ describe("event form initialization", () => {
 			links: ["https://example.com/events/1"],
 		})
 
+		const candidate = {
+			...event,
+			alternative_names: [firstName.name, secondName.name],
+		}
+		const initialData = prepareEventEdit(candidate)
 		const form = createForm({
 			schema: NewEventCorrection,
-			initialInput: toEventFormInitValue({ type: "edit", event }),
+			initialInput: toEventFormInitValue({
+				type: "edit",
+				entity: event,
+				edit: mockCorrectionEdit(candidate),
+				initialData,
+			}),
 		})
 		const result = getInput(form)
 

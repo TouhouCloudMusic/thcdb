@@ -1,6 +1,6 @@
 use rating_core::RatingSummary;
 use release_repo::Release;
-use release_repo::write::NewRelease;
+use release_repo::mutation::NewRelease;
 use serde::Serialize;
 use utoipa::ToSchema;
 

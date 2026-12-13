@@ -215,6 +215,12 @@ describe("release credits", () => {
 			},
 		])
 
+		await userEvent.click(
+			within(survivingCreditRow).getByRole("button", {
+				name: "Move item down",
+			}),
+		)
+		expectCredits([initialCredits[2], initialCredits[1]])
 		await userEvent.click(within(creditsHeader).getByRole("button"))
 		const newRow = creditRows()[2]
 		assert(newRow)
@@ -243,7 +249,7 @@ describe("release credits", () => {
 		assert(removeCreditButton)
 		await userEvent.click(removeCreditButton)
 		expectCredits([
-			initialCredits[2],
+			initialCredits[1],
 			{ artist: selectedArtist, role: selectedRole },
 		])
 	})

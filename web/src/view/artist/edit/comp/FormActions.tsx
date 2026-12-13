@@ -8,6 +8,7 @@ import { For } from "solid-js"
 import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
 import { lineHeights, fontSizes } from "~/style/tokens.stylex"
+import { CorrectionSubmissionError } from "~/view/correction/pendingCorrection"
 
 import { useArtistForm } from "../context"
 
@@ -72,11 +73,10 @@ export function ArtistFormActions(props: ArtistFormFormActionsProps) {
 					{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
 				</For>
 
-				<FormComp.ErrorMessage styles={[styles.error]}>
-					{props.mutation.isError
-						? `Error: ${props.mutation.error.message}`
-						: undefined}
-				</FormComp.ErrorMessage>
+				<CorrectionSubmissionError
+					mutation={props.mutation}
+					styles={styles.error}
+				/>
 			</div>
 		</>
 	)

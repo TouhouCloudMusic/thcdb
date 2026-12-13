@@ -1,5 +1,5 @@
 use axum::extract::{Path, Query, State};
-use domain::shared::PageResponse;
+use domain::pagination::PageResponse;
 use label_repo::{Label, LabelListItem};
 use serde::Deserialize;
 use utoipa::IntoParams;

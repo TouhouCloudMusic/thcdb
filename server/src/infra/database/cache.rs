@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use domain::shared::Language;
+use domain::language::Language;
 use entity::language;
 use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
 

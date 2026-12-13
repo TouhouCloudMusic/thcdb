@@ -2,7 +2,7 @@ use artist_repo::model::{
     Appearance, AppearanceQuery, Discography, DiscographyQuery,
 };
 use axum::extract::{Path, Query, State};
-use domain::shared::{Cursor, CursorResponse};
+use domain::pagination::{Cursor, CursorResponse};
 use entity::enums::ReleaseType;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -65,7 +65,10 @@ async fn find_artist_appearances(
     Path(id): Path<i32>,
     Query(dto): Query<AppearanceQueryDto>,
 ) -> Result<Data<CursorResponse<Appearance>>, DatabaseError> {
-    artist_repo::releases::appearance(&repo, dto.into_query(id))
+    repo.conn
+        .with_read_transaction(async |tx| {
+            artist_repo::releases::appearance(tx, dto.into_query(id)).await
+        })
         .await
         .map(Data::from)
         .map_err(DatabaseError::from)
@@ -107,7 +110,10 @@ async fn find_artist_discographies_by_type(
     Path(id): Path<i32>,
     Query(dto): Query<DiscographyQueryDto>,
 ) -> Result<Data<CursorResponse<Discography>>, DatabaseError> {
-    artist_repo::releases::discography(&repo, dto.into_query(id))
+    repo.conn
+        .with_read_transaction(async |tx| {
+            artist_repo::releases::discography(tx, dto.into_query(id)).await
+        })
         .await
         .map(Data::from)
         .map_err(DatabaseError::from)
@@ -165,39 +171,19 @@ async fn find_artist_discographies_init(
     Path(id): Path<i32>,
     Query(dto): Query<InitDiscographyQueryDto>,
 ) -> Result<Data<InitDiscography>, DatabaseError> {
-    let (album, ep, compilation, single, demo, other) = tokio::try_join!(
-        artist_repo::releases::discography(
-            &repo,
-            dto.to_query(id, ReleaseType::Album)
-        ),
-        artist_repo::releases::discography(
-            &repo,
-            dto.to_query(id, ReleaseType::Ep)
-        ),
-        artist_repo::releases::discography(
-            &repo,
-            dto.to_query(id, ReleaseType::Compilation),
-        ),
-        artist_repo::releases::discography(
-            &repo,
-            dto.to_query(id, ReleaseType::Single)
-        ),
-        artist_repo::releases::discography(
-            &repo,
-            dto.to_query(id, ReleaseType::Demo)
-        ),
-        artist_repo::releases::discography(
-            &repo,
-            dto.to_query(id, ReleaseType::Other)
-        ),
-    )?;
-
-    Ok(Data::new(InitDiscography {
-        album,
-        ep,
-        compilation,
-        single,
-        demo,
-        other,
-    }))
+    repo.conn
+        .with_read_transaction(async |tx| {
+            let load = |kind| {
+                artist_repo::releases::discography(tx, dto.to_query(id, kind))
+            };
+            Ok(Data::new(InitDiscography {
+                album: load(ReleaseType::Album).await?,
+                ep: load(ReleaseType::Ep).await?,
+                compilation: load(ReleaseType::Compilation).await?,
+                single: load(ReleaseType::Single).await?,
+                demo: load(ReleaseType::Demo).await?,
+                other: load(ReleaseType::Other).await?,
+            }))
+        })
+        .await
 }

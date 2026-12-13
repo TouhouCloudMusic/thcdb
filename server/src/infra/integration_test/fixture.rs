@@ -1,4 +1,4 @@
-use entity::enums::{ArtistType, DatePrecision, ReleaseType, TagType};
+use entity::enums::{ArtistType, TagType};
 use entity::{artist, release, song, tag, user, user_role};
 use fake::{Dummy, Fake, Faker};
 use sea_orm::ActiveValue::{NotSet, Set};
@@ -187,17 +187,7 @@ impl MockRelease {
 
 impl IntoActiveModel<release::ActiveModel> for MockRelease {
     fn into_active_model(self) -> release::ActiveModel {
-        release::ActiveModel {
-            id: NotSet,
-            title: Set(self.title),
-            release_type: Set(ReleaseType::Album),
-            release_date: Set(None),
-            release_date_precision: Set(DatePrecision::Day),
-            recording_date_start: Set(None),
-            recording_date_start_precision: Set(DatePrecision::Day),
-            recording_date_end: Set(None),
-            recording_date_end_precision: Set(DatePrecision::Day),
-        }
+        infra_testing::release::release_row(self.title, None)
     }
 }
 

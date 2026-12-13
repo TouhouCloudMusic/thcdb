@@ -1,19 +1,17 @@
 import type { DeepPartial } from "@formisch/solid"
-import type { Artist } from "@thc/api"
+
+import { DateWithPrecision } from "~/domain/shared"
+import type { Artist, NewArtist } from "~/hey-api"
+import type { EntityFormProps } from "~/view/correction/pendingCorrection"
+import { localizedNames } from "~/view/entity/references"
+import type { ReferenceLoader } from "~/view/entity/references"
 
 import type { ArtistFormInput } from "../schema"
 
-type Props =
-	| {
-			type: "new"
-	  }
-	| {
-			type: "edit"
-			artist: Artist
-	  }
+export type ArtistFormProps = EntityFormProps<Artist, ArtistFormInput["data"]>
 
 export function useArtistFormInitialValues(
-	input: Props,
+	input: ArtistFormProps,
 ): DeepPartial<ArtistFormInput> {
 	return input.type == "new"
 		? {
@@ -29,33 +27,44 @@ export function useArtistFormInitialValues(
 			}
 		: {
 				type: "Update",
-				data: {
-					name: input.artist.name,
-					artist_type: input.artist.artist_type,
-					localized_names: input.artist.localized_names ?? [],
-					aliases: input.artist.aliases ?? [],
-					text_aliases: input.artist.text_aliases ?? [],
-					start_date: input.artist.start_date
-						? {
-								value: new Date(input.artist.start_date.value),
-								precision: input.artist.start_date.precision,
-							}
-						: undefined,
-					end_date: input.artist.end_date
-						? {
-								value: new Date(input.artist.end_date.value),
-								precision: input.artist.end_date.precision,
-							}
-						: undefined,
-					links: input.artist.links ?? [],
-					start_location: input.artist.start_location,
-					current_location: input.artist.current_location,
-					memberships:
-						input.artist.memberships?.map((m) => ({
-							artist: m.artist,
-							roles: m.roles ?? [],
-							tenure: m.tenure ?? [],
-						})) ?? [],
-				},
+				description: input.edit.description,
+				data: input.initialData,
 			}
+}
+
+export async function prepareArtistEdit(
+	data: NewArtist,
+	artist: Artist,
+	refs: ReferenceLoader,
+) {
+	const findArtist = refs.artist([
+		...(artist.aliases ?? []),
+		...(artist.memberships ?? []).map((m) => m.artist),
+	])
+	const findRole = refs.role(
+		(artist.memberships ?? []).flatMap((m) => m.roles ?? []),
+	)
+
+	const [localized_names, aliases, memberships] = await Promise.all([
+		localizedNames(data.localized_names, refs),
+		Promise.all((data.aliases ?? []).map(findArtist)),
+		Promise.all(
+			(data.memberships ?? []).map(async (membership) => ({
+				artist: await findArtist(membership.artist_id),
+				roles: await Promise.all(membership.roles.map(findRole)),
+				tenure: membership.tenure,
+			})),
+		),
+	])
+
+	return {
+		...data,
+		localized_names,
+		aliases,
+		memberships,
+		text_aliases: data.text_aliases ?? [],
+		start_date: DateWithPrecision.toInput(data.start_date),
+		end_date: DateWithPrecision.toInput(data.end_date),
+		links: data.links ?? [],
+	}
 }

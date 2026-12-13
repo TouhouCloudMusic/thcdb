@@ -1347,6 +1347,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "dashu-base"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b6683aa09e806b01f80e106d54304e6e2cfa8d435761765ee6bedbf4f1c0d38"
+dependencies = [
+ "num-modular",
+]
+
+[[package]]
+name = "dashu-int"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f109e2392e342d227cb95ff9120ccaef8ce8d93c8f98587fa22dd3a9b7c770a4"
+dependencies = [
+ "cfg-if",
+ "dashu-base",
+ "num-modular",
+ "static_assertions",
+]
+
+[[package]]
 name = "data-encoding"
 version = "2.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2415,6 +2436,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "hegeltest"
+version = "0.54.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7272fa1b11227807862d2348a977887ab0e26db9659c4bedffd754215d01a70c"
+dependencies = [
+ "hegeltest-c",
+ "hegeltest-macros",
+ "parking_lot",
+]
+
+[[package]]
+name = "hegeltest-c"
+version = "0.53.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fb6eb17ddec1987487c9a7d1e910139ed229ed18787fc25aa3c3d155839d0d2"
+dependencies = [
+ "dashu-int",
+ "hashbrown 0.17.0",
+ "libm",
+ "miniz_oxide",
+ "once_cell",
+ "rand 0.10.1",
+ "rustc-hash",
+ "rustix",
+ "serde",
+ "serde_json",
+ "toml",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "hegeltest-macros"
+version = "0.54.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc0221d448e15c30fddda7a6298e0ae62f97eba4d2306f201e167c4b9b822fb9"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
+]
+
+[[package]]
 name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3352,6 +3415,7 @@ name = "migration"
 version = "0.1.0"
 dependencies = [
  "sea-orm-migration",
+ "thcdb-domain",
  "tokio",
 ]
 
@@ -3593,6 +3657,12 @@ dependencies = [
  "num-integer",
  "num-traits",
 ]
+
+[[package]]
+name = "num-modular"
+version = "0.6.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd8e500409e6cd603b03e477c26a6caecdc27ac58979a53e881c75eafc079f44"
 
 [[package]]
 name = "num-rational"
@@ -5278,9 +5348,9 @@ dependencies = [
 
 [[package]]
 name = "serde_spanned"
-version = "1.1.1"
+version = "1.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6662b5879511e06e8999a8a235d848113e942c9124f211511b16466ee2995f26"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
 ]
@@ -5958,7 +6028,9 @@ dependencies = [
  "macros",
  "pulldown-cmark",
  "serde",
+ "serde_json",
  "serde_with",
+ "thcdb-infra-error",
  "url",
  "utoipa",
 ]
@@ -5983,6 +6055,7 @@ dependencies = [
  "enumset",
  "fastrace",
  "futures-util",
+ "hegeltest",
  "itertools 0.14.0",
  "libfp",
  "macros",
@@ -5992,8 +6065,11 @@ dependencies = [
  "serde_json",
  "serde_with",
  "thcdb-domain",
+ "thcdb-feature-catalog-model",
  "thcdb-infra-db",
+ "thcdb-infra-error",
  "thcdb-infra-testing",
+ "thcdb-sorted-vec",
  "tokio",
  "utoipa",
 ]
@@ -6065,6 +6141,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "thcdb-feature-catalog-model"
+version = "0.1.0"
+dependencies = [
+ "derive_more",
+ "libfp",
+ "log",
+ "serde",
+ "thcdb-constants",
+ "thcdb-domain",
+ "utoipa",
+]
+
+[[package]]
 name = "thcdb-feature-comment-notification"
 version = "0.1.0"
 dependencies = [
@@ -6122,7 +6211,21 @@ dependencies = [
  "fastrace",
  "log",
  "sea-orm",
+ "serde",
+ "serde_json",
+ "thcdb-domain",
+ "thcdb-feature-artist-repo",
+ "thcdb-feature-auth-core",
+ "thcdb-feature-credit-role-repo",
+ "thcdb-feature-event-repo",
+ "thcdb-feature-label-repo",
+ "thcdb-feature-release-repo",
+ "thcdb-feature-song-lyrics-repo",
+ "thcdb-feature-song-repo",
+ "thcdb-feature-tag-repo",
  "thcdb-infra-db",
+ "thcdb-infra-error",
+ "utoipa",
 ]
 
 [[package]]
@@ -6155,14 +6258,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "entity",
- "macros",
  "sea-orm",
  "sea-query",
  "serde",
- "serde_json",
  "thcdb-domain",
+ "thcdb-feature-catalog-model",
  "thcdb-infra-db",
+ "thcdb-infra-error",
  "thcdb-infra-testing",
+ "thcdb-sorted-vec",
  "tokio",
  "utoipa",
 ]
@@ -6175,13 +6279,15 @@ dependencies = [
  "entity",
  "garde",
  "itertools 0.14.0",
+ "libfp",
  "sea-orm",
  "sea-query",
  "serde",
- "serde_json",
  "serde_with",
  "thcdb-domain",
+ "thcdb-feature-catalog-model",
  "thcdb-infra-db",
+ "thcdb-infra-error",
  "utoipa",
 ]
 
@@ -6216,10 +6322,12 @@ dependencies = [
  "sea-orm",
  "sea-query",
  "serde",
- "serde_json",
  "thcdb-domain",
  "thcdb-feature-artist-repo",
+ "thcdb-feature-catalog-model",
  "thcdb-infra-db",
+ "thcdb-infra-error",
+ "thcdb-sorted-vec",
  "utoipa",
 ]
 
@@ -6337,6 +6445,7 @@ dependencies = [
  "entity",
  "fastrace",
  "garde",
+ "hegeltest",
  "itertools 0.14.0",
  "libfp",
  "sea-orm",
@@ -6345,10 +6454,13 @@ dependencies = [
  "serde_json",
  "serde_with",
  "thcdb-domain",
+ "thcdb-feature-artist-repo",
+ "thcdb-feature-catalog-model",
  "thcdb-infra-db",
+ "thcdb-infra-error",
+ "thcdb-sorted-vec",
  "tokio",
  "utoipa",
- "vecmap-rs",
 ]
 
 [[package]]
@@ -6358,9 +6470,9 @@ dependencies = [
  "entity",
  "sea-orm",
  "serde",
- "serde_json",
  "thcdb-domain",
  "thcdb-infra-db",
+ "thcdb-infra-error",
  "utoipa",
 ]
 
@@ -6368,21 +6480,23 @@ dependencies = [
 name = "thcdb-feature-song-repo"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "chrono",
- "derive_more",
  "entity",
  "fastrace",
  "futures-util",
+ "hegeltest",
  "itertools 0.14.0",
  "sea-orm",
  "sea-query",
  "serde",
- "serde_json",
  "serde_with",
  "thcdb-domain",
+ "thcdb-feature-artist-repo",
+ "thcdb-feature-catalog-model",
  "thcdb-feature-release-repo",
  "thcdb-infra-db",
+ "thcdb-infra-error",
+ "thcdb-sorted-vec",
  "tokio",
  "tracing",
  "utoipa",
@@ -6397,11 +6511,12 @@ dependencies = [
  "sea-orm",
  "sea-query",
  "serde",
- "serde_json",
  "serde_with",
  "thcdb-domain",
+ "thcdb-feature-catalog-model",
  "thcdb-feature-popularity-core",
  "thcdb-infra-db",
+ "thcdb-infra-error",
  "utoipa",
 ]
 
@@ -6476,9 +6591,11 @@ name = "thcdb-infra-db"
 version = "0.1.0"
 dependencies = [
  "derive_more",
+ "entity",
  "fastrace",
  "frunk",
  "futures-util",
+ "hegeltest",
  "itertools 0.14.0",
  "migration",
  "proc_macros",
@@ -6486,6 +6603,7 @@ dependencies = [
  "sea-orm-migration",
  "sea-query",
  "strum 0.27.2",
+ "thcdb-domain",
  "thcdb-infra-error",
  "thcdb-infra-observability",
 ]
@@ -6648,6 +6766,7 @@ dependencies = [
  "thcdb-feature-auth-core",
  "thcdb-feature-auth-service",
  "thcdb-feature-auth-worker",
+ "thcdb-feature-catalog-model",
  "thcdb-feature-comment-notification",
  "thcdb-feature-comment-service",
  "thcdb-feature-correction-core",
@@ -6692,6 +6811,16 @@ dependencies = [
  "utoipa-axum",
  "utoipa-scalar",
  "xxhash-rust",
+]
+
+[[package]]
+name = "thcdb-sorted-vec"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "itertools 0.14.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -6899,9 +7028,9 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "1.1.2+spec-1.1.0"
+version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "81f3d15e84cbcd896376e6730314d59fb5a87f31e4b038454184435cd57defee"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
  "serde_core",
  "serde_spanned",
@@ -6912,9 +7041,9 @@ dependencies = [
 
 [[package]]
 name = "toml_datetime"
-version = "1.1.1+spec-1.1.0"
+version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3165f65f62e28e0115a00b2ebdd37eb6f3b641855f9d636d3cd4103767159ad7"
+checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
 dependencies = [
  "serde_core",
 ]
@@ -6933,9 +7062,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.2+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2abe9b86193656635d2411dc43050282ca48aa31c2451210f4202550afb7526"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.1",
 ]
@@ -7441,12 +7570,6 @@ name = "vcpkg"
 version = "0.2.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
-
-[[package]]
-name = "vecmap-rs"
-version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9758649b51083aa8008666f41c23f05abca1766aad4cc447b195dd83ef1297b"
 
 [[package]]
 name = "version_check"

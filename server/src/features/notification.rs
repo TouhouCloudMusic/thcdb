@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use axum::Json;
 use axum::extract::{FromRef, Path, Query, State};
-use domain::shared::{DEFAULT_LIMIT, MAX_LIMIT};
+use domain::pagination::{DEFAULT_LIMIT, MAX_LIMIT};
 use notification_core::Seq;
 use notification_service::{
     NotificationCursor, NotificationListQuery, NotificationPage, Service,

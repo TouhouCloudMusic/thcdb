@@ -11,7 +11,15 @@ import { formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
 const styles = stylex.create({
-	fields: { display: "flex", gap: px[16] },
+	fields: {
+		display: "flex",
+		flexDirection: { default: "column", "@media (min-width: 64rem)": "row" },
+		alignItems: {
+			default: "flex-start",
+			"@media (min-width: 64rem)": "stretch",
+		},
+		gap: px[16],
+	},
 })
 
 export type LocationProps = {
@@ -19,6 +27,7 @@ export type LocationProps = {
 	label: string
 	value?: LocationType | null
 	setValue: (val?: LocationType) => void
+	error: (key: keyof LocationType) => string | undefined
 }
 export function Location(props: LocationProps) {
 	const { t } = useLingui()
@@ -60,6 +69,7 @@ export function Location(props: LocationProps) {
 							}
 						>
 							<InputField.Input placeholder={item.name} />
+							<InputField.Error>{props.error(item.key)}</InputField.Error>
 						</InputField.Root>
 					)}
 				</For>

@@ -1,5 +1,3 @@
-use domain::shared::MessageError;
-
 use crate::shared::types::BoxedError;
 
 #[derive(Debug, derive_more::Display, derive_more::Error)]
@@ -11,35 +9,6 @@ impl InternalError {
         Self(Box::new(source))
     }
 }
-
-#[derive(Debug, derive_more::Display, derive_more::Error)]
-#[display("Validation error: {source}")]
-pub struct ValidationError<T>
-where
-    T: std::error::Error + 'static,
-{
-    #[error(source)]
-    pub source: T,
-}
-
-impl<T> From<T> for ValidationError<T>
-where
-    T: std::error::Error + 'static,
-{
-    fn from(source: T) -> Self {
-        Self { source }
-    }
-}
-
-impl ValidationError<MessageError> {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            source: MessageError::new(message),
-        }
-    }
-}
-
-pub type MessageValidationError = ValidationError<MessageError>;
 
 #[derive(Debug, Clone, Copy, derive_more::Display, derive_more::Error)]
 #[display("Permission denied")]

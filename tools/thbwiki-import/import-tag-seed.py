@@ -307,7 +307,7 @@ def validate_seed(seed: Any) -> None:
         if relations is not None and not isinstance(relations, list):
             raise RuntimeError(f"tag.relations must be an array for name={name}")
         if isinstance(relations, list):
-            seen_relations: set[tuple[str, str]] = set()
+            seen_relations: set[str] = set()
             for relation in relations:
                 if not isinstance(relation, dict):
                     raise TypeError(f"tag relation must be an object for name={name}")
@@ -318,7 +318,8 @@ def validate_seed(seed: Any) -> None:
                     raise RuntimeError(
                         f"relation.related_tag_name must be a non-empty string for name={name}"
                     )
-                if normalize_lookup_text(related_tag_name) == normalized_name:
+                relation_key = normalize_lookup_text(related_tag_name)
+                if relation_key == normalized_name:
                     raise RuntimeError(f"self relation is not allowed for name={name}")
                 relation_type = relation.get("type")
                 if (
@@ -328,10 +329,9 @@ def validate_seed(seed: Any) -> None:
                     raise RuntimeError(
                         f"invalid relation.type for name={name}: {relation_type!r}"
                     )
-                relation_key = (normalize_lookup_text(related_tag_name), relation_type)
                 if relation_key in seen_relations:
                     raise RuntimeError(
-                        f"duplicate relation for name={name}: {related_tag_name} {relation_type}"
+                        f"duplicate relation target for name={name}: {related_tag_name}"
                     )
                 seen_relations.add(relation_key)
 
@@ -554,6 +554,8 @@ def build_tag_payload(
     tag: dict[str, Any],
     relation_ids: list[int],
 ) -> dict[str, Any]:
+    if len(set(relation_ids)) != len(relation_ids):
+        raise RuntimeError(f"duplicate relation target for name={tag['name']}")
     relations = get_relations(tag)
 
     return {
@@ -827,6 +829,15 @@ def plan_tag_imports(
             )
             for relation in get_relations(tag)
         ]
+        if len(set(relation_refs)) != len(relation_refs):
+            results.append(
+                ImportTaskResult(
+                    status="failed",
+                    item_key=name,
+                    stderr_text=f"[tag][failed] name={name} duplicate relation target",
+                )
+            )
+            continue
 
         results.append(
             ImportTaskResult(

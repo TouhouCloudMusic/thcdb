@@ -1,6 +1,7 @@
 import {
 	getInput,
 	insert,
+	move,
 	remove,
 	useField,
 	useFieldArray,
@@ -15,6 +16,7 @@ import { createMemo, For, Show } from "solid-js"
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import {
 	ArtistSearchDialog,
 	CreditRoleSearchDialog,
@@ -34,6 +36,7 @@ import type { ReleaseFormStore } from "./types"
 
 const styles = stylex.create({
 	field: {
+		containerType: "inline-size",
 		display: "flex",
 		minHeight: px[128],
 		width: "100%",
@@ -85,16 +88,22 @@ const rowStyles = stylex.create({
 	},
 	controls: {
 		display: "grid",
-		gridTemplateColumns: "1fr auto 1fr auto auto",
+		gridTemplateColumns: {
+			default: "minmax(0,1fr) auto",
+			"@container (min-width: 28rem)":
+				"minmax(0,1fr) auto minmax(0,1fr) auto auto auto",
+		},
+		overflowWrap: "anywhere",
 		alignItems: "center",
 		gap: px[8],
 	},
-	removeButton: { height: "100%", padding: px[8] },
+	removeButton: { justifySelf: "end", height: "100%", padding: px[8] },
 })
 
 function CreditRow(props: {
 	of: ReleaseFormStore
 	index: number
+	count: number
 	renderTrackLabel: (index: number) => string
 	sortedTrackIndices: number[]
 }) {
@@ -128,7 +137,7 @@ function CreditRow(props: {
 
 		creditTracks.onInput(
 			checked
-				? [...selected, trackIndex]
+				? [...selected, trackIndex].sort((a, b) => a - b)
 				: selected.filter((selectedIndex) => selectedIndex !== trackIndex),
 		)
 	}
@@ -185,6 +194,13 @@ function CreditRow(props: {
 						<Cross1Icon />
 					</Button.Icon>
 				</Button>
+				<ReorderButtons
+					index={props.index}
+					count={props.count}
+					onMove={(from, to) =>
+						move(props.of, { path: ["data", "credits"], from, to })
+					}
+				/>
 			</div>
 			<div {...stylex.attrs(rowStyles.tracks)}>
 				<label {...stylex.attrs(formStyles.label)}>{t`On Tracks`}</label>
@@ -270,6 +286,7 @@ export function ReleaseCreditsField(props: {
 						<CreditRow
 							of={props.of}
 							index={index()}
+							count={creditRows.items.length}
 							renderTrackLabel={renderTrackLabel}
 							sortedTrackIndices={sortedTrackIndices()}
 						/>

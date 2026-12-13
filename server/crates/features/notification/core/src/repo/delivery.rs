@@ -43,7 +43,7 @@ pub enum CreateNotificationsCommand {
         actor_id: i32,
         recipients: Vec<i32>,
         correction_id: i32,
-        entity_history_id: i32,
+        submission_id: i64,
     },
     CorrectionModerated {
         actor_id: i32,

@@ -8,6 +8,7 @@ import * as v from "valibot"
 
 import { withEntityDetailStoryState } from "~/storybook/entityDetail"
 import { StoryLayout, withStoryRouter } from "~/utils/adapter/storybook"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 
 import { EditTagPage } from "."
 import { TagFormDesc } from "./comp/TagFormActions"
@@ -25,12 +26,21 @@ const TAG: Tag = {
 	relations: [],
 }
 
+const candidate = {
+	name: TAG.name,
+	type: TAG.type,
+	description: TAG.description,
+	short_description: TAG.short_description,
+	alt_names: ["東方アレンジ"],
+	relations: [],
+}
+const edit = mockCorrectionEdit(candidate)
 const meta = {
 	title: "View/Tag/Edit",
 	component: EditTagPage,
 	decorators: [withEntityDetailStoryState, withStoryRouter],
 	parameters: { layout: StoryLayout.FullScreen },
-	args: { type: "edit", tag: TAG },
+	args: { type: "edit", entity: TAG, edit, initialData: candidate },
 } satisfies Meta<typeof EditTagPage>
 
 export default meta
@@ -38,7 +48,12 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 function SubmissionErrorSection() {
-	const initialInput = toTagFormInitValue({ type: "edit", tag: TAG })
+	const initialInput = toTagFormInitValue({
+		type: "edit",
+		entity: TAG,
+		edit,
+		initialData: candidate,
+	})
 	const form = createForm({ schema: TagFormSchema, initialInput })
 	type Mutation = ReturnType<typeof TagMutation.getInstance>
 	const mutation = useMutation<
@@ -53,7 +68,10 @@ function SubmissionErrorSection() {
 		mutation.mutate({
 			type: "Update",
 			id: TAG.id,
-			data: v.parse(TagFormSchema, getInput(form)),
+			data: {
+				...v.parse(TagFormSchema, getInput(form)),
+				baseline_snapshot: edit.baseline_snapshot,
+			},
 		}),
 	)
 	return (

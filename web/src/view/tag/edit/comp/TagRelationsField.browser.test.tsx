@@ -24,6 +24,7 @@ import { TagFormRelationsField } from "./TagRelationsField"
 import type { TagFormStore } from "./types"
 
 const queryClients: QueryClient[] = []
+const currentTag = createMockTag(99, { name: "Current tag" })
 
 function relationRow(container: HTMLElement, tagName: string) {
 	const row = within(container).getByText(tagName).closest("li")
@@ -74,17 +75,14 @@ async function selectRelationType(
 }
 
 async function removeRelation(row: HTMLElement) {
-	const buttons = within(row).getAllByRole("button")
-	const removeButton = buttons.at(-1)
-	assert(removeButton)
-	await userEvent.click(removeButton)
+	await userEvent.click(within(row).getByRole("button", { name: "Remove" }))
 }
 
 function renderRelations(
 	initialRelations: NonNullable<TagFormInput["data"]["relations"]>,
+	tag?: Tag,
 ) {
 	let form: TagFormStore | undefined
-	const currentTag = createMockTag(99, { name: "Current tag" })
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	})
@@ -93,6 +91,7 @@ function renderRelations(
 		form = createForm({
 			schema: TagFormSchema,
 			initialInput: {
+				type: tag ? "Update" : "Create",
 				data: {
 					relations: initialRelations,
 				},
@@ -102,7 +101,7 @@ function renderRelations(
 		return (
 			<QueryClientProvider client={queryClient}>
 				<I18NProvider initialLocale="en">
-					<TagFormProvider value={{ formStore: form, tag: currentTag }}>
+					<TagFormProvider value={{ formStore: form, tag }}>
 						<TagFormRelationsField />
 					</TagFormProvider>
 				</I18NProvider>
@@ -136,11 +135,14 @@ describe("tag relations field", () => {
 		const tagC = createMockTag(3, { name: "Tag C" })
 		const tagD = createMockTag(4, { name: "Tag D" })
 		mockTagSearch([tagA, tagB, tagC, tagD])
-		const { container, form } = renderRelations([
-			{ tag: tagA, type: "Inherit" },
-			{ tag: tagB, type: "Derive" },
-			{ tag: tagC, type: "Inherit" },
-		])
+		const { container, form } = renderRelations(
+			[
+				{ tag: tagA, type: "Inherit" },
+				{ tag: tagB, type: "Derive" },
+				{ tag: tagC, type: "Inherit" },
+			],
+			currentTag,
+		)
 
 		await removeRelation(relationRow(container, "Tag A"))
 		await selectTag(container, "Tag B", "Tag D")
@@ -157,17 +159,58 @@ describe("tag relations field", () => {
 		])
 	})
 
-	it("relation choices prevent self-reference and duplicate targets", async () => {
+	it("moving a tag across relation types keeps its type and updates the order for subsequent edits", async () => {
+		expect.hasAssertions()
+		const tagA = createMockTag(1, { name: "Tag A" })
+		const tagB = createMockTag(2, { name: "Tag B" })
+		mockTagSearch([tagB])
+		const { container, form } = renderRelations(
+			[{ tag: tagA, type: "Inherit" }],
+			currentTag,
+		)
+		await userEvent.click(screen.getByRole("button", { name: "Add" }))
+		await selectTag(container, "Select tag", "Tag B")
+		await selectRelationType(relationRow(container, "Tag B"), "Derive")
+		await userEvent.click(
+			within(relationRow(container, "Tag B")).getByRole("button", {
+				name: "Move item up",
+			}),
+		)
+		expect(getInput(form, { path: ["data", "relations"] })).toStrictEqual([
+			{ tag: tagB, type: "Derive" },
+			{ tag: tagA, type: "Inherit" },
+		])
+		await selectRelationType(relationRow(container, "Tag B"), "Inherit")
+		await removeRelation(relationRow(container, "Tag A"))
+		expect(getInput(form, { path: ["data", "relations"] })).toStrictEqual([
+			{ tag: tagB, type: "Inherit" },
+		])
+	})
+
+	it.each([
+		{
+			action:
+				"creating a tag excludes targets already selected for another relation type",
+			tag: undefined,
+		},
+		{
+			action:
+				"editing a tag excludes itself and targets already selected for another relation type",
+			tag: currentTag,
+		},
+	])("$action", async ({ tag }) => {
 		expect.hasAssertions()
 		const tagInRow = createMockTag(1, { name: "Tag in this row" })
 		const tagInOtherRow = createMockTag(2, { name: "Tag in another row" })
 		const availableTag = createMockTag(3, { name: "Tag available" })
-		const currentTag = createMockTag(99, { name: "Current tag" })
 		mockTagSearch([currentTag, tagInOtherRow, tagInRow, availableTag])
-		const { container } = renderRelations([
-			{ tag: tagInRow, type: "Inherit" },
-			{ tag: tagInOtherRow, type: "Derive" },
-		])
+		const { container } = renderRelations(
+			[
+				{ tag: tagInRow, type: "Inherit" },
+				{ tag: tagInOtherRow, type: "Derive" },
+			],
+			tag,
+		)
 
 		const row = relationRow(container, tagInRow.name)
 		const editButton = within(row)
@@ -184,7 +227,9 @@ describe("tag relations field", () => {
 
 		await within(dialog).findByText(tagInRow.name)
 		await within(dialog).findByText(availableTag.name)
-		expect(within(dialog).queryByText(currentTag.name)).not.toBeInTheDocument()
+		expect(within(dialog).queryAllByText(currentTag.name)).toHaveLength(
+			tag ? 0 : 1,
+		)
 		expect(
 			within(dialog).queryByText(tagInOtherRow.name),
 		).not.toBeInTheDocument()

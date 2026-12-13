@@ -8,7 +8,7 @@ import { Button } from "~/component/atomic/button"
 import { buttonVars } from "~/component/atomic/button/button.stylex"
 import { Dialog } from "~/component/dialog"
 import { IMAGE_QUEUE_STATUS_LABELS } from "~/component/image_queue/statusLabels"
-import { showErrorToast } from "~/component/toast"
+import { showToast } from "~/component/toast"
 import type {
 	ImageQueueAction,
 	ImageQueueDetail,
@@ -275,7 +275,7 @@ function ImageQueueReviewActions(props: ReviewActionsProps) {
 			await props.onModerate(action)
 		} catch (error) {
 			const message = getErrorMessage(error)
-			showErrorToast({ title: t`Review failed: ${message}` })
+			showToast({ tone: "error", title: t`Review failed: ${message}` })
 		} finally {
 			setReviewing(false)
 		}

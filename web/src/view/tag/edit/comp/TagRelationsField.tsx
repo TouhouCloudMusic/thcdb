@@ -1,6 +1,7 @@
 import {
 	getInput,
 	insert,
+	move,
 	remove,
 	useField,
 	useFieldArray,
@@ -17,6 +18,7 @@ import { Button } from "~/component/atomic/button"
 import { Select } from "~/component/atomic/form/select"
 import { Dialog } from "~/component/dialog"
 import { FieldArrayFallback } from "~/component/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { TagSearchDialog } from "~/component/form/SearchDialog"
 import type { FieldBinding } from "~/component/form/types"
 import type { TagRef } from "~/hey-api"
@@ -27,6 +29,7 @@ import { useTagForm } from "../context"
 
 const styles = stylex.create({
 	arrayField: {
+		containerType: "inline-size",
 		display: "flex",
 		minHeight: px[128],
 		flexDirection: "column",
@@ -104,11 +107,16 @@ function TagRelationTypeField(props: TagRelationTypeFieldProps) {
 const rowStyles = stylex.create({
 	relationRow: {
 		display: "grid",
-		gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto",
+		gridTemplateColumns: {
+			default: "minmax(0,1fr) auto auto",
+			"@container (min-width: 28rem)": "minmax(0,1fr) minmax(0,1fr) auto auto",
+		},
 		columnGap: px[8],
 		rowGap: px[4],
 	},
 	tagSelection: {
+		gridColumn: { default: "1 / -1", "@container (min-width: 28rem)": "auto" },
+		overflowWrap: "anywhere",
 		display: "grid",
 		gridTemplateColumns: "minmax(0,1fr) auto",
 		alignItems: "center",
@@ -119,7 +127,7 @@ const rowStyles = stylex.create({
 	removeButton: { aspectRatio: "1 / 1" },
 	removeIcon: { marginInline: "auto" },
 	relationErrors: {
-		gridColumn: "span 3 / span 3",
+		gridColumn: "1 / -1",
 		display: "grid",
 		gridTemplateColumns: "subgrid",
 	},
@@ -133,6 +141,9 @@ type TagRelationRowProps = {
 	filter: (tag: Tag) => boolean
 	onSelect: (tag: Tag) => void
 	onRemove: () => void
+	index: number
+	count: number
+	onMove: (from: number, to: number) => void
 }
 
 function TagRelationRow(props: TagRelationRowProps) {
@@ -165,7 +176,13 @@ function TagRelationRow(props: TagRelationRowProps) {
 				/>
 			</div>
 			<TagRelationTypeField field={props.type} />
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={props.onMove}
+			/>
 			<Button
+				aria-label={t`Remove`}
 				onClick={props.onRemove}
 				appearance="ghost"
 				tone="gray"
@@ -194,6 +211,9 @@ export function TagFormRelationsField(props: Props) {
 
 	const addRelation = () => insert(formStore, { path: relations.path })
 
+	const moveRelation = (from: number, to: number) =>
+		move(formStore, { path: relations.path, from, to })
+
 	const removeRelationAt = (index: number) =>
 		remove(formStore, { path: relations.path, at: index })
 
@@ -204,6 +224,7 @@ export function TagFormRelationsField(props: Props) {
 					{...stylex.attrs(formStyles.label, styles.fieldLabel)}
 				>{t`Relations`}</label>
 				<Button
+					aria-label={t`Add`}
 					onClick={addRelation}
 					appearance="ghost"
 					tone="gray"
@@ -247,6 +268,9 @@ export function TagFormRelationsField(props: Props) {
 								filter={canSelectTag}
 								onSelect={selectTag}
 								onRemove={() => removeRelationAt(index())}
+								index={index()}
+								count={relations.items.length}
+								onMove={moveRelation}
 							/>
 						)
 					}}

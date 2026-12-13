@@ -1,26 +1,37 @@
 import * as stylex from "@stylexjs/stylex"
 import { createFileRoute, useNavigate } from "@tanstack/solid-router"
-import type {
-	CorrectionDetail,
-	CorrectionDiff,
-	CorrectionHistoryItem,
-	CorrectionRevisionSummary,
-} from "@thc/api"
-import { CorrectionQueryOption } from "@thc/query"
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import type { ArrayElement } from "@thc/toolkit/types"
+import {
+	createMemo,
+	createRenderEffect,
+	createSignal,
+	For,
+	Show,
+} from "solid-js"
 import * as v from "valibot"
 
 import { Badge } from "~/component/atomic/Badge"
 import { inputStyles } from "~/component/atomic/Input"
 import { Button } from "~/component/atomic/button"
+import type {
+	CorrectionDetail,
+	CorrectionDiff,
+	CorrectionHistoryItem,
+	CorrectionSubmissionSummary,
+} from "~/hey-api"
 import {
+	compareCorrectionsOptions,
+	entityCorrectionsOptions,
+	getCorrectionOptions,
+	getCorrectionSubmissionsOptions,
+} from "~/hey-api/@tanstack/solid-query.gen"
+import {
+	AUTHOR_KAZE,
 	MOCK_CORRECTION_COMPARE,
 	MOCK_CORRECTION_DETAIL,
-	MOCK_CORRECTION_DIFF,
 	MOCK_CORRECTION_HISTORY,
-	MOCK_CORRECTION_HISTORY_ENTITY_TYPE,
 	MOCK_CORRECTION_ID,
-	MOCK_CORRECTION_REVISIONS,
+	MOCK_CORRECTION_SUBMISSIONS,
 } from "~/mock/correction"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { palette } from "~/style/color/palette.stylex"
@@ -32,6 +43,7 @@ import {
 	px,
 } from "~/style/tokens.stylex"
 import { CorrectionDetailPage } from "~/view/correction/Detail"
+import { entityPath } from "~/view/correction/entityMap"
 
 const styles = stylex.create({
 	selectedScenario: {
@@ -136,8 +148,7 @@ const styles = stylex.create({
 
 type MockScenarioData = {
 	detail: CorrectionDetail
-	diff: CorrectionDiff
-	revisions: CorrectionRevisionSummary[]
+	submissions: CorrectionSubmissionSummary[]
 	history: CorrectionHistoryItem[]
 	compare: Record<number, CorrectionDiff>
 }
@@ -145,12 +156,12 @@ type MockScenarioData = {
 const SCENARIO_KEYS = [
 	"pending_update",
 	"approved_update",
-	"rejected_update",
+	"closed_update",
 	"approved_create",
-	"rejected_delete",
+	"closed_delete",
 ] as const
 
-type ScenarioKey = (typeof SCENARIO_KEYS)[number]
+type ScenarioKey = ArrayElement<typeof SCENARIO_KEYS>
 
 type MockScenario = {
 	key: ScenarioKey
@@ -170,6 +181,10 @@ const BUTTON_TONE = {
 } as const
 
 const HANDLED_AT = "2025-12-30T12:05:00+08:00"
+const HANDLED_USERS: CorrectionDetail["users"] = [
+	...MOCK_CORRECTION_DETAIL.users,
+	{ ...AUTHOR_KAZE, role: "Moderator" },
+]
 
 const PENDING_UPDATE: MockScenarioData = {
 	detail: {
@@ -178,8 +193,7 @@ const PENDING_UPDATE: MockScenarioData = {
 		type: "Update",
 		handled_at: null,
 	},
-	diff: MOCK_CORRECTION_DIFF,
-	revisions: MOCK_CORRECTION_REVISIONS,
+	submissions: MOCK_CORRECTION_SUBMISSIONS,
 	history: MOCK_CORRECTION_HISTORY,
 	compare: MOCK_CORRECTION_COMPARE,
 }
@@ -189,6 +203,8 @@ const APPROVED_UPDATE: MockScenarioData = {
 	detail: {
 		...PENDING_UPDATE.detail,
 		status: "Approved",
+		review: null,
+		users: HANDLED_USERS,
 		handled_at: HANDLED_AT,
 	},
 	history: MOCK_CORRECTION_HISTORY.map((item) =>
@@ -200,11 +216,12 @@ const APPROVED_UPDATE: MockScenarioData = {
 	),
 }
 
-const REJECTED_UPDATE: MockScenarioData = {
+const CLOSED_UPDATE: MockScenarioData = {
 	...PENDING_UPDATE,
 	detail: {
 		...PENDING_UPDATE.detail,
-		status: "Rejected",
+		status: "Closed",
+		review: null,
 		handled_at: HANDLED_AT,
 	},
 	history: MOCK_CORRECTION_HISTORY.map((item) =>
@@ -221,14 +238,11 @@ const APPROVED_CREATE: MockScenarioData = {
 	detail: {
 		...PENDING_UPDATE.detail,
 		status: "Approved",
+		review: null,
 		type: "Create",
+		users: HANDLED_USERS,
 		handled_at: HANDLED_AT,
-	},
-	diff: {
-		...PENDING_UPDATE.diff,
-		base_correction_id: null,
-		base_history_id: null,
-		changes: [
+		proposed_changes: [
 			{
 				path: "name",
 				after: "ZUN (Team Shanghai Alice)",
@@ -259,17 +273,16 @@ const APPROVED_CREATE: MockScenarioData = {
 	compare: {},
 }
 
-const REJECTED_DELETE: MockScenarioData = {
+const CLOSED_DELETE: MockScenarioData = {
 	...PENDING_UPDATE,
 	detail: {
 		...PENDING_UPDATE.detail,
-		status: "Rejected",
+		status: "Closed",
+		review: null,
 		type: "Delete",
+		users: HANDLED_USERS,
 		handled_at: HANDLED_AT,
-	},
-	diff: {
-		...PENDING_UPDATE.diff,
-		changes: [
+		proposed_changes: [
 			{
 				path: "name",
 				before: "ZUN (Team Shanghai Alice)",
@@ -290,7 +303,7 @@ const SCENARIOS = [
 	{
 		key: "pending_update",
 		label: "Pending · Update",
-		caption: "Default baseline: compare + history + revisions.",
+		caption: "Default baseline: compare + history + submissions.",
 		tone: "Slate",
 		data: PENDING_UPDATE,
 	},
@@ -302,25 +315,25 @@ const SCENARIOS = [
 		data: APPROVED_UPDATE,
 	},
 	{
-		key: "rejected_update",
-		label: "Rejected · Update",
-		caption: "Failure state styling + handled timestamp.",
+		key: "closed_update",
+		label: "Closed · Update",
+		caption: "Closed by the author without a moderator.",
 		tone: "Reimu",
-		data: REJECTED_UPDATE,
+		data: CLOSED_UPDATE,
 	},
 	{
 		key: "approved_create",
 		label: "Approved · Create",
-		caption: "No baseline: before = null (new entity).",
+		caption: "New entity with no previous values.",
 		tone: "Blue",
 		data: APPROVED_CREATE,
 	},
 	{
-		key: "rejected_delete",
-		label: "Rejected · Delete",
-		caption: "After = null (attempted removals).",
+		key: "closed_delete",
+		label: "Closed · Delete",
+		caption: "Removed fields have no new value.",
 		tone: "Marisa",
-		data: REJECTED_DELETE,
+		data: CLOSED_DELETE,
 	},
 ] satisfies [MockScenario, ...MockScenario[]]
 
@@ -336,36 +349,32 @@ export const Route = createFileRoute("/correction/mock")({
 	validateSearch: searchSchema,
 })
 
-function seedCorrectionQueries(scenarioKey?: ScenarioKey) {
-	const activeScenario =
-		SCENARIOS.find((scenario) => scenario.key === scenarioKey) ?? SCENARIOS[0]
-
+function seedCorrectionQueries(data: MockScenarioData) {
 	QUERY_CLIENT.setQueryData(
-		CorrectionQueryOption.detail(MOCK_CORRECTION_ID).queryKey,
-		activeScenario.data.detail,
+		getCorrectionOptions({ path: { id: MOCK_CORRECTION_ID } }).queryKey,
+		{ status: "Ok", data: data.detail },
 	)
 	QUERY_CLIENT.setQueryData(
-		CorrectionQueryOption.diff(MOCK_CORRECTION_ID).queryKey,
-		activeScenario.data.diff,
+		getCorrectionSubmissionsOptions({
+			path: { id: MOCK_CORRECTION_ID },
+		}).queryKey,
+		{ status: "Ok", data: data.submissions },
 	)
 	QUERY_CLIENT.setQueryData(
-		CorrectionQueryOption.revisions(MOCK_CORRECTION_ID).queryKey,
-		activeScenario.data.revisions,
-	)
-	QUERY_CLIENT.setQueryData(
-		CorrectionQueryOption.history(
-			MOCK_CORRECTION_HISTORY_ENTITY_TYPE,
-			activeScenario.data.detail.entity_id,
-		).queryKey,
-		activeScenario.data.history,
+		entityCorrectionsOptions({
+			path: entityPath(data.detail.entity_type, data.detail.entity_id),
+		}).queryKey,
+		{ status: "Ok", data: data.history },
 	)
 
-	const compareEntries = Object.entries(activeScenario.data.compare)
+	const compareEntries = Object.entries(data.compare)
 	for (const [compareIdRaw, diff] of compareEntries) {
 		const compareId = Number(compareIdRaw)
 		QUERY_CLIENT.setQueryData(
-			CorrectionQueryOption.compare(compareId, MOCK_CORRECTION_ID).queryKey,
-			diff,
+			compareCorrectionsOptions({
+				path: { id1: compareId, id2: MOCK_CORRECTION_ID },
+			}).queryKey,
+			{ status: "Ok", data: diff },
 		)
 	}
 }
@@ -388,7 +397,7 @@ function RouteComponent() {
 			?? SCENARIOS[0],
 	)
 
-	createEffect(() => seedCorrectionQueries(activeScenarioKey()))
+	createRenderEffect(() => seedCorrectionQueries(activeScenario().data))
 
 	const compareIds = createMemo(() => {
 		const compareEntries = Object.keys(activeScenario().data.compare)

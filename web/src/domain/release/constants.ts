@@ -1,4 +1,5 @@
 import { msg } from "@lingui/core/macro"
+import type { ArrayElement } from "@thc/toolkit/types"
 
 export const RELEASE_TYPES = [
 	"Album",
@@ -16,4 +17,4 @@ export const RELEASE_TYPE_LABELS = {
 	Compilation: msg`Compilation`,
 	Demo: msg`Demo`,
 	Other: msg`Other`,
-} satisfies Record<(typeof RELEASE_TYPES)[number], ReturnType<typeof msg>>
+} satisfies Record<ArrayElement<typeof RELEASE_TYPES>, ReturnType<typeof msg>>

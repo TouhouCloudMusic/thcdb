@@ -3,6 +3,10 @@ import type { NewCorrectionNewTag } from "@thc/api"
 import { TagApi } from "@thc/api"
 import { Either } from "effect"
 
+import {
+	pendingCorrectionRequest,
+	shouldThrowError,
+} from "../correction/mutation"
 import type { EntityCorrectionMutationParams } from "../correction/mutation"
 import { toMutationError } from "../shared/error"
 
@@ -16,18 +20,18 @@ export const getInstance = () =>
 					? await TagApi.create({
 							body: params.data,
 						})
-					: params.correctionId === undefined
+					: params.submission === undefined
 						? await TagApi.upsertCorrection({
 								path: { id: params.id },
 								body: params.data,
 							})
-						: await TagApi.updatePendingCorrection({
-								path: {
-									id: params.id,
-									correction_id: params.correctionId,
-								},
-								body: params.data,
-							})
+						: await TagApi.updatePendingCorrection(
+								pendingCorrectionRequest(
+									params.id,
+									params.data,
+									params.submission,
+								),
+							)
 			return Either.match(result, {
 				onRight: (data) => data,
 				onLeft: (error) => {
@@ -36,5 +40,5 @@ export const getInstance = () =>
 			})
 		},
 		mutationKey: ["tag::mutate"],
-		throwOnError: true,
+		throwOnError: shouldThrowError,
 	}))

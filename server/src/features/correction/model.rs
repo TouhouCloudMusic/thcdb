@@ -1,7 +1,7 @@
 #![expect(clippy::option_if_let_else, reason = "macro")]
 
-use chrono::{DateTime, FixedOffset};
-use entity::enums::{CorrectionStatus, CorrectionType, EntityType};
+use entity::enums::EntityType;
+use entity::{correction, correction_submission};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -12,67 +12,6 @@ pub trait CorrectionEntity {
     fn entity_type() -> EntityType;
 }
 
-#[derive(Clone, Debug, Serialize, ToSchema)]
-pub struct Correction {
-    pub id: i32,
-    pub status: CorrectionStatus,
-    pub r#type: CorrectionType,
-    pub entity_id: i32,
-    pub entity_type: EntityType,
-    pub created_at: DateTime<FixedOffset>,
-    pub handled_at: Option<DateTime<FixedOffset>>,
-}
-
-impl From<entity::correction::Model> for Correction {
-    fn from(model: entity::correction::Model) -> Self {
-        Self {
-            id: model.id,
-            status: model.status,
-            r#type: model.r#type,
-            entity_id: model.entity_id,
-            entity_type: model.entity_type,
-            created_at: model.created_at,
-            handled_at: model.handled_at,
-        }
-    }
-}
-
-pub struct CorrectionFilter {
-    pub entity_id: i32,
-    pub entity_type: EntityType,
-    pub status: Option<CorrectionFilterStatus>,
-}
-
-#[derive(derive_more::From)]
-pub enum CorrectionFilterStatus {
-    Many(Vec<CorrectionStatus>),
-    One(CorrectionStatus),
-}
-
-impl CorrectionFilter {
-    pub fn pending(entity_id: i32, entity_type: EntityType) -> Self {
-        Self {
-            entity_id,
-            entity_type,
-            status: Some(CorrectionStatus::Pending.into()),
-        }
-    }
-
-    pub const fn latest(entity_id: i32, entity_type: EntityType) -> Self {
-        Self {
-            entity_id,
-            entity_type,
-            status: None,
-        }
-    }
-}
-
-pub struct CorrectionRevision {
-    pub entity_history_id: i32,
-    pub author_id: i32,
-    pub description: String,
-}
-
 pub struct NewCorrection<T>
 where
     T: CorrectionEntity,
@@ -80,27 +19,6 @@ where
     pub data: T,
     pub author: User,
     pub description: String,
-    pub r#type: CorrectionType,
-}
-
-// TODO: just use user id and role or use ref
-pub struct NewCorrectionMeta<T> {
-    pub author: User,
-    pub r#type: CorrectionType,
-    pub entity_id: i32,
-    pub history_id: i32,
-    pub description: String,
-    pub phantom: std::marker::PhantomData<T>,
-}
-
-impl<T> NewCorrectionMeta<T>
-where
-    T: CorrectionEntity,
-{
-    #[expect(clippy::unused_self)]
-    pub fn entity_type(&self) -> EntityType {
-        T::entity_type()
-    }
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -114,27 +32,82 @@ pub struct CorrectionDiffEntry {
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct CorrectionDiff {
-    pub entity_id: i32,
-    pub entity_type: EntityType,
-    pub base_correction_id: Option<i32>,
-    pub base_history_id: Option<i32>,
-    pub target_correction_id: i32,
-    pub target_history_id: i32,
-    pub changes: Vec<CorrectionDiffEntry>,
+    entity_id: i32,
+    entity_type: EntityType,
+    base_correction_id: Option<i32>,
+    base_submission_id: Option<i64>,
+    target_correction_id: i32,
+    target_submission_id: i64,
+    changes: Vec<CorrectionDiffEntry>,
+}
+
+impl CorrectionDiff {
+    pub(super) fn new(
+        correction: &correction::Model,
+        base: Option<&correction_submission::Model>,
+        target: &correction_submission::Model,
+    ) -> Self {
+        let before = base.map_or(&target.baseline_snapshot, |submission| {
+            &submission.proposed_snapshot
+        });
+        Self {
+            entity_id: correction.entity_id,
+            entity_type: correction.entity_type,
+            base_correction_id: base.map(|submission| submission.correction_id),
+            base_submission_id: base.map(|submission| submission.id),
+            target_correction_id: target.correction_id,
+            target_submission_id: target.id,
+            changes: super::shared::repo::diff_snapshots(
+                before,
+                &target.proposed_snapshot,
+            ),
+        }
+    }
 }
 
 #[derive(Deserialize, ToSchema)]
 #[schema(
     as = NewCorrection
 )]
-pub struct NewCorrectionRequest<T>
-where
-    T: CorrectionEntity,
-{
+pub struct NewCorrectionRequest<T> {
     #[schema(inline = false)]
     pub data: T,
     pub description: String,
-    pub r#type: CorrectionType,
+}
+
+impl<T> NewCorrectionRequest<T> {
+    pub(crate) fn into_correction<U>(
+        self,
+        author: User,
+    ) -> Result<NewCorrection<U>, super::SubmissionError>
+    where
+        U: CorrectionEntity + TryFrom<T>,
+        super::SubmissionError: From<U::Error>,
+    {
+        Ok(NewCorrection {
+            data: U::try_from(self.data)?,
+            author,
+            description: self.description,
+        })
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateCorrectionRequest<T> {
+    pub data: T,
+    pub description: String,
+    #[schema(value_type = std::collections::HashMap<String, Value>)]
+    pub baseline_snapshot: Value,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct UpdateCorrectionRequest<T> {
+    pub data: T,
+    pub description: String,
+    #[schema(value_type = std::collections::HashMap<String, Value>)]
+    pub baseline_snapshot: Value,
+    pub submission_id: i64,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -144,7 +117,7 @@ pub struct CorrectionSubmitResult {
     pub entity_id: i32,
 }
 
-#[derive(Serialize, ToSchema, PartialEq, Eq)]
+#[derive(Serialize, ToSchema)]
 pub enum CorrectionSubmitKind {
     Submitted,
     Conflict,
@@ -166,40 +139,10 @@ impl CorrectionSubmitResult {
             entity_id,
         }
     }
-
-    pub const fn submitted_id(&self) -> Option<i32> {
-        if matches!(self.kind, CorrectionSubmitKind::Submitted) {
-            Some(self.correction_id)
-        } else {
-            None
-        }
-    }
-
-    pub const fn conflict_id(&self) -> Option<i32> {
-        if matches!(self.kind, CorrectionSubmitKind::Conflict) {
-            Some(self.correction_id)
-        } else {
-            None
-        }
-    }
-}
-
-impl<T> NewCorrectionRequest<T>
-where
-    T: CorrectionEntity,
-{
-    pub fn with_author(self, author: User) -> NewCorrection<T> {
-        NewCorrection {
-            data: self.data,
-            author,
-            description: self.description,
-            r#type: self.r#type,
-        }
-    }
 }
 
 #[derive(Deserialize, ToSchema)]
 pub enum CorrectionDecision {
     Approve,
-    Reject,
+    Close,
 }

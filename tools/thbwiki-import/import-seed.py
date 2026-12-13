@@ -354,7 +354,7 @@ def build_release_payload(
     song_id_by_thb_song_id: dict[int, int],
     artist_id_by_name: dict[str, int],
 ) -> dict[str, Any]:
-    release_artists: list[int] = []
+    release_artists: list[dict[str, int]] = []
     circle_names = release.get("circle_names")
     if not isinstance(circle_names, list):
         circle_names = []
@@ -365,7 +365,7 @@ def build_release_payload(
         artist_id = artist_id_by_name.get(name)
         if not is_int(artist_id):
             raise RuntimeError(f"missing artist_id for circle={name}")
-        release_artists.append(artist_id)
+        release_artists.append({"artist_id": artist_id})
 
     mapped_tracks: list[dict[str, Any]] = []
     for track in release["tracks"]:
@@ -404,6 +404,7 @@ def build_release_payload(
             "recording_date_start": None,
             "recording_date_end": None,
             "artists": release_artists,
+            "links": [],
             "catalog_nums": [],
             "credits": [],
             "discs": discs,
@@ -421,7 +422,7 @@ def build_release_payload_plan(
     song_id_by_thb_song_id: dict[int, int],
     artist_id_by_name: dict[str, int],
 ) -> dict[str, Any]:
-    release_artists: list[int | str] = []
+    release_artists: list[dict[str, int | str]] = []
     circle_names = release.get("circle_names")
     if not isinstance(circle_names, list):
         circle_names = []
@@ -430,9 +431,8 @@ def build_release_payload_plan(
         if not name:
             continue
         artist_id = artist_id_by_name.get(name)
-        release_artists.append(
-            artist_id if is_int(artist_id) else f"<artist_id for circle={name}>"
-        )
+        value = artist_id if is_int(artist_id) else f"<artist_id for circle={name}>"
+        release_artists.append({"artist_id": value})
 
     mapped_tracks: list[dict[str, Any]] = []
     for track in release["tracks"]:
@@ -472,6 +472,7 @@ def build_release_payload_plan(
             "recording_date_start": None,
             "recording_date_end": None,
             "artists": release_artists,
+            "links": [],
             "catalog_nums": [],
             "credits": [],
             "discs": discs,

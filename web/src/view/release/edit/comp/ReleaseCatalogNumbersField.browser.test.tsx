@@ -128,6 +128,17 @@ describe("release catalog numbers", () => {
 			["CAT-X", undefined],
 		])
 
+		await userEvent.click(
+			within(catalogRow("CAT-A")).getByRole("button", {
+				name: "Move item down",
+			}),
+		)
+		expectRows([
+			["CAT-B", 12, selectedLabel.name],
+			["CAT-A", 10, initialLabels[0].name],
+			["CAT-X", undefined],
+		])
+
 		const [, removeCatalogA] = within(catalogRow("CAT-A")).getAllByRole(
 			"button",
 		)

@@ -1,15 +1,21 @@
+mod input;
+
 use axum::Json;
 use axum::extract::{Path, State};
+use axum_extra::extract::WithRejection;
+use correction_core::SubmissionRef;
+use song_lyrics_repo::mutation::{NewSongLyrics, NewSongLyricsEdit};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use super::model::{EditSongLyrics, NewSongLyrics};
 use super::{find, service};
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
-use crate::features::correction::service::CorrectionUpsertMode;
+use crate::adapter::inbound::rest::{
+    AppRouter, BadRequestOnJsonDataError, CurrentUser,
+};
 use crate::features::correction::{
-    CorrectionSubmitResult, NewCorrectionRequest, SubmissionError,
+    CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
+    Submission, SubmissionError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -42,9 +48,12 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
 async fn create_song_lyrics(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    Json(dto): Json<NewCorrectionRequest<NewSongLyrics>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<NewCorrectionRequest<input::SongLyricsInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service.create(dto.with_author(user)).await?;
+    let result = service.create(dto.into_correction(user)?).await?;
 
     Ok(Data::from(result))
 }
@@ -53,24 +62,28 @@ async fn create_song_lyrics(
     post,
     tag = TAG,
     path = "/song-lyrics/{id}",
-    request_body = NewCorrectionRequest<EditSongLyrics>,
+    request_body = CreateCorrectionRequest<NewSongLyricsEdit>,
     responses(
 		(status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn update_song_lyrics(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path(lyrics_id): Path<i32>,
-    Json(input): Json<NewCorrectionRequest<EditSongLyrics>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<CreateCorrectionRequest<input::EditSongLyricsInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            lyrics_id,
-            input.with_author(user),
-            CorrectionUpsertMode::Create,
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: lyrics_id,
+        target: None,
+        data: NewSongLyricsEdit::from(dto.data),
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }
@@ -83,24 +96,31 @@ async fn update_song_lyrics(
         ("id" = i32, Path, description = "Song lyrics id"),
         ("correction_id" = i32, Path, description = "Pending correction id"),
     ),
-    request_body = NewCorrectionRequest<EditSongLyrics>,
+    request_body = UpdateCorrectionRequest<NewSongLyricsEdit>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
     ),
 )]
 async fn update_song_lyrics_pending_correction(
     CurrentUser(user): CurrentUser,
-    State(service): State<service::Service>,
+    State(app): State<ArcAppState>,
     Path((lyrics_id, correction_id)): Path<(i32, i32)>,
-    Json(input): Json<NewCorrectionRequest<EditSongLyrics>>,
+    WithRejection(Json(dto), _): WithRejection<
+        Json<UpdateCorrectionRequest<input::EditSongLyricsInput>>,
+        BadRequestOnJsonDataError,
+    >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let result = service
-        .upsert_correction(
-            lyrics_id,
-            input.with_author(user),
-            CorrectionUpsertMode::Update { correction_id },
-        )
-        .await?;
+    let submission = Submission {
+        entity_id: lyrics_id,
+        target: Some(SubmissionRef {
+            correction_id,
+            submission_id: dto.submission_id,
+        }),
+        data: NewSongLyricsEdit::from(dto.data),
+        description: dto.description,
+        baseline_snapshot: dto.baseline_snapshot,
+    };
+    let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
 }

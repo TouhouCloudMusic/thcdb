@@ -36,16 +36,12 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_many = "super::artist_alias_history::Entity")]
-    ArtistAliasHistory,
     #[sea_orm(has_many = "super::artist_image::Entity")]
     ArtistImage,
     #[sea_orm(has_many = "super::artist_link::Entity")]
     ArtistLink,
     #[sea_orm(has_many = "super::artist_localized_name::Entity")]
     ArtistLocalizedName,
-    #[sea_orm(has_many = "super::artist_membership_history::Entity")]
-    ArtistMembershipHistory,
     #[sea_orm(has_many = "super::artist_tag_vote::Entity")]
     ArtistTagVote,
     #[sea_orm(has_one = "super::comment_target::Entity")]
@@ -54,34 +50,16 @@ pub enum Relation {
     ImageQueue,
     #[sea_orm(has_many = "super::label_founder::Entity")]
     LabelFounder,
-    #[sea_orm(has_many = "super::label_founder_history::Entity")]
-    LabelFounderHistory,
     #[sea_orm(has_many = "super::release_artist::Entity")]
     ReleaseArtist,
-    #[sea_orm(has_many = "super::release_artist_history::Entity")]
-    ReleaseArtistHistory,
     #[sea_orm(has_many = "super::release_credit::Entity")]
     ReleaseCredit,
-    #[sea_orm(has_many = "super::release_credit_history::Entity")]
-    ReleaseCreditHistory,
     #[sea_orm(has_many = "super::release_track_artist::Entity")]
     ReleaseTrackArtist,
-    #[sea_orm(has_many = "super::release_track_artist_history::Entity")]
-    ReleaseTrackArtistHistory,
     #[sea_orm(has_many = "super::song_artist::Entity")]
     SongArtist,
-    #[sea_orm(has_many = "super::song_artist_history::Entity")]
-    SongArtistHistory,
     #[sea_orm(has_many = "super::song_credit::Entity")]
     SongCredit,
-    #[sea_orm(has_many = "super::song_credit_history::Entity")]
-    SongCreditHistory,
-}
-
-impl Related<super::artist_alias_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ArtistAliasHistory.def()
-    }
 }
 
 impl Related<super::artist_image::Entity> for Entity {
@@ -99,12 +77,6 @@ impl Related<super::artist_link::Entity> for Entity {
 impl Related<super::artist_localized_name::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ArtistLocalizedName.def()
-    }
-}
-
-impl Related<super::artist_membership_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ArtistMembershipHistory.def()
     }
 }
 
@@ -132,21 +104,9 @@ impl Related<super::label_founder::Entity> for Entity {
     }
 }
 
-impl Related<super::label_founder_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::LabelFounderHistory.def()
-    }
-}
-
 impl Related<super::release_artist::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ReleaseArtist.def()
-    }
-}
-
-impl Related<super::release_artist_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseArtistHistory.def()
     }
 }
 
@@ -156,21 +116,9 @@ impl Related<super::release_credit::Entity> for Entity {
     }
 }
 
-impl Related<super::release_credit_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseCreditHistory.def()
-    }
-}
-
 impl Related<super::release_track_artist::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ReleaseTrackArtist.def()
-    }
-}
-
-impl Related<super::release_track_artist_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ReleaseTrackArtistHistory.def()
     }
 }
 
@@ -180,30 +128,9 @@ impl Related<super::song_artist::Entity> for Entity {
     }
 }
 
-impl Related<super::song_artist_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SongArtistHistory.def()
-    }
-}
-
 impl Related<super::song_credit::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::SongCredit.def()
-    }
-}
-
-impl Related<super::song_credit_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SongCreditHistory.def()
-    }
-}
-
-impl Related<super::artist_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::artist_alias_history::Relation::ArtistHistory.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(super::artist_alias_history::Relation::Artist.def().rev())
     }
 }
 
@@ -225,30 +152,12 @@ impl Related<super::label::Entity> for Entity {
     }
 }
 
-impl Related<super::label_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::label_founder_history::Relation::LabelHistory.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(super::label_founder_history::Relation::Artist.def().rev())
-    }
-}
-
 impl Related<super::release::Entity> for Entity {
     fn to() -> RelationDef {
         super::release_artist::Relation::Release.def()
     }
     fn via() -> Option<RelationDef> {
         Some(super::release_artist::Relation::Artist.def().rev())
-    }
-}
-
-impl Related<super::release_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::release_artist_history::Relation::ReleaseHistory.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(super::release_artist_history::Relation::Artist.def().rev())
     }
 }
 
@@ -261,34 +170,12 @@ impl Related<super::release_track::Entity> for Entity {
     }
 }
 
-impl Related<super::release_track_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::release_track_artist_history::Relation::ReleaseTrackHistory.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(
-            super::release_track_artist_history::Relation::Artist
-                .def()
-                .rev(),
-        )
-    }
-}
-
 impl Related<super::song::Entity> for Entity {
     fn to() -> RelationDef {
         super::song_artist::Relation::Song.def()
     }
     fn via() -> Option<RelationDef> {
         Some(super::song_artist::Relation::Artist.def().rev())
-    }
-}
-
-impl Related<super::song_history::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::song_artist_history::Relation::SongHistory.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(super::song_artist_history::Relation::Artist.def().rev())
     }
 }
 

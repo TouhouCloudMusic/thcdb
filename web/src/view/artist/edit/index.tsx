@@ -1,9 +1,8 @@
-import { Form, createForm } from "@formisch/solid"
+import { Form } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { useBlocker } from "@tanstack/solid-router"
-import type { Artist } from "@thc/api"
 import { ArrowLeftIcon } from "@thc/icons/radix"
+import { ArtistMutation } from "@thc/query"
 import type { JSX } from "solid-js"
 import { Show } from "solid-js"
 
@@ -15,7 +14,10 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import { PendingCorrectionBoundary } from "~/view/correction/pendingCorrection"
+import {
+	createEntityFormSubmit,
+	PendingCorrectionBoundary,
+} from "~/view/correction/pendingCorrection"
 
 import { ArtistFormAliasesField } from "./comp/Aliases"
 import { ArtistFormNameField } from "./comp/ArtistName"
@@ -26,10 +28,9 @@ import { ArtistFormLocalizedNames } from "./comp/LocalizedNames"
 import { ArtistFormLocationFields } from "./comp/Locations"
 import { ArtistFormMembership } from "./comp/Membership"
 import { ArtistFormTextAliases } from "./comp/TextAliases"
-import { ArtistFormProvider } from "./context"
+import { ArtistFormProvider, createArtistFormController } from "./context"
 import { useArtistFormInitialValues } from "./hook/useFormInitialValues"
-import { useArtistFormSubmission } from "./hook/useFormSubmission"
-import { ArtistFormSchema } from "./schema"
+import type { ArtistFormProps as Props } from "./hook/useFormInitialValues"
 
 const styles = stylex.create({
 	page: {
@@ -70,18 +71,9 @@ const styles = stylex.create({
 	},
 	field: {
 		width: px[384],
+		maxWidth: `calc(100vw - ${px[64]})`,
 	},
 })
-
-type Props =
-	| {
-			type: "new"
-	  }
-	| {
-			type: "edit"
-			artist: Artist
-			pendingCorrectionId?: number
-	  }
 
 function PageHeader(props: { type: Props["type"] }) {
 	const { t } = useLingui()
@@ -115,52 +107,37 @@ function PageHeader(props: { type: Props["type"] }) {
 }
 
 export function EditArtistPage(props: Props): JSX.Element {
-	const { t } = useLingui()
-	const initialValues = useArtistFormInitialValues(props)
-	const { handleSubmit, mutation, pendingCorrectionId } =
-		useArtistFormSubmission(props)
-
-	const form = createForm({
-		schema: ArtistFormSchema,
-		initialInput: initialValues,
+	const controller = createArtistFormController({
+		get artistId() {
+			return props.type === "edit" ? props.entity.id : undefined
+		},
+		initialInput: useArtistFormInitialValues(props),
 	})
-
+	const form = controller.formStore
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	const isSubmitting = () => mutation.isPending || form.isSubmitting
-
-	useBlocker({
-		shouldBlockFn() {
-			if (form.isSubmitted || !form.isDirty) return false
-
-			const stay = confirm(
-				t({
-					message:
-						"Are you sure you want to leave this page? Your changes will be lost.",
-				}),
-			)
-			return !stay
-		},
-	})
+	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Artist",
+			target: props,
+			mutation: ArtistMutation.getInstance(),
+		})
 
 	return (
 		<PageLayout styles={[styles.page]}>
 			<PageHeader type={props.type} />
 			<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
-				<ArtistFormProvider
-					value={{
-						get artistId() {
-							if (props.type == "edit") {
-								return props.artist.id
-							}
-						},
-						formStore: form,
-					}}
-				>
+				<ArtistFormProvider value={controller}>
 					<Form
 						of={form}
 						{...stylex.attrs(styles.form)}
 						onSubmit={handleSubmit}
+						onReset={(event) => {
+							event.preventDefault()
+							event.stopImmediatePropagation()
+							controller.reset()
+						}}
 					>
 						<div {...stylex.attrs(styles.fields)}>
 							<ArtistFormNameField />
@@ -169,9 +146,9 @@ export function EditArtistPage(props: Props): JSX.Element {
 
 							<ArtistFormLocalizedNames />
 
-							<ArtistFormAliasesField />
+							<ArtistFormAliasesField styles={styles.field} />
 
-							<ArtistFormTextAliases />
+							<ArtistFormTextAliases styles={styles.field} />
 
 							<ArtistFormDateFields />
 

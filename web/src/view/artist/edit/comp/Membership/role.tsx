@@ -1,6 +1,8 @@
 import {
+	getDeepErrors,
 	getInput,
 	insert,
+	move,
 	remove,
 	useField,
 	useFieldArray,
@@ -16,15 +18,14 @@ import { createMemo, createSignal, For, Suspense } from "solid-js"
 import type { JSX } from "solid-js"
 
 import { Combobox } from "~/component/atomic/Combobox"
+import { FormComp } from "~/component/atomic/form"
+import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { palette } from "~/style/color/palette.stylex"
 import { radius, px } from "~/style/tokens.stylex"
 
 import { useArtistForm } from "../../context"
 
 const styles = stylex.create({
-	nameField: {
-		gridRowStart: "2",
-	},
 	roleInput: {
 		display: "flex",
 		flexDirection: "row",
@@ -42,6 +43,8 @@ const badgeStyles = stylex.create({
 	role: {
 		display: "flex",
 		alignItems: "center",
+		maxWidth: "100%",
+		overflowWrap: "anywhere",
 		borderRadius: radius.sm,
 		borderWidth: 1,
 		borderStyle: "solid",
@@ -62,7 +65,11 @@ const badgeStyles = stylex.create({
 	},
 })
 
-function RoleBadge(props: { membershipIndex: number; index: number }) {
+function RoleBadge(props: {
+	membershipIndex: number
+	index: number
+	count: number
+}) {
 	const { t } = useLingui()
 	const { formStore } = useArtistForm()
 
@@ -79,6 +86,17 @@ function RoleBadge(props: { membershipIndex: number; index: number }) {
 	return (
 		<li {...stylex.attrs(badgeStyles.role)}>
 			<span {...stylex.attrs(badgeStyles.roleName)}>{field.input?.name}</span>
+			<ReorderButtons
+				index={props.index}
+				count={props.count}
+				onMove={(from, to) =>
+					move(formStore, {
+						path: ["data", "memberships", props.membershipIndex, "roles"],
+						from,
+						to,
+					})
+				}
+			/>
 			<button
 				type="button"
 				{...stylex.attrs(badgeStyles.removeIcon)}
@@ -141,7 +159,7 @@ export function MembershipRoleField(props: {
 	}
 
 	return (
-		<div {...stylex.attrs(styles.nameField)}>
+		<div>
 			<Suspense>
 				<Combobox.Root
 					options={options()}
@@ -171,6 +189,7 @@ export function MembershipRoleField(props: {
 									<RoleBadge
 										membershipIndex={props.membershipIndex}
 										index={index()}
+										count={roles.items.length}
 									/>
 								)}
 							</For>
@@ -191,6 +210,9 @@ export function MembershipRoleField(props: {
 					</Combobox.Portal>
 				</Combobox.Root>
 			</Suspense>
+			<For each={getDeepErrors(formStore, { path: roles.path })}>
+				{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
+			</For>
 		</div>
 	)
 }
