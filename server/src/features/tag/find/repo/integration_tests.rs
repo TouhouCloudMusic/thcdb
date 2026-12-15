@@ -23,6 +23,94 @@ use crate::infra::integration_test::test_connection;
 use crate::shared::http::PageQuery;
 
 #[tokio::test]
+async fn filtered_tags_are_paged_once_each_by_their_latest_correction()
+-> anyhow::Result<()> {
+    use entity::enums::{
+        CorrectionStatus, CorrectionType, EntityType, TagType,
+    };
+    use entity::{correction, tag};
+    use sea_orm::Order::{Asc, Desc};
+
+    use crate::features::correction::order_by_latest_correction;
+    use crate::infra::database::utils::find_many_page;
+    use crate::shared::http::CorrectionSortField::{CreatedAt, UpdatedAt};
+
+    let conn = test_connection().await?;
+    let tx = conn.begin().await?;
+    let edited = MockTag::named("edited").insert(&tx).await?.id;
+    let single = MockTag::named("single").insert(&tx).await?.id;
+    let pending = MockTag::named("pending").insert(&tx).await?.id;
+    let unrelated = MockTag::named("unrelated").insert(&tx).await?.id;
+    let mut other = MockTag::named("descriptor").into_active_model();
+    other.r#type = Set(TagType::Descriptor);
+    let descriptor = other.insert(&tx).await?.id;
+
+    let start = Utc::now().fixed_offset();
+    let time = |second| start + chrono::Duration::seconds(second);
+    for (kind, id, created, handled) in [
+        (EntityType::Tag, edited, 1, Some(2)),
+        (EntityType::Tag, edited, 5, Some(6)),
+        (EntityType::Tag, single, 5, Some(5)),
+        (EntityType::Tag, pending, 2, Some(3)),
+        (EntityType::Tag, pending, 4, None),
+        (EntityType::Tag, descriptor, 7, Some(8)),
+        (EntityType::Event, unrelated, 9, Some(10)),
+    ] {
+        let status = if handled.is_some() {
+            CorrectionStatus::Approved
+        } else {
+            CorrectionStatus::Pending
+        };
+        correction::Entity::insert(correction::ActiveModel {
+            status: Set(status),
+            r#type: Set(CorrectionType::Update),
+            entity_type: Set(kind),
+            entity_id: Set(id),
+            created_at: Set(time(created)),
+            handled_at: Set(handled.map(time)),
+            ..Default::default()
+        })
+        .exec(&tx)
+        .await?;
+    }
+
+    let ids = [edited, single, pending, unrelated, descriptor];
+    for (field, direction, number, expected) in [
+        (CreatedAt, Desc, 1, vec![edited, single]),
+        (CreatedAt, Asc, 1, vec![pending, edited]),
+        (UpdatedAt, Desc, 1, vec![pending, edited]),
+        (UpdatedAt, Asc, 2, vec![pending]),
+    ] {
+        let select = order_by_latest_correction(
+            tag_repo::list_select(Some(&ids), Some(vec![TagType::Genre])),
+            tag::Column::Id,
+            EntityType::Tag,
+            field,
+            direction,
+        );
+        let pagination =
+            serde_json::from_value(json!({ "page": number, "limit": 2 }))?;
+        let page = find_many_page(
+            &tx,
+            select,
+            pagination,
+            tag::Column::Id,
+            |select| async {
+                tag_repo::load_list(select, &tx).await.map_err(Into::into)
+            },
+        )
+        .await?;
+
+        assert_eq!(page.total_items, 3);
+        assert_eq!(page.total_pages, 2);
+        let actual: Vec<_> = page.items.iter().map(|tag| tag.id).collect();
+        assert_eq!(actual, expected);
+    }
+    tx.rollback().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn releases_with_at_least_one_positive_vote_are_returned()
 -> anyhow::Result<()> {
     let conn = test_connection().await?;

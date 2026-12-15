@@ -68,19 +68,14 @@ async fn compare_corrections(
         .db_context("find right correction revision for comparison")?
         .ok_or(ReadError::NotFound("Correction revision not found"))?;
 
-    let left_snapshot = correction_diff::snapshot_for_history(
-        &repo.conn,
-        left.entity_type,
-        left_revision.entity_history_id,
-    )
-    .await?;
-
-    let right_snapshot = correction_diff::snapshot_for_history(
-        &repo.conn,
-        right.entity_type,
-        right_revision.entity_history_id,
-    )
-    .await?;
+    let (left_snapshot, right_snapshot) =
+        correction_diff::snapshots_for_history(
+            &repo.conn,
+            left.entity_type,
+            Some(left_revision.entity_history_id),
+            right_revision.entity_history_id,
+        )
+        .await?;
 
     let changes =
         correction_diff::diff_snapshots(&left_snapshot, &right_snapshot);

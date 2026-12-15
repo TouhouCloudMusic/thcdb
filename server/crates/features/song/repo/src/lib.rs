@@ -11,7 +11,7 @@ use entity::{
 };
 use futures_util::try_join;
 pub use history::{
-    PendingSongHistory, load_history_snapshot, load_pending_history,
+    PendingSongHistory, load_history_snapshots, load_pending_history,
 };
 use infra_db::DatabaseTransaction;
 use infra_db::error::{BrokenEntityReference, DatabaseError};

@@ -136,6 +136,59 @@ async fn insert_release_with_discs(
 }
 
 #[tokio::test]
+async fn a_song_keeps_its_artists_and_credits_separate_when_an_artist_is_also_credited()
+-> Result<()> {
+    use entity::credit_role;
+
+    let conn = test_connection().await?;
+    let song = MockSong::titled("original song").insert(&conn).await?;
+    let singer = MockArtist::named("vocalist").insert(&conn).await?;
+    let composer = MockArtist::named("songwriter").insert(&conn).await?;
+    let role_id = credit_role::Entity::insert(credit_role::ActiveModel {
+        name: Set("Composition".to_owned()),
+        short_description: Set(String::new()),
+        description: Set(String::new()),
+        ..Default::default()
+    })
+    .exec(&conn)
+    .await?
+    .last_insert_id;
+    song_artist::Entity::insert(song_artist::ActiveModel {
+        song_id: Set(song.id),
+        artist_id: Set(singer.id),
+    })
+    .exec(&conn)
+    .await?;
+    song_credit::Entity::insert_many(
+        [(singer.id, None), (composer.id, Some(role_id))].map(
+            |(artist_id, role_id)| song_credit::ActiveModel {
+                id: NotSet,
+                song_id: Set(song.id),
+                artist_id: Set(artist_id),
+                role_id: Set(role_id),
+            },
+        ),
+    )
+    .exec(&conn)
+    .await?;
+
+    let loaded = find_by_id(&SeaOrmRepository::new(conn), song.id)
+        .await?
+        .context("song exists")?;
+    assert_eq!(loaded.artists.len(), 1);
+    assert_eq!(loaded.artists[0].id, singer.id);
+    let credits = loaded
+        .credits
+        .into_iter()
+        .map(|credit| (credit.artist.id, credit.role.map(|role| role.id)))
+        .collect::<Vec<_>>();
+    assert_eq!(credits.len(), 2);
+    assert!(credits.contains(&(singer.id, None)));
+    assert!(credits.contains(&(composer.id, Some(role_id))));
+    Ok(())
+}
+
+#[tokio::test]
 async fn reading_either_song_returns_its_relation_direction_and_the_other_songs_summary()
 -> Result<()> {
     let conn = test_connection().await?;
@@ -173,7 +226,15 @@ async fn reading_either_song_returns_its_relation_direction_and_the_other_songs_
         &[
             &[(unrelated_song.id, "A1")],
             &[(derived.id, "B1"), (derived.id, "B2")],
+            &[(derived.id, "C1")],
         ],
+    )
+    .await?;
+    let second_release_id = insert_release_with_discs(
+        &conn,
+        "second relation release",
+        None,
+        &[&[(derived.id, "A1")]],
     )
     .await?;
     let repo = SeaOrmRepository::new(conn);
@@ -203,19 +264,33 @@ async fn reading_either_song_returns_its_relation_direction_and_the_other_songs_
         .release
         .as_ref()
         .context("related song has a release")?;
-    assert_eq!(related_release.id, first_release_id);
-    let track_positions = related_release
-        .track_positions
-        .iter()
-        .map(|position| {
-            (position.disc_number, position.track_number.as_deref())
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(track_positions, [(2, Some("B1")), (2, Some("B2"))]);
-
     let loaded_derived = find_by_id(&repo, derived.id)
         .await?
         .context("derived song exists")?;
+    assert_eq!(loaded_derived.releases.len(), 2);
+    for release in [related_release, &loaded_derived.releases[0]] {
+        assert_eq!(release.id, first_release_id);
+        let track_positions = release
+            .track_positions
+            .iter()
+            .map(|position| {
+                (position.disc_number, position.track_number.as_deref())
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            track_positions,
+            [(2, Some("B1")), (2, Some("B2")), (3, Some("C1"))]
+        );
+    }
+    let second_release = &loaded_derived.releases[1];
+    assert_eq!(second_release.id, second_release_id);
+    assert_eq!(second_release.track_positions.len(), 1);
+    assert_eq!(second_release.track_positions[0].disc_number, 1);
+    assert_eq!(
+        second_release.track_positions[0].track_number.as_deref(),
+        Some("A1")
+    );
+
     assert_eq!(loaded_derived.relations.len(), 1);
     let derived_relation = &loaded_derived.relations[0];
     assert_eq!(derived_relation.song.id, source.id);
@@ -446,10 +521,17 @@ async fn reading_a_pending_correction_keeps_cleared_song_collections_empty()
 async fn only_a_pending_correction_for_the_requested_song_returns_a_snapshot()
 -> Result<()> {
     let conn = test_connection().await?;
-    let song = MockSong::titled("correction target").insert(&conn).await?;
     let other_song = MockSong::titled("other correction target")
         .insert(&conn)
         .await?;
+    // The pending artist correction below needs the same ID as this song.
+    // Keep it outside the positive IDs allocated by concurrent artist tests.
+    let song = entity::song::Entity::insert(entity::song::ActiveModel {
+        id: Set(-other_song.id),
+        ..MockSong::titled("correction target").into_active_model()
+    })
+    .exec_with_returning(&conn)
+    .await?;
     let author = MockUser::with_label("correction validation author")
         .insert(&conn)
         .await?;

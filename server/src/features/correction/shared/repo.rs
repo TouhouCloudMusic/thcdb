@@ -9,7 +9,7 @@ use sea_orm::{
     ColumnTrait, ConnectionTrait, DbErr, EntityTrait, JoinType, QueryFilter,
     QuerySelect, RelationTrait,
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 use user_core::UserSummary;
 
 use crate::features::correction::CorrectionDiffEntry;
@@ -101,39 +101,62 @@ pub async fn find_entity_name(
 }
 
 #[infra_db::observe("correction.snapshot_for_history")]
-pub async fn snapshot_for_history(
+pub async fn snapshots_for_history(
     db: &impl ConnectionTrait,
     entity_type: EntityType,
-    history_id: i32,
-) -> Result<Value, DatabaseError> {
-    let snapshot = match entity_type {
-        EntityType::Artist => {
-            artist_repo::load_history_snapshot(db, history_id).await
+    base_history_id: Option<i32>,
+    target_history_id: i32,
+) -> Result<(Value, Value), DatabaseError> {
+    let (base, target) = match entity_type {
+        EntityType::Release => release_repo::load_history_snapshots(
+            db,
+            base_history_id,
+            target_history_id,
+        )
+        .await
+        .db_context("load correction history snapshot")?,
+        EntityType::Song => song_repo::load_history_snapshots(
+            db,
+            base_history_id,
+            target_history_id,
+        )
+        .await
+        .db_context("load correction history snapshot")?,
+        _ => {
+            let load = async |id| {
+                match entity_type {
+                    EntityType::Artist => {
+                        artist_repo::load_history_snapshot(db, id).await
+                    }
+                    EntityType::Label => {
+                        label_repo::load_history_snapshot(db, id).await
+                    }
+                    EntityType::Tag => {
+                        tag_repo::load_history_snapshot(db, id).await
+                    }
+                    EntityType::Event => {
+                        event_repo::load_history_snapshot(db, id).await
+                    }
+                    EntityType::SongLyrics => {
+                        song_lyrics_repo::load_history_snapshot(db, id).await
+                    }
+                    EntityType::CreditRole => {
+                        credit_role_repo::load_history_snapshot(db, id).await
+                    }
+                    EntityType::Release | EntityType::Song => {
+                        unreachable!("these snapshots are loaded in batches")
+                    }
+                }
+                .db_context("load correction history snapshot")
+            };
+            let base = match base_history_id {
+                Some(id) => Some(load(id).await?),
+                None => None,
+            };
+            (base, load(target_history_id).await?)
         }
-        EntityType::Label => {
-            label_repo::load_history_snapshot(db, history_id).await
-        }
-        EntityType::Release => {
-            release_repo::load_history_snapshot(db, history_id).await
-        }
-        EntityType::Song => {
-            song_repo::load_history_snapshot(db, history_id).await
-        }
-        EntityType::Tag => {
-            tag_repo::load_history_snapshot(db, history_id).await
-        }
-        EntityType::Event => {
-            event_repo::load_history_snapshot(db, history_id).await
-        }
-        EntityType::SongLyrics => {
-            song_lyrics_repo::load_history_snapshot(db, history_id).await
-        }
-        EntityType::CreditRole => {
-            credit_role_repo::load_history_snapshot(db, history_id).await
-        }
-    }
-    .db_context("load correction history snapshot")?;
-    Ok(snapshot)
+    };
+    Ok((base.unwrap_or_else(|| Value::Object(Map::new())), target))
 }
 
 pub fn diff_snapshots(
@@ -228,7 +251,7 @@ mod tests {
     use entity::{
         credit_role, label, release_catalog_number_history,
         release_credit_history, release_disc_history, release_history,
-        release_track_history,
+        release_track_history, song_artist_history, song_history,
     };
     use googletest::assert_that;
     use googletest::matchers::{elements_are, pat};
@@ -237,9 +260,97 @@ mod tests {
     use sea_orm::{ConnectionTrait, EntityTrait};
     use serde_json::{Value, json};
 
-    use super::{CorrectionDiffEntry, diff_snapshots, snapshot_for_history};
+    use super::{CorrectionDiffEntry, diff_snapshots, snapshots_for_history};
     use crate::infra::integration_test::fixture::{MockArtist, MockSong};
     use crate::infra::integration_test::test_connection;
+
+    #[tokio::test]
+    async fn credit_role_comparisons_use_the_requested_base_or_an_empty_object()
+    -> anyhow::Result<()> {
+        use entity::credit_role_history;
+
+        let conn = test_connection().await?;
+        let tx = conn.begin().await?;
+        let insert = |name: &str| {
+            credit_role_history::Entity::insert(
+                credit_role_history::ActiveModel {
+                    name: Set(name.to_owned()),
+                    short_description: Set(String::new()),
+                    description: Set(String::new()),
+                    ..Default::default()
+                },
+            )
+            .exec(&tx)
+        };
+        let old = insert("Old").await?.last_insert_id;
+        let new = insert("New").await?.last_insert_id;
+        let (empty, original) =
+            snapshots_for_history(&tx, EntityType::CreditRole, None, old)
+                .await?;
+        let (base, target) =
+            snapshots_for_history(&tx, EntityType::CreditRole, Some(old), new)
+                .await?;
+        assert_eq!(empty, json!({}));
+        assert_eq!(base, original);
+        assert_eq!(base["name"], "Old");
+        assert_eq!(target["name"], "New");
+        tx.rollback().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn song_snapshots_match_the_requested_base_and_target_versions()
+    -> anyhow::Result<()> {
+        let conn = test_connection().await?;
+        let tx = conn.begin().await?;
+        let insert_history = |title: &str| {
+            song_history::Entity::insert(song_history::ActiveModel {
+                id: NotSet,
+                title: Set(title.to_owned()),
+            })
+            .exec(&tx)
+        };
+        let older_id = insert_history("Older").await?.last_insert_id;
+        let newer_id = insert_history("Newer").await?.last_insert_id;
+        let artist = MockArtist::named("New artist").insert(&tx).await?;
+        song_artist_history::Entity::insert(song_artist_history::ActiveModel {
+            history_id: Set(newer_id),
+            artist_id: Set(artist.id),
+        })
+        .exec(&tx)
+        .await?;
+
+        let older = json!({
+            "title": "Older",
+            "artists": [],
+            "credits": [],
+            "localized_titles": [],
+            "languages": [],
+            "links": [],
+            "relations": [],
+        });
+        let mut newer = older.clone();
+        newer["title"] = json!("Newer");
+        newer["artists"] = json!([artist.id]);
+
+        for (base_id, target_id, expected_base, expected_target) in [
+            (Some(newer_id), older_id, &newer, &older),
+            (Some(newer_id), newer_id, &newer, &newer),
+            (None, newer_id, &json!({}), &newer),
+        ] {
+            let (base, target) = snapshots_for_history(
+                &tx,
+                EntityType::Song,
+                base_id,
+                target_id,
+            )
+            .await?;
+            assert_eq!((&base, &target), (expected_base, expected_target));
+        }
+
+        tx.rollback().await?;
+        Ok(())
+    }
 
     async fn insert_release_history(
         conn: &impl ConnectionTrait,
@@ -325,12 +436,13 @@ mod tests {
             .await?;
         }
 
-        let before =
-            snapshot_for_history(&tx, EntityType::Release, before_history_id)
-                .await?;
-        let after =
-            snapshot_for_history(&tx, EntityType::Release, after_history_id)
-                .await?;
+        let (before, after) = snapshots_for_history(
+            &tx,
+            EntityType::Release,
+            Some(before_history_id),
+            after_history_id,
+        )
+        .await?;
         let diff = diff_snapshots(&before, &after);
 
         assert_that!(
@@ -400,12 +512,13 @@ mod tests {
         .exec(&conn)
         .await?;
 
-        let before =
-            snapshot_for_history(&conn, EntityType::Release, before_history_id)
-                .await?;
-        let after =
-            snapshot_for_history(&conn, EntityType::Release, after_history_id)
-                .await?;
+        let (before, after) = snapshots_for_history(
+            &conn,
+            EntityType::Release,
+            Some(before_history_id),
+            after_history_id,
+        )
+        .await?;
         let diff = diff_snapshots(&before, &after);
 
         assert_eq!(diff.len(), 1);

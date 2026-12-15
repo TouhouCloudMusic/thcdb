@@ -12,35 +12,45 @@ use sea_orm::{
 };
 use serde_json::{Value, json};
 
-fn select_artists(history_id: i32) -> Select<song_artist_history::Entity> {
+fn select_artists(
+    history_ids: impl IntoIterator<Item = i32>,
+) -> Select<song_artist_history::Entity> {
     song_artist_history::Entity::find()
-        .filter(song_artist_history::Column::HistoryId.eq(history_id))
+        .filter(song_artist_history::Column::HistoryId.is_in(history_ids))
         .order_by_asc(song_artist_history::Column::ArtistId)
 }
 
-fn select_credits(history_id: i32) -> Select<song_credit_history::Entity> {
+fn select_credits(
+    history_ids: impl IntoIterator<Item = i32>,
+) -> Select<song_credit_history::Entity> {
     song_credit_history::Entity::find()
-        .filter(song_credit_history::Column::HistoryId.eq(history_id))
+        .filter(song_credit_history::Column::HistoryId.is_in(history_ids))
         .order_by_asc(song_credit_history::Column::Id)
 }
 
 fn select_localized_titles(
-    history_id: i32,
+    history_ids: impl IntoIterator<Item = i32>,
 ) -> Select<song_localized_title_history::Entity> {
     song_localized_title_history::Entity::find()
-        .filter(song_localized_title_history::Column::HistoryId.eq(history_id))
+        .filter(
+            song_localized_title_history::Column::HistoryId.is_in(history_ids),
+        )
         .order_by_asc(song_localized_title_history::Column::Id)
 }
 
-fn select_languages(history_id: i32) -> Select<song_language_history::Entity> {
+fn select_languages(
+    history_ids: impl IntoIterator<Item = i32>,
+) -> Select<song_language_history::Entity> {
     song_language_history::Entity::find()
-        .filter(song_language_history::Column::HistoryId.eq(history_id))
+        .filter(song_language_history::Column::HistoryId.is_in(history_ids))
         .order_by_asc(song_language_history::Column::LanguageId)
 }
 
-fn select_relations(history_id: i32) -> Select<song_relation_history::Entity> {
+fn select_relations(
+    history_ids: impl IntoIterator<Item = i32>,
+) -> Select<song_relation_history::Entity> {
     song_relation_history::Entity::find()
-        .filter(song_relation_history::Column::HistoryId.eq(history_id))
+        .filter(song_relation_history::Column::HistoryId.is_in(history_ids))
         .order_by_asc(song_relation_history::Column::SourceId)
         .order_by_asc(song_relation_history::Column::DerivedId)
         .order_by_asc(song_relation_history::Column::RelationType)
@@ -52,83 +62,100 @@ fn select_links(history_id: i32) -> Select<song_link_history::Entity> {
 }
 
 #[fastrace::trace(name = "correction.snapshot_song")]
-pub async fn load_history_snapshot(
+pub async fn load_history_snapshots(
     db: &impl ConnectionTrait,
-    history_id: i32,
-) -> Result<Value, DbErr> {
-    let history = song_history::Entity::find_by_id(history_id)
-        .one(db)
-        .await?
-        .ok_or_else(|| DbErr::Custom("Song history not found".to_string()))?;
-
-    let artists = select_artists(history_id)
+    base_history_id: Option<i32>,
+    target_history_id: i32,
+) -> Result<(Option<Value>, Value), DbErr> {
+    let history_ids = base_history_id.into_iter().chain([target_history_id]);
+    let histories = song_history::Entity::find()
+        .filter(song_history::Column::Id.is_in(history_ids.clone()))
         .all(db)
-        .await?
-        .into_iter()
-        .map(|model| model.artist_id)
-        .collect::<Vec<_>>();
+        .await?;
+    let artists = select_artists(history_ids.clone()).all(db).await?;
+    let credits = select_credits(history_ids.clone()).all(db).await?;
+    let localized_titles =
+        select_localized_titles(history_ids.clone()).all(db).await?;
+    let language_ids = select_languages(history_ids.clone()).all(db).await?;
+    let relations = select_relations(history_ids).all(db).await?;
 
-    let credits = select_credits(history_id)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|model| {
-            json!({
-                "artist_id": model.artist_id,
-                "role_id": model.role_id,
+    let snapshot = async |history_id: i32| -> Result<Value, DbErr> {
+        let history = histories
+            .iter()
+            .find(|history| history.id == history_id)
+            .ok_or_else(|| {
+                DbErr::Custom("Song history not found".to_string())
+            })?;
+        let artists = artists
+            .iter()
+            .filter(|model| model.history_id == history_id)
+            .map(|model| model.artist_id)
+            .collect::<Vec<_>>();
+
+        let credits = credits
+            .iter()
+            .filter(|model| model.history_id == history_id)
+            .map(|model| {
+                json!({
+                    "artist_id": model.artist_id,
+                    "role_id": model.role_id,
+                })
             })
-        })
-        .collect::<Vec<_>>();
+            .collect::<Vec<_>>();
 
-    let localized_titles = select_localized_titles(history_id)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|model| {
-            json!({
-                "language_id": model.language_id,
-                "title": model.title,
+        let localized_titles = localized_titles
+            .iter()
+            .filter(|model| model.history_id == history_id)
+            .map(|model| {
+                json!({
+                    "language_id": model.language_id,
+                    "title": model.title,
+                })
             })
-        })
-        .collect::<Vec<_>>();
+            .collect::<Vec<_>>();
 
-    let language_ids = select_languages(history_id)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|model| model.language_id)
-        .collect::<Vec<_>>();
+        let language_ids = language_ids
+            .iter()
+            .filter(|model| model.history_id == history_id)
+            .map(|model| model.language_id)
+            .collect::<Vec<_>>();
 
-    let relations = select_relations(history_id)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|model| {
-            json!({
-                "source_id": model.source_id,
-                "derived_id": model.derived_id,
-                "relation_type": model.relation_type,
-                "description": model.description,
+        let relations = relations
+            .iter()
+            .filter(|model| model.history_id == history_id)
+            .map(|model| {
+                json!({
+                    "source_id": model.source_id,
+                    "derived_id": model.derived_id,
+                    "relation_type": model.relation_type,
+                    "description": model.description,
+                })
             })
-        })
-        .collect::<Vec<_>>();
+            .collect::<Vec<_>>();
 
-    let links = select_links(history_id)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|model| model.url)
-        .collect::<Vec<_>>();
+        let links = select_links(history_id)
+            .all(db)
+            .await?
+            .into_iter()
+            .map(|model| model.url)
+            .collect::<Vec<_>>();
 
-    Ok(json!({
-        "title": history.title,
-        "artists": artists,
-        "credits": credits,
-        "localized_titles": localized_titles,
-        "languages": language_ids,
-        "links": links,
-        "relations": relations,
-    }))
+        Ok(json!({
+            "title": history.title,
+            "artists": artists,
+            "credits": credits,
+            "localized_titles": localized_titles,
+            "languages": language_ids,
+            "links": links,
+            "relations": relations,
+        }))
+    };
+
+    let base = match base_history_id {
+        Some(id) => Some(snapshot(id).await?),
+        None => None,
+    };
+    Ok((base, snapshot(target_history_id).await?))
 }
 
 pub struct PendingSongHistory {
@@ -157,11 +184,11 @@ pub async fn load_pending_history(
     // Convert synchronously to avoid retaining Select::all wrappers in each branch.
     let (artists, credits, languages, localized_titles, relations, links) =
         tokio::try_join!(
-            select_artists(history.id).into_model().all(db),
-            select_credits(history.id).into_model().all(db),
-            select_languages(history.id).into_model().all(db),
-            select_localized_titles(history.id).into_model().all(db),
-            select_relations(history.id).into_model().all(db),
+            select_artists([history.id]).into_model().all(db),
+            select_credits([history.id]).into_model().all(db),
+            select_languages([history.id]).into_model().all(db),
+            select_localized_titles([history.id]).into_model().all(db),
+            select_relations([history.id]).into_model().all(db),
             select_links(history.id)
                 .order_by_asc(song_link_history::Column::Id)
                 .into_model()

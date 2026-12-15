@@ -49,6 +49,7 @@ pub fn select(
     select
 }
 
+#[fastrace::trace(name = "artist.load_list")]
 pub async fn load(
     select: Select<artist::Entity>,
     db: &impl ConnectionTrait,

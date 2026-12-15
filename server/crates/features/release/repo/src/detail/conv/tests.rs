@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use domain::shared::{Language, LocalizedTitle, SimpleLabel};
-use entity::sea_orm_active_enums::{ArtistType, DatePrecision};
+use entity::sea_orm_active_enums::DatePrecision;
 use entity::{
-    artist, credit_role, label as label_entity, release_catalog_number,
-    release_credit, release_localized_title,
+    credit_role, label as label_entity, release_catalog_number, release_credit,
+    release_localized_title,
 };
 
 use super::{conv_catalog_numbers, conv_credits, conv_localized_titles};
@@ -132,30 +132,22 @@ fn credits_match_artists_and_roles_by_id_and_preserve_track_scope() {
             on: Some(vec![]),
         },
     ];
-    let artist_one = artist::Model {
-        id: 1,
-        name: "Artist 1".to_string(),
-        artist_type: ArtistType::Solo,
-        text_alias: None,
-        start_date: None,
-        start_date_precision: None,
-        end_date: None,
-        end_date_precision: None,
-        current_location_country: None,
-        current_location_province: None,
-        current_location_city: None,
-        start_location_country: None,
-        start_location_province: None,
-        start_location_city: None,
-    };
-    let credit_artists = vec![
-        artist::Model {
-            id: 2,
-            name: "Artist 2".to_string(),
-            ..artist_one.clone()
-        },
-        artist_one,
-    ];
+    let credit_artists = HashMap::from([
+        (
+            2,
+            ReleaseArtist {
+                id: 2,
+                name: "Artist 2".to_string(),
+            },
+        ),
+        (
+            1,
+            ReleaseArtist {
+                id: 1,
+                name: "Artist 1".to_string(),
+            },
+        ),
+    ]);
     let credit_roles = vec![
         credit_role::Model {
             id: 20,

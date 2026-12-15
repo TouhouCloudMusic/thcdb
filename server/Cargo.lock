@@ -6126,7 +6126,6 @@ dependencies = [
 name = "thcdb-feature-event-repo"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "chrono",
  "entity",
  "garde",
@@ -6138,8 +6137,6 @@ dependencies = [
  "serde_with",
  "thcdb-domain",
  "thcdb-infra-db",
- "thcdb-infra-testing",
- "tokio",
  "utoipa",
 ]
 

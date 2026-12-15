@@ -4,17 +4,16 @@ mod releases;
 
 pub use credits::{SongCredit, load_artist_credit_references};
 use entity::{
-    artist, release, release_track, song, song_artist, song_credit,
-    song_language, song_link, song_localized_title, song_lyrics,
+    song, song_artist, song_credit, song_language, song_link,
+    song_localized_title, song_lyrics,
 };
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use itertools::izip;
 pub use relations::{
     SongRelation, load_snapshot_relations, load_song_relations,
 };
-pub use releases::{
-    SongRelease, load_release_cover_art_urls, load_release_track_positions,
-};
+pub use releases::SongRelease;
+use releases::load_song_releases;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, LoaderTrait, PaginatorTrait,
     QueryFilter, QueryOrder, QuerySelect, QueryTrait, Select,
@@ -67,11 +66,11 @@ pub fn select_by_keyword(keyword: &str) -> Select<song::Entity> {
 
 pub struct SongDetailRows {
     pub song: song::Model,
-    pub artists: Vec<artist::Model>,
+    pub artists: Vec<song_artist::Model>,
     pub credits: Vec<song_credit::Model>,
     pub languages: Vec<song_language::Model>,
     pub localized_titles: Vec<song_localized_title::Model>,
-    pub releases: Vec<release::Model>,
+    pub releases: Vec<SongRelease>,
     pub lyrics: Vec<song_lyrics::Model>,
     pub links: Vec<song_link::Model>,
 }
@@ -85,24 +84,21 @@ pub async fn load_detail_rows(
         return Ok(vec![]);
     }
 
+    let associations = async {
+        tokio::try_join!(
+            songs.load_many(song_artist::Entity, db),
+            songs.load_many(song_credit::Entity, db),
+            songs.load_many(song_language::Entity::find(), db),
+            songs.load_many(song_localized_title::Entity, db),
+            songs.load_many(song_lyrics::Entity, db),
+            songs.load_many(song_link::Entity, db),
+        )
+        .db_context("load song associations")
+    };
     let (
-        artists,
-        credits,
-        languages,
-        localized_titles,
-        releases,
-        lyrics,
-        links,
-    ) = tokio::try_join!(
-        songs.load_many_to_many(artist::Entity, song_artist::Entity, db),
-        songs.load_many(song_credit::Entity, db),
-        songs.load_many(song_language::Entity::find(), db),
-        songs.load_many(song_localized_title::Entity, db),
-        songs.load_many_to_many(release::Entity, release_track::Entity, db),
-        songs.load_many(song_lyrics::Entity, db),
-        songs.load_many(song_link::Entity, db),
-    )
-    .db_context("load song associations")?;
+        (artists, credits, languages, localized_titles, lyrics, links),
+        mut releases,
+    ) = tokio::try_join!(associations, load_song_releases(&songs, db))?;
 
     Ok(izip!(
         songs,
@@ -110,7 +106,6 @@ pub async fn load_detail_rows(
         credits,
         languages,
         localized_titles,
-        releases,
         lyrics,
         links,
     )
@@ -121,10 +116,10 @@ pub async fn load_detail_rows(
             credits,
             languages,
             localized_titles,
-            releases,
             lyrics,
             links,
         )| {
+            let releases = releases.remove(&song.id).unwrap_or_default();
             SongDetailRows {
                 song,
                 artists,

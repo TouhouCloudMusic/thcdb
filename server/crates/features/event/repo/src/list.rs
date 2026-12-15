@@ -1,11 +1,8 @@
-use chrono::NaiveDate;
 use domain::shared::{DateWithPrecision, Location};
 use entity::event;
 use entity::sea_orm_active_enums::DatePrecision;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
-use sea_orm::{
-    ColumnTrait, ConnectionTrait, DerivePartialModel, EntityTrait, QueryFilter,
-};
+use sea_orm::{ConnectionTrait, DerivePartialModel, Select};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -58,25 +55,10 @@ impl From<EventRow> for EventListItem {
 }
 
 #[infra_db::observe("event.find_list_items")]
-pub async fn find_list_items(
+pub async fn load_list(
+    select: Select<event::Entity>,
     db: &impl ConnectionTrait,
-    entity_ids: &[i32],
-    start_date_from: Option<NaiveDate>,
-    start_date_to: Option<NaiveDate>,
 ) -> Result<Vec<EventListItem>, DatabaseError> {
-    if entity_ids.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let mut select = event::Entity::find()
-        .filter(event::Column::Id.is_in(entity_ids.iter().copied()));
-    if let Some(start_date_from) = start_date_from {
-        select = select.filter(event::Column::StartDate.gte(start_date_from));
-    }
-    if let Some(start_date_to) = start_date_to {
-        select = select.filter(event::Column::StartDate.lte(start_date_to));
-    }
-
     let events = select
         .into_partial_model::<EventRow>()
         .all(db)
