@@ -11,7 +11,7 @@ use crate::constant::ADMIN_USERNAME;
 use crate::features::auth::UserRoleEnum;
 use crate::infra::authz::sync_permissions;
 use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
-use crate::shared::secret::hash;
+use crate::shared::secret::{hash, verify};
 
 pub(crate) async fn sync_startup_data(
     db: &DatabaseConnection,
@@ -29,9 +29,11 @@ pub(crate) async fn sync_startup_data(
 async fn upsert_admin_acc(db: &DatabaseConnection) {
     let admin_password = env::var("ADMIN_PASSWORD")
         .unwrap_or_else(|_| admin_password_fallback());
-    let password = hash(&admin_password)
-        .await
-        .expect("Failed to hash ADMIN_PASSWORD");
+    let password_hash = async {
+        hash(&admin_password)
+            .await
+            .expect("Failed to hash ADMIN_PASSWORD")
+    };
     let admin_email = env::var("ADMIN_EMAIL")
         .ok()
         .map(|v| v.trim().to_lowercase())
@@ -48,9 +50,19 @@ async fn upsert_admin_acc(db: &DatabaseConnection) {
 
         let admin_id = if let Some(admin_user) = admin_user {
             let mut update = user::Entity::update_many()
-                .col_expr(user::Column::Password, Expr::value(password.clone()))
                 .col_expr(user::Column::EmailVerified, Expr::value(true))
                 .filter(user::Column::Id.eq(admin_user.id));
+
+            let password_matches =
+                verify(admin_user.password, admin_password.as_bytes().to_vec())
+                    .await
+                    .expect("the stored admin password hash should be valid");
+            if !password_matches {
+                update = update.col_expr(
+                    user::Column::Password,
+                    Expr::value(password_hash.await),
+                );
+            }
 
             if let Some(admin_email) = &admin_email {
                 update = update.col_expr(
@@ -72,7 +84,7 @@ async fn upsert_admin_acc(db: &DatabaseConnection) {
                 name: Set(ADMIN_USERNAME.to_string()),
                 email: Set(admin_email),
                 email_verified: Set(true),
-                password: Set(password),
+                password: Set(password_hash.await),
                 avatar_id: Set(None),
                 profile_banner_id: Set(None),
                 last_login: Set(chrono::Local::now().into()),
