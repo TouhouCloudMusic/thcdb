@@ -18,7 +18,7 @@ use entity::{
     release_link_history, release_localized_title,
     release_localized_title_history,
 };
-pub use history::load_history_snapshot;
+pub use history::load_history_snapshots;
 use infra_db::DatabaseTransaction;
 use infra_db::error::{BrokenEntityReference, DatabaseError};
 pub use list::{ReleaseListItem, load_list, load_list_with_match};

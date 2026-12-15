@@ -9,7 +9,7 @@ use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{
     ActiveEnum, ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
     IntoActiveModel, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
-    QueryTrait,
+    QueryTrait, Select,
 };
 use sea_query::{Expr, OnConflict, Query, all};
 
@@ -20,6 +20,33 @@ use crate::features::correction::{
 use crate::features::user::User;
 use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
 use crate::shared::http::CorrectionSortField;
+
+pub(crate) fn order_by_latest_correction<E: EntityTrait>(
+    mut select: Select<E>,
+    id: E::Column,
+    entity_type: EntityType,
+    sort_field: CorrectionSortField,
+    sort_direction: sea_orm::Order,
+) -> Select<E> {
+    QueryTrait::query(&mut select).inner_join(
+        Entity,
+        id.into_expr().equals(Column::EntityId.as_column_ref()),
+    );
+    let latest = match sort_field {
+        CorrectionSortField::CreatedAt => Column::CreatedAt.max(),
+        // PostgreSQL treats NULL as greater than any timestamp, but MAX ignores it.
+        // Keep the sort key NULL if any correction is still unhandled.
+        CorrectionSortField::UpdatedAt => Expr::case(
+            Column::HandledAt.count().eq(Column::Id.count()),
+            Column::HandledAt.max(),
+        )
+        .into(),
+    };
+    select
+        .filter(Column::EntityType.eq(entity_type))
+        .group_by(id)
+        .order_by(latest, sort_direction)
+}
 
 #[infra_db::observe("correction.find_sorted_entity_ids")]
 pub(crate) async fn correction_sorted_entity_ids(

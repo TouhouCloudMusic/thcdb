@@ -101,6 +101,7 @@ async fn assemble_list<M>(
         .collect())
 }
 
+#[fastrace::trace(name = "release.load_list")]
 pub async fn load_list(
     select: Select<release::Entity>,
     db: &impl ConnectionTrait,

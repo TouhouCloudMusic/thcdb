@@ -252,6 +252,16 @@ fn assert_lookup_trace(
     assert!(queries.iter().all(|record| {
         record.parent_id == repo.span_id || record.parent_id == helper.span_id
     }));
+    for query in queries {
+        assert_eq!(
+            query
+                .properties
+                .iter()
+                .filter(|(key, _)| key == "db.driver.duration_us")
+                .count(),
+            1
+        );
+    }
     Ok(())
 }
 

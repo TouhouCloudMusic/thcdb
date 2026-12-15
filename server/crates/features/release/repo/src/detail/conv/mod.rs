@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use domain::credit_role::CreditRoleRef;
 use domain::shared::{
-    DateWithPrecision, Language, LocalizedTitle, SimpleEvent, SimpleLabel,
+    DateWithPrecision, Language, LocalizedTitle, SimpleLabel,
 };
 use entity::release;
 use itertools::Itertools;
@@ -36,7 +36,10 @@ pub(super) fn conv_to_domain_model(
             release_model.recording_date_end,
             release_model.recording_date_end_precision,
         ),
-        artists: conv_artists(&related.artists[index]),
+        artists: conv_artists(
+            related.artists[index].iter().map(|a| a.artist_id),
+            &related.artists_by_id,
+        ),
         catalog_nums: conv_catalog_numbers(
             &related.catalog_numbers[index],
             &related.labels,
@@ -54,27 +57,29 @@ pub(super) fn conv_to_domain_model(
             &related.tracks[index],
             &related.track_songs,
             &related.track_artists,
+            &related.artists_by_id,
         ),
         credits: conv_credits(
             &related.credits[index],
-            &related.credit_artists,
+            &related.artists_by_id,
             &related.credit_roles,
         ),
-        events: conv_events(&related.events[index]),
+        events: related.events[index]
+            .iter()
+            .filter_map(|event| related.events_by_id.get(&event.event_id))
+            .cloned()
+            .collect(),
         cover_art_url: related.cover_arts[index]
             .clone()
             .map(|image| image.object_key),
     }
 }
 
-fn conv_artists(artists: &[entity::artist::Model]) -> Vec<ReleaseArtist> {
-    artists
-        .iter()
-        .map(|artist| ReleaseArtist {
-            id: artist.id,
-            name: artist.name.clone(),
-        })
-        .collect()
+fn conv_artists(
+    ids: impl Iterator<Item = i32>,
+    artists: &HashMap<i32, ReleaseArtist>,
+) -> Vec<ReleaseArtist> {
+    ids.filter_map(|id| artists.get(&id)).cloned().collect()
 }
 
 fn conv_catalog_numbers(
@@ -124,16 +129,14 @@ fn conv_localized_titles(
 
 fn conv_credits(
     credits: &[entity::release_credit::Model],
-    credit_artists: &[entity::artist::Model],
+    artists_by_id: &HashMap<i32, ReleaseArtist>,
     credit_roles: &[entity::credit_role::Model],
 ) -> Vec<ReleaseCredit> {
     credits
         .iter()
         .map(|credit| {
-            let artist = credit_artists
-                .iter()
-                .find(|a| a.id == credit.artist_id)
-                .unwrap_or_else(|| {
+            let artist =
+                artists_by_id.get(&credit.artist_id).unwrap_or_else(|| {
                     panic!("Artist with id {} not found", credit.artist_id)
                 });
 
@@ -145,10 +148,7 @@ fn conv_credits(
                 });
 
             ReleaseCredit {
-                artist: ReleaseArtist {
-                    id: artist.id,
-                    name: artist.name.clone(),
-                },
+                artist: artist.clone(),
                 role: CreditRoleRef {
                     id: role.id,
                     name: role.name.clone(),
@@ -161,15 +161,15 @@ fn conv_credits(
 
 fn conv_tracks(
     tracks: &[entity::release_track::Model],
-    songs: &[entity::song::Model],
-    track_artists: &HashMap<i32, Vec<ReleaseArtist>>,
+    songs: &HashMap<i32, SongRef>,
+    track_artists: &HashMap<i32, Vec<i32>>,
+    artists_by_id: &HashMap<i32, ReleaseArtist>,
 ) -> Vec<ReleaseTrack> {
     tracks
         .iter()
         .map(|track| {
             let song = songs
-                .iter()
-                .find(|s| s.id == track.song_id)
+                .get(&track.song_id)
                 .expect("Song should exist for track");
 
             ReleaseTrack {
@@ -178,11 +178,11 @@ fn conv_tracks(
                 disc_id: track.disc_id,
                 display_title: track.display_title.clone(),
                 duration: track.duration,
-                song: SongRef {
-                    id: song.id,
-                    title: song.title.clone(),
-                },
-                artists: track_artists[&track.id].clone(),
+                song: song.clone(),
+                artists: conv_artists(
+                    track_artists.get(&track.id).into_iter().flatten().copied(),
+                    artists_by_id,
+                ),
             }
         })
         .collect()
@@ -195,16 +195,6 @@ fn conv_discs(discs: &[entity::release_disc::Model]) -> Vec<ReleaseDisc> {
         .map(|disc| ReleaseDisc {
             id: disc.id,
             name: disc.name.clone(),
-        })
-        .collect()
-}
-
-fn conv_events(events: &[entity::event::Model]) -> Vec<SimpleEvent> {
-    events
-        .iter()
-        .map(|e| SimpleEvent {
-            id: e.id,
-            name: e.name.clone(),
         })
         .collect()
 }

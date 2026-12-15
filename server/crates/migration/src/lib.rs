@@ -82,6 +82,7 @@ migrations![
     m20261126_000000_cascade_artist_membership_metadata,
     m20261127_000000_move_image_queue_targets,
     m20261211_000000_remove_image_queue_reverted,
+    m20261215_000000_add_release_disc_lookup_index,
 ];
 
 macro_rules! migration {

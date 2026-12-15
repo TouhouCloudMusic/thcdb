@@ -1,22 +1,17 @@
 use std::collections::HashMap;
 
-use domain::shared::{DateWithPrecision, Language};
+use domain::shared::Language;
 use entity::enums::EntityType;
 use entity::{song, song_lyrics};
 use infra_db::SeaOrmRepository;
-use itertools::Itertools;
-use libfp::FunctorExt;
 use rating_core::{RatingTarget, RatingTargetKind};
 use sea_orm::{ConnectionTrait, EntityTrait, Select};
 use song_lyrics_repo::SongLyrics;
 use song_repo::read::{
-    SongDetailRows, SongRelease, load_artist_credit_references,
-    load_detail_rows, load_release_cover_art_urls,
-    load_release_track_positions, load_snapshot_relations, load_song_relations,
-    select_by_keyword,
+    SongDetailRows, load_artist_credit_references, load_detail_rows,
+    load_snapshot_relations, load_song_relations, select_by_keyword,
 };
 use song_repo::{PendingSongHistory, load_pending_history};
-use tokio::try_join;
 
 use super::references::LanguageReferences;
 use crate::features::song::model::{Song, SongDetail};
@@ -62,31 +57,28 @@ async fn find_many_impl(
         return Ok(vec![]);
     }
 
-    let credit_keys = songs
+    let artist_ids = songs
+        .iter()
+        .flat_map(|song| {
+            song.artists
+                .iter()
+                .map(|artist| artist.artist_id)
+                .chain(song.credits.iter().map(|credit| credit.artist_id))
+        })
+        .collect();
+    let role_ids = songs
         .iter()
         .flat_map(|song| &song.credits)
-        .map(|credit| (credit.artist_id, credit.role_id))
-        .collect::<Vec<_>>();
+        .filter_map(|credit| credit.role_id)
+        .collect();
     let credit_references =
-        load_artist_credit_references(&credit_keys, db).await?;
+        load_artist_credit_references(artist_ids, role_ids, db).await?;
     let lang_cache = LANGUAGE_CACHE
         .get_or_init(db)
         .await
         .db_context("load language cache")?;
     let language_references =
         LanguageReferences::new(lang_cache.values().cloned());
-
-    let song_release_ids: Vec<_> = songs
-        .iter()
-        .flat_map(|song| song.releases.iter().map(|r| r.id))
-        .unique()
-        .collect();
-
-    let song_ids = songs.iter().map(|song| song.song.id).collect::<Vec<_>>();
-    let (release_cover_art_urls, mut track_positions) = try_join!(
-        load_release_cover_art_urls(&song_release_ids, db),
-        load_release_track_positions(&song_ids, &song_release_ids, db),
-    )?;
 
     Ok(songs
         .into_iter()
@@ -101,24 +93,10 @@ async fn find_many_impl(
                  lyrics,
                  links,
              }| {
-                let artists = artists.fmap_into();
-
-                let releases = releases
+                let artists = artists
                     .into_iter()
-                    .unique_by(|release| release.id)
-                    .map(|release| SongRelease {
-                        id: release.id,
-                        title: release.title,
-                        release_date: DateWithPrecision::from_option(
-                            release.release_date,
-                            release.release_date_precision,
-                        ),
-                        track_positions: track_positions
-                            .remove(&(song_model.id, release.id))
-                            .unwrap_or_default(),
-                        cover_art_url: release_cover_art_urls
-                            .get(&release.id)
-                            .cloned(),
+                    .filter_map(|artist| {
+                        credit_references.artist(artist.artist_id)
                     })
                     .collect();
 
@@ -180,17 +158,14 @@ async fn load_pending_song_snapshot_impl(
         links,
     } = load_pending_history(history_id, db).await?;
 
-    let mut credit_keys = artists
+    let artist_ids = artists
         .iter()
-        .map(|artist| (artist.artist_id, None))
-        .collect::<Vec<_>>();
-    credit_keys.extend(
-        credits
-            .iter()
-            .map(|credit| (credit.artist_id, credit.role_id)),
-    );
+        .map(|artist| artist.artist_id)
+        .chain(credits.iter().map(|credit| credit.artist_id))
+        .collect();
+    let role_ids = credits.iter().filter_map(|credit| credit.role_id).collect();
     let credit_references =
-        load_artist_credit_references(&credit_keys, db).await?;
+        load_artist_credit_references(artist_ids, role_ids, db).await?;
     let lang_cache = LANGUAGE_CACHE
         .get_or_init(db)
         .await

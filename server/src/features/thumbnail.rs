@@ -1,4 +1,3 @@
-use std::future::Future;
 use std::io::Cursor;
 use std::path::{Component, Path};
 use std::sync::Arc;
@@ -11,10 +10,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::typed_header::TypedHeader;
 use bytes::Bytes;
+use fastrace::local::LocalSpan;
 use futures_util::Stream;
 use headers::{ETag, HeaderMapExt, IfNoneMatch};
 use image::ImageFormat;
 use infra_error::ContextError;
+use infra_storage::FsStorage;
 use moka::future::Cache;
 use serde::Deserialize;
 use serde_repr::Deserialize_repr;
@@ -192,15 +193,39 @@ impl Default for ThumbnailCache {
 }
 
 impl ThumbnailCache {
-    async fn get_or_create<E>(
+    #[fastrace::trace(name = "image.thumbnail")]
+    async fn get_or_create(
         &self,
-        key: ThumbnailKey,
-        init: impl Future<Output = Result<Bytes, E>>,
-    ) -> Result<Bytes, Arc<E>>
-    where
-        E: Send + Sync + 'static,
-    {
-        self.0.try_get_with(key, init).await
+        key: &ThumbnailKey,
+        storage: &FsStorage,
+    ) -> Result<Bytes, Arc<ThumbnailError>> {
+        let max_edge_pixels = key.size.as_pixels();
+        LocalSpan::add_property(|| {
+            ("max_edge_pixels", max_edge_pixels.to_string())
+        });
+        let entry = self
+            .0
+            .entry_by_ref(key)
+            .or_try_insert_with(async {
+                let source = storage.read(&key.object_key).await?;
+                tokio::task::spawn_blocking(move || {
+                    create_thumbnail(&source, max_edge_pixels)
+                })
+                .await?
+                .map_err(ThumbnailError::from)
+            })
+            .await?;
+        LocalSpan::add_property(|| {
+            (
+                "cache",
+                if entry.is_fresh() {
+                    "generated"
+                } else {
+                    "reused"
+                },
+            )
+        });
+        Ok(entry.into_value())
     }
 }
 
@@ -235,29 +260,14 @@ pub(crate) async fn get_image(
     let if_none_match = if_none_match.map(|TypedHeader(value)| value);
 
     if let Some(size) = query.size {
-        let storage = state.image_storage.clone();
-        let source_key = object_key.clone();
+        let key = ThumbnailKey {
+            object_key,
+            size,
+            version: THUMBNAIL_VERSION,
+        };
         let bytes = state
             .thumbnail_cache
-            .get_or_create(
-                ThumbnailKey {
-                    object_key,
-                    size,
-                    version: THUMBNAIL_VERSION,
-                },
-                async move {
-                    let source = storage
-                        .read(source_key)
-                        .await
-                        .map_err(ThumbnailError::from)?;
-                    tokio::task::spawn_blocking(move || {
-                        create_thumbnail(&source, size.as_pixels())
-                    })
-                    .await
-                    .map_err(ThumbnailError::from)?
-                    .map_err(ThumbnailError::from)
-                },
-            )
+            .get_or_create(&key, &state.image_storage)
             .await?;
 
         let etag = strong_etag(blake3::hash(&bytes).to_hex())?;

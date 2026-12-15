@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use ::sea_orm::{ConnectOptions, Database};
+use fastrace::local::LocalSpan;
 
 mod connection;
 mod observation;
@@ -26,7 +27,16 @@ pub async fn get_connection(url: &str) -> DatabaseConnection {
         .min_connections(1)
         .to_owned();
 
-    Database::connect(opt).await.unwrap().into()
+    let mut conn = Database::connect(opt).await.unwrap();
+    conn.set_metric_callback(|info| {
+        LocalSpan::add_property(|| {
+            (
+                "db.driver.duration_us",
+                info.elapsed.as_micros().to_string(),
+            )
+        });
+    });
+    conn.into()
 }
 
 #[cfg(feature = "migrations")]

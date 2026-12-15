@@ -4,7 +4,6 @@ use std::time::SystemTime;
 
 use async_stream::try_stream;
 use futures_util::Stream;
-use tokio::io::AsyncReadExt;
 
 #[derive(Clone)]
 pub struct FsStorage {
@@ -87,20 +86,10 @@ impl FsStorage {
         .map_err(std::io::Error::other)?
     }
 
-    pub async fn read(
+    async fn regular_file_path(
         &self,
         path: impl AsRef<Path>,
-    ) -> Result<Vec<u8>, std::io::Error> {
-        let mut file = self.open(path).await?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).await?;
-        Ok(bytes)
-    }
-
-    pub async fn open(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<tokio::fs::File, std::io::Error> {
+    ) -> Result<PathBuf, std::io::Error> {
         let full_path = self.base_path.join(path.as_ref());
         let metadata = tokio::fs::symlink_metadata(&full_path).await?;
         if !metadata.file_type().is_file() {
@@ -110,6 +99,22 @@ impl FsStorage {
             ));
         }
 
+        Ok(full_path)
+    }
+
+    pub async fn read(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<Vec<u8>, std::io::Error> {
+        let full_path = self.regular_file_path(path).await?;
+        tokio::fs::read(full_path).await
+    }
+
+    pub async fn open(
+        &self,
+        path: impl AsRef<Path>,
+    ) -> Result<tokio::fs::File, std::io::Error> {
+        let full_path = self.regular_file_path(path).await?;
         tokio::fs::File::open(full_path).await
     }
 
@@ -323,6 +328,24 @@ mod test {
             std::fs::create_dir(&storage_path)?;
             Ok(super::FsStorage::new(storage_path)?)
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn reading_a_symlink_returns_not_found() -> anyhow::Result<()> {
+        let context = TestFsContext::new()?;
+        let storage = context.storage("storage")?;
+        std::fs::write(context.path("target"), b"contents")?;
+        std::os::unix::fs::symlink(
+            context.path("target"),
+            context.path("storage/link"),
+        )?;
+
+        let Err(error) = storage.read("link").await else {
+            anyhow::bail!("reading a symlink succeeded");
+        };
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+        Ok(())
     }
 
     mod delete {

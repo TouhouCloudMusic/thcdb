@@ -1,5 +1,6 @@
 use artist_repo::list::{self as artist_list, ArtistListItem};
 use domain::shared::PageResponse;
+use entity::enums::EntityType;
 use entity::{artist, release, song, tag};
 use infra_db::SeaOrmRepository;
 use release_repo::ReleaseListItem;
@@ -9,7 +10,7 @@ use tag_repo::TagListItem;
 use utoipa::ToSchema;
 
 use super::filter::TagEntitySort;
-use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
+use crate::infra::database::error::DatabaseError;
 use crate::infra::database::utils;
 
 #[cfg(all(test, feature = "integration-test"))]
@@ -94,21 +95,19 @@ pub(super) async fn find_by_filter(
     filter: super::TagFilter,
     pagination: crate::shared::http::PageQuery,
 ) -> Result<domain::shared::PageResponse<TagListItem>, DatabaseError> {
+    let mut select = tag_repo::list_select(None, filter.tag_types);
     if let (Some(sort_field), Some(sort_direction)) =
         (filter.sort_field, filter.sort_direction)
     {
-        let page = find_sorted_by_correction(
-            repo,
-            filter,
+        select = crate::features::correction::order_by_latest_correction(
+            select,
+            tag::Column::Id,
+            EntityType::Tag,
             sort_field,
-            sort_direction,
-            pagination,
-        )
-        .await?;
-        return Ok(page);
+            sort_direction.into(),
+        );
     }
 
-    let select = tag_repo::list_select(None, filter.tag_types);
     let page = utils::find_many_page(
         &repo.conn,
         select,
@@ -122,39 +121,4 @@ pub(super) async fn find_by_filter(
     )
     .await?;
     Ok(page)
-}
-
-#[infra_db::observe("tag.find_sorted_by_correction")]
-async fn find_sorted_by_correction(
-    repo: &SeaOrmRepository,
-    filter: super::TagFilter,
-    sort_field: crate::shared::http::CorrectionSortField,
-    sort_direction: crate::shared::http::SortDirection,
-    pagination: crate::shared::http::PageQuery,
-) -> Result<domain::shared::PageResponse<TagListItem>, DatabaseError> {
-    use entity::enums::EntityType;
-
-    let entity_ids = crate::features::correction::correction_sorted_entity_ids(
-        &repo.conn,
-        EntityType::Tag,
-        sort_field,
-        sort_direction.into(),
-    )
-    .await
-    .db_context("list correction-sorted tag ids")?;
-
-    if entity_ids.is_empty() {
-        return Ok(utils::page_from_items(vec![], &pagination));
-    }
-
-    let select = tag_repo::list_select(Some(&entity_ids), filter.tag_types);
-    let mut tags = tag_repo::load_list(select, &repo.conn).await?;
-
-    tags = crate::infra::database::utils::sort_by_id_list(
-        tags,
-        &entity_ids,
-        |tag| tag.id,
-    );
-
-    Ok(utils::page_from_items(tags, &pagination))
 }

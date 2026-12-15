@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use domain::credit_role::CreditRoleRef;
 use domain::shared::SimpleArtist;
@@ -53,31 +53,34 @@ impl ArtistCreditReferences {
 }
 
 pub async fn load_artist_credit_references(
-    credits: &[(i32, Option<i32>)],
+    artist_ids: HashSet<i32>,
+    role_ids: HashSet<i32>,
     db: &impl ConnectionTrait,
 ) -> Result<ArtistCreditReferences, DatabaseError> {
-    let artists = artist::Entity::find()
-        .filter(
-            artist::Column::Id
-                .is_in(credits.iter().map(|(artist_id, _)| *artist_id)),
-        )
-        .all(db)
-        .await
-        .db_context("load credit artists")?
-        .into_iter()
-        .map(|artist| (artist.id, artist.into()))
-        .collect();
-    let roles = credit_role::Entity::find()
-        .filter(
-            credit_role::Column::Id
-                .is_in(credits.iter().filter_map(|(_, role_id)| *role_id)),
-        )
-        .all(db)
-        .await
-        .db_context("load credit roles")?
-        .into_iter()
-        .map(|role| (role.id, role.into()))
-        .collect();
+    let artists = if artist_ids.is_empty() {
+        HashMap::new()
+    } else {
+        artist::Entity::find()
+            .filter(artist::Column::Id.is_in(artist_ids))
+            .all(db)
+            .await
+            .db_context("load credit artists")?
+            .into_iter()
+            .map(|artist| (artist.id, artist.into()))
+            .collect()
+    };
+    let roles = if role_ids.is_empty() {
+        HashMap::new()
+    } else {
+        credit_role::Entity::find()
+            .filter(credit_role::Column::Id.is_in(role_ids))
+            .all(db)
+            .await
+            .db_context("load credit roles")?
+            .into_iter()
+            .map(|role| (role.id, role.into()))
+            .collect()
+    };
 
     Ok(ArtistCreditReferences { artists, roles })
 }

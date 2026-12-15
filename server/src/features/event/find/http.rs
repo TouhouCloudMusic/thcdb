@@ -1,7 +1,9 @@
 use axum::extract::{Path, Query, State};
 use domain::shared::PageResponse;
 use entity::enums::EntityType;
+use entity::event;
 use event_repo::{Event, EventListItem};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Deserialize;
 use utoipa::IntoParams;
 use utoipa_axum::router::OpenApiRouter;
@@ -10,10 +12,13 @@ use utoipa_axum::routes;
 use super::filter::EventFilter;
 use crate::adapter::inbound::rest::state::{self, ArcAppState};
 use crate::adapter::inbound::rest::{AppRouter, data};
-use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
+use crate::infra::database::error::DatabaseError;
 use crate::infra::database::utils;
 use crate::shared::http::api_response::{Data, Error as ApiError};
 use crate::shared::http::{DEFAULT_CORRECTION_SORT, PageQuery};
+
+#[cfg(all(test, feature = "integration-test"))]
+mod integration_tests;
 
 const TAG: &str = "Event";
 
@@ -101,21 +106,31 @@ async fn explore_event(
         "incoming explore query"
     );
 
-    let entity_ids = crate::features::correction::correction_sorted_entity_ids(
-        &repo.conn,
+    let mut select = event::Entity::find();
+    if let Some(from) = filter.start_date_from {
+        select = select.filter(event::Column::StartDate.gte(from));
+    }
+    if let Some(to) = filter.start_date_to {
+        select = select.filter(event::Column::StartDate.lte(to));
+    }
+    let select = crate::features::correction::order_by_latest_correction(
+        select,
+        event::Column::Id,
         EntityType::Event,
         sort_field,
         sort_direction.into(),
-    )
-    .await
-    .db_context("list correction-sorted event ids")?;
-    let events = event_repo::find_list_items(
+    );
+    let page = utils::find_many_page(
         &repo.conn,
-        &entity_ids,
-        filter.start_date_from,
-        filter.start_date_to,
+        select,
+        pagination,
+        event::Column::Id,
+        |select| async {
+            event_repo::load_list(select, &repo.conn)
+                .await
+                .map_err(Into::into)
+        },
     )
     .await?;
-    let events = utils::sort_by_id_list(events, &entity_ids, |event| event.id);
-    Ok(Data::from(utils::page_from_items(events, &pagination)))
+    Ok(Data::from(page))
 }

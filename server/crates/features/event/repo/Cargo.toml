@@ -24,11 +24,3 @@ serde.workspace      = true
 serde_json.workspace = true
 serde_with.workspace = true
 utoipa.workspace     = true
-
-[dev-dependencies]
-anyhow.workspace        = true
-infra_testing.workspace = true
-tokio.workspace         = true
-
-[features]
-integration-test = [  ]
