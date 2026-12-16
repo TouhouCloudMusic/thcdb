@@ -32,7 +32,6 @@ services:
     env_file: .env
     environment:
       MIDDLEWARE__SESSION_SECURE: "${SESSION_SECURE:-true}"
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}"
 
       DATABASE_URL: "${DATABASE_URL:?DATABASE_URL is required}"
       REDIS_URL: "redis://redis:6379"

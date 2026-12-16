@@ -3,12 +3,11 @@ use std::panic::Location;
 use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordVerifier, SaltString};
 use argon2::{Argon2, PasswordHasher as _};
-
-use crate::shared::types::BoxedError;
+use infra_error::BoxedError;
 
 #[track_caller]
-#[expect(clippy::manual_async_fn, reason = "track_caller")]
 pub fn hash(s: &str) -> impl Future<Output = Result<String, BoxedError>> {
+    let location = Location::caller();
     async move {
         let s = s.to_owned();
         let salt = SaltString::generate(&mut OsRng);
@@ -21,7 +20,7 @@ pub fn hash(s: &str) -> impl Future<Output = Result<String, BoxedError>> {
         .inspect_err(|e| {
             log::error!(
                 target: "shared.secret",
-                location:% = Location::caller(),
+                location:% = location,
                 error:% = e;
                 "hash task failed"
             );
@@ -30,7 +29,7 @@ pub fn hash(s: &str) -> impl Future<Output = Result<String, BoxedError>> {
         .map_err(|e| {
             log::error!(
                 target: "shared.secret",
-                location:% = Location::caller(),
+                location:% = location,
                 error:% = e;
                 "hash failed"
             );
@@ -40,12 +39,12 @@ pub fn hash(s: &str) -> impl Future<Output = Result<String, BoxedError>> {
 }
 
 #[track_caller]
-#[expect(clippy::manual_async_fn, reason = "track_caller")]
 pub fn verify(
     secret_hash: String,
     bytes: Vec<u8>,
 ) -> impl Future<Output = Result<bool, BoxedError>> {
-    async {
+    let location = Location::caller();
+    async move {
         let verify_result = tokio::task::spawn_blocking(move || {
             let hash = PasswordHash::new(&secret_hash)?;
             Argon2::default().verify_password(&bytes, &hash)
@@ -54,7 +53,7 @@ pub fn verify(
         .inspect_err(|e| {
             log::error!(
                 target: "shared.secret",
-                location:% = Location::caller(),
+                location:% = location,
                 error:% = e;
                 "verify task failed"
             );
@@ -67,7 +66,7 @@ pub fn verify(
             Err(other) => {
                 log::error!(
                     target: "shared.secret",
-                    location:% = Location::caller(),
+                    location:% = location,
                     error:% = other;
                     "verify failed"
                 );
@@ -79,27 +78,28 @@ pub fn verify(
 
 #[cfg(test)]
 mod tests {
-    use super::{hash, verify};
+    use super::{BoxedError, hash, verify};
 
     #[tokio::test]
-    async fn verify_returns_true_if_matches() {
+    async fn verify_returns_true_if_matches() -> Result<(), BoxedError> {
         let plaintext = "Password123123!";
-        let hashed = hash(plaintext).await.unwrap();
+        let hashed = hash(plaintext).await?;
 
-        let is_valid =
-            verify(hashed, plaintext.as_bytes().to_vec()).await.unwrap();
+        let is_valid = verify(hashed, plaintext.as_bytes().to_vec()).await?;
 
         assert!(is_valid);
+        Ok(())
     }
 
     #[tokio::test]
-    async fn verify_returns_false_for_non_matching_secret() {
-        let hashed = hash("Password123123!").await.unwrap();
+    async fn verify_returns_false_for_non_matching_secret()
+    -> Result<(), BoxedError> {
+        let hashed = hash("Password123123!").await?;
 
-        let is_valid =
-            verify(hashed, b"wrong-password".to_vec()).await.unwrap();
+        let is_valid = verify(hashed, b"wrong-password".to_vec()).await?;
 
         assert!(!is_valid);
+        Ok(())
     }
 
     #[tokio::test]

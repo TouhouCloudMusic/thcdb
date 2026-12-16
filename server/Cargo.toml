@@ -19,6 +19,7 @@ members = [
     "crates/features/rating/core",
     "crates/features/tag_vote/core",
     "crates/features/auth/core",
+    "crates/features/auth/service",
     "crates/features/auth/worker",
     "crates/features/account/notification",
     "crates/features/comment/notification",
@@ -83,6 +84,7 @@ macros                       = { path = "crates/macros" }
 migration                    = { path = "crates/migration" }
 user_core                    = { package = "thcdb-feature-user-core", path = "crates/features/user/core" }
 auth_core                    = { package = "thcdb-feature-auth-core", path = "crates/features/auth/core" }
+auth_service                 = { package = "thcdb-feature-auth-service", path = "crates/features/auth/service" }
 auth_worker                  = { package = "thcdb-feature-auth-worker", path = "crates/features/auth/worker" }
 account_notification         = { package = "thcdb-feature-account-notification", path = "crates/features/account/notification" }
 comment_notification         = { package = "thcdb-feature-comment-notification", path = "crates/features/comment/notification" }
@@ -272,6 +274,7 @@ rating_core.workspace                  = true
 tag_vote_core.workspace                = true
 user_core.workspace                    = true
 auth_core.workspace                    = true
+auth_service.workspace                 = true
 account_notification.workspace         = true
 constants.workspace                    = true
 domain.workspace                       = true
@@ -299,10 +302,6 @@ user_profile_notification.workspace    = true
 auth_worker.workspace                  = true
 #
 apalis.workspace = true
-argon2.features = [
-    "std",
-]
-argon2.workspace = true
 async-stream.workspace = true
 async-trait = { version = "0.1" }
 axum.workspace = true
@@ -360,7 +359,8 @@ pulldown-cmark = { version = "0.13.0", default-features = false, features = [
     "simd",
 ] }
 rand.workspace = true
-regex = "1.11"
+rpassword = "7.5.5"
+rtoolbox = "0.0.6"
 sea-orm.workspace = true
 sea-query.workspace = true
 serde.workspace = true
@@ -390,7 +390,6 @@ utoipa-axum = "0.2"
 utoipa-scalar = { version = "0.3", features = [
     "axum",
 ] }
-zxcvbn = "3.1"
 xxhash-rust = { version = "0.8.18", features = [ "xxh3" ] }
 
 [patch.crates-io]

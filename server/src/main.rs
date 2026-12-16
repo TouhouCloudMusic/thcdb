@@ -33,7 +33,12 @@ mod alloc {
 async fn main() -> Result<(), Whatever> {
     let cli = CliArgs::parse()?;
 
-    if let Some(path) = cli.openapi_out {
+    if let CliArgs::Help = cli {
+        println!("{}", cli::USAGE);
+        return Ok(());
+    }
+
+    if let CliArgs::OpenApi(path) = cli {
         let openapi = adapter::inbound::rest::generate_openapi();
         let json = serde_json::to_string_pretty(&openapi)
             .whatever_context("Failed to serialize OpenAPI schema")?;
@@ -46,6 +51,9 @@ async fn main() -> Result<(), Whatever> {
 
     // Load .env file if exists
     let _ = dotenvy::dotenv();
+    if let CliArgs::Admin(command) = cli {
+        return command.run().await;
+    }
     Logger::init();
 
     log::info!(target: "app", phase = "startup"; "starting server");

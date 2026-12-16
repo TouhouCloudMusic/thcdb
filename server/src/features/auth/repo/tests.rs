@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use anyhow::Context;
+use auth_service::repo::NewUser;
 use fastrace::collector::{SpanRecord, TraceId};
 use fastrace::future::FutureExt;
 use fastrace::prelude::{Span, SpanContext};
@@ -10,7 +11,6 @@ use sea_orm::{DbErr, EntityTrait};
 use super::{
     create_user, find_by_id, increment_email_verification_failed_attempts,
 };
-use crate::features::user::NewUser;
 use crate::infra::database::error::{BrokenEntityReference, DatabaseResultExt};
 use crate::infra::integration_test::fixture::MockUser;
 use crate::infra::integration_test::{
@@ -84,9 +84,7 @@ async fn duplicate_usernames_report_a_unique_conflict_in_the_trace()
             record.trace_id == trace_id && record.name == "auth.create_user"
         })
         .context("missing create user repository span")?;
-    assert_internal_failure::<crate::infra::database::error::DatabaseError>(
-        repo,
-    );
+    assert_internal_failure::<infra_db::error::DatabaseError>(repo);
     let query = records
         .iter()
         .find(|record| {

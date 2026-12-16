@@ -69,7 +69,17 @@ VITE_SERVER_URL=http://127.0.0.1:12345
 
 - `DATABASE_URL`（必須）：データベース接続文字列。例：`postgres://username:password@localhost:5432/database_name`
 - `REDIS_URL`（必須）：Redis 接続アドレス。例：`redis://username:password@localhost:6379`
-- `ADMIN_PASSWORD`（必須）：開発用管理者アカウントのパスワード（バックエンド起動時に管理者アカウントの初期化/更新に使用）
+
+##### 管理者アカウント
+
+バックエンドの起動後、開発環境では `docker compose exec server cargo run -- admin create` で管理者を作成します。ローカルでは `server/` で `cargo run -- admin create` を実行します。
+
+本番環境では稼働中のコンテナで実行します。作成時にメールアドレスが認証済みとして登録されるため、事前に所有者を確認してください。パスワードのリセット時は `42` を管理者のユーザー ID に置き換えてください。
+
+```bash
+docker compose -f docker-compose.prod.yml exec server /app/thcdb-rs admin create
+docker compose -f docker-compose.prod.yml exec server /app/thcdb-rs admin reset-password --user-id 42
+```
 
 ##### 設定ファイルと環境変数の上書きルール
 

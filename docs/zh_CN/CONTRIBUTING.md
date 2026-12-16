@@ -69,7 +69,17 @@ VITE_SERVER_URL=http://127.0.0.1:12345
 
 - `DATABASE_URL`（必填）：数据库连接字符串，例如 `postgres://username:password@localhost:5432/database_name`
 - `REDIS_URL`（必填）：Redis 连接地址，例如 `redis://username:password@localhost:6379`
-- `ADMIN_PASSWORD`（必填）：开发用管理员账户密码（后端启动时会用它初始化/更新管理员账号）
+
+##### 管理员账号
+
+后端启动后，开发环境用 `docker compose exec server cargo run -- admin create` 创建管理员。本地运行时，在 `server/` 下执行 `cargo run -- admin create`。
+
+生产环境可直接在运行中的容器里执行以下命令。创建账号时会将邮箱标为已验证，请先核实归属。改密时将 `42` 换成管理员的用户 ID。
+
+```bash
+docker compose -f docker-compose.prod.yml exec server /app/thcdb-rs admin create
+docker compose -f docker-compose.prod.yml exec server /app/thcdb-rs admin reset-password --user-id 42
+```
 
 ##### 配置文件与环境变量覆盖规则
 

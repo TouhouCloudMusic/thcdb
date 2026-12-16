@@ -81,7 +81,7 @@ async fn setup() -> anyhow::Result<(
     let (state, images) = test_state().await?;
     let conn = state.database.clone();
     let app = router(ArcAppState::new(Arc::new(state)));
-    let hash = crate::shared::secret::hash(PASSWORD)
+    let hash = auth_service::secret::hash(PASSWORD)
         .await
         .map_err(|err| anyhow::anyhow!(err.to_string()))?;
     let mut admin_fixture = MockUser::with_label("observability_admin");

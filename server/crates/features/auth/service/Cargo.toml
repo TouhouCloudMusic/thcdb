@@ -1,0 +1,42 @@
+[package]
+edition = "2024"
+name    = "thcdb-feature-auth-service"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "auth_service"
+path = "src/lib.rs"
+
+[features]
+integration-test = [  ]
+
+[dependencies]
+argon2                = { workspace = true, features = [ "std" ] }
+auth_core.workspace   = true
+constants.workspace   = true
+derive_more.workspace = true
+domain.workspace      = true
+entity.workspace      = true
+fred.workspace        = true
+infra_db.workspace    = true
+infra_error.workspace = true
+log                   = { workspace = true, features = [ "kv" ] }
+regex                 = "1.11"
+sea-orm.workspace     = true
+tokio.workspace       = true
+zxcvbn                = "3.1"
+
+[dev-dependencies]
+anyhow.workspace        = true
+chrono.workspace        = true
+infra_testing.workspace = true
+rand.workspace          = true
+
+[[test]]
+name              = "admin"
+path              = "tests/admin.rs"
+required-features = [ "integration-test" ]

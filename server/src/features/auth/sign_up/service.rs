@@ -1,3 +1,5 @@
+use auth_service::repo::NewUser;
+use auth_service::secret;
 use chrono::{Duration, Utc};
 use domain::shared::MessageError;
 use lettre::message::Mailbox;
@@ -15,10 +17,9 @@ use crate::features::auth::{
     VERIFICATION_CODE_RESEND_COOLDOWN_SECONDS, VerificationCode,
     VerifyEmailError, VerifyEmailRequest, repo,
 };
-use crate::features::user::{NewUser, User};
+use crate::features::user::User;
 use crate::infra::database::error::DatabaseResultExt;
 use crate::shared::error::{InternalError, InvalidInput};
-use crate::shared::secret::hash;
 
 const VERIFICATION_CODE_MAX_FAILED_ATTEMPTS: i32 = 10;
 
@@ -126,12 +127,9 @@ impl Service {
             return Err(VerifyEmailError::InvalidOrExpiredCode);
         }
 
-        let ok = crate::shared::secret::verify(
-            verification.hash.clone(),
-            code.into_bytes(),
-        )
-        .await
-        .map_err(InternalError)?;
+        let ok = secret::verify(verification.hash.clone(), code.into_bytes())
+            .await
+            .map_err(InternalError)?;
         if !ok {
             repo::increment_email_verification_failed_attempts(
                 &self.repo.conn,
@@ -312,7 +310,7 @@ impl Service {
             (now + Duration::minutes(VERIFICATION_CODE_EXPIRES_MINUTES)).into();
 
         let code = VerificationCode::<6>::new().to_string();
-        let code_hash = hash(&code).await.map_err(|err| {
+        let code_hash = secret::hash(&code).await.map_err(|err| {
             InternalError::new(MessageError::new(format!(
                 "Failed to hash verification code: {err}"
             )))

@@ -68,6 +68,13 @@ const fn default_session_secure() -> bool {
 
 impl Config {
     pub fn init() -> Self {
+        Self::load()
+            .expect("Failed to build config")
+            .try_deserialize()
+            .expect("Failed to parse config file")
+    }
+
+    pub(crate) fn load() -> Result<config::Config, config::ConfigError> {
         config::Config::builder()
             .add_source(config::File::with_name("config"))
             .add_source(
@@ -83,8 +90,5 @@ impl Config {
                 cfg
             })
             .build()
-            .expect("Failed to build config")
-            .try_deserialize()
-            .expect("Failed to parse config file")
     }
 }

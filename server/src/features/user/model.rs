@@ -1,4 +1,4 @@
-use sea_orm::ActiveValue::{NotSet, Set};
+use sea_orm::ActiveValue::Set;
 use sea_orm::IntoActiveModel;
 use serde_json::Value;
 
@@ -39,14 +39,6 @@ pub struct User {
     pub settings: Value,
 }
 
-#[derive(Clone, Debug)]
-pub struct NewUser {
-    pub name: String,
-    pub email: String,
-    pub email_verified: bool,
-    pub password: String,
-}
-
 impl From<entity::user::Model> for User {
     fn from(value: entity::user::Model) -> Self {
         Self {
@@ -82,29 +74,5 @@ impl IntoActiveModel<entity::user::ActiveModel> for User {
             bio: Set(self.bio),
             settings: Set(self.settings),
         }
-    }
-}
-
-impl From<NewUser> for entity::user::ActiveModel {
-    fn from(val: NewUser) -> Self {
-        Self {
-            id: NotSet,
-            name: Set(val.name),
-            email: Set(val.email),
-            email_verified: Set(val.email_verified),
-            password: Set(val.password),
-            avatar_id: NotSet,
-            last_login: NotSet,
-            created_at: NotSet,
-            profile_banner_id: NotSet,
-            bio: NotSet,
-            settings: NotSet,
-        }
-    }
-}
-
-impl IntoActiveModel<entity::user::ActiveModel> for NewUser {
-    fn into_active_model(self) -> entity::user::ActiveModel {
-        self.into()
     }
 }

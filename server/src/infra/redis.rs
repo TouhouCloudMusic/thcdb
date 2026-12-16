@@ -11,7 +11,15 @@ pub struct Pool {
 
 impl Pool {
     pub async fn init(url: &str) -> Self {
-        let mut config = Config::from_url(url).unwrap();
+        let pool = Self::connect(url, 6).await.unwrap();
+        let pong: String = pool.inner.ping(None).await.unwrap();
+        log::info!(target: "infra.redis", pong = pong; "connected to redis");
+
+        pool
+    }
+
+    pub(crate) async fn connect(url: &str, size: usize) -> Result<Self, Error> {
+        let mut config = Config::from_url(url)?;
         config.fail_fast = true;
 
         let pool = RedisPool::new(
@@ -23,15 +31,11 @@ impl Pool {
             .into(),
             None,
             None,
-            6,
-        )
-        .unwrap();
-        pool.init().await.unwrap();
+            size,
+        )?;
+        pool.init().await?;
 
-        let pong: String = pool.ping(None).await.unwrap();
-        log::info!(target: "infra.redis", pong = pong; "connected to redis");
-
-        Self { inner: pool }
+        Ok(Self { inner: pool })
     }
 
     pub async fn quit(self) -> Result<(), Error> {

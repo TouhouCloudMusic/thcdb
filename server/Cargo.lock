@@ -4813,6 +4813,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpassword"
+version = "7.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa2c5d9304b618df61ff17f3d3485c6e1854a3d94902a49abbb8d43dfbe0464"
+dependencies = [
+ "libc",
+ "rtoolbox",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "rsa"
 version = "0.9.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4830,6 +4841,16 @@ dependencies = [
  "spki",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "rtoolbox"
+version = "0.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5997,6 +6018,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "thcdb-feature-auth-service"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "chrono",
+ "derive_more",
+ "entity",
+ "fred",
+ "log",
+ "rand 0.9.4",
+ "regex",
+ "sea-orm",
+ "thcdb-constants",
+ "thcdb-domain",
+ "thcdb-feature-auth-core",
+ "thcdb-infra-db",
+ "thcdb-infra-error",
+ "thcdb-infra-testing",
+ "tokio",
+ "zxcvbn",
+]
+
+[[package]]
 name = "thcdb-feature-auth-worker"
 version = "0.1.0"
 dependencies = [
@@ -6535,7 +6580,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "apalis",
- "argon2",
  "async-stream",
  "async-trait",
  "axum",
@@ -6585,7 +6629,8 @@ dependencies = [
  "proptest",
  "pulldown-cmark",
  "rand 0.9.4",
- "regex",
+ "rpassword",
+ "rtoolbox",
  "sea-orm",
  "sea-query",
  "serde",
@@ -6601,6 +6646,7 @@ dependencies = [
  "thcdb-feature-account-notification",
  "thcdb-feature-artist-repo",
  "thcdb-feature-auth-core",
+ "thcdb-feature-auth-service",
  "thcdb-feature-auth-worker",
  "thcdb-feature-comment-notification",
  "thcdb-feature-comment-service",
@@ -6646,7 +6692,6 @@ dependencies = [
  "utoipa-axum",
  "utoipa-scalar",
  "xxhash-rust",
- "zxcvbn",
 ]
 
 [[package]]

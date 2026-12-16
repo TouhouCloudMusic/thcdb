@@ -69,7 +69,17 @@ If you want to run the backend directly locally, you need to set the following e
 
 - `DATABASE_URL` (required): Database connection string, for example `postgres://username:password@localhost:5432/database_name`
 - `REDIS_URL` (required): Redis connection address, for example `redis://username:password@localhost:6379`
-- `ADMIN_PASSWORD` (required): Admin account password for development (the backend uses it to initialize/update the admin account on startup)
+
+##### Administrator accounts
+
+After startup, run `docker compose exec server cargo run -- admin create` in development or `cargo run -- admin create` from `server/` for a local build.
+
+In production, use the running container. Check email ownership first because `create` marks the address as verified. For a password reset, replace `42` with the administrator’s user ID.
+
+```bash
+docker compose -f docker-compose.prod.yml exec server /app/thcdb-rs admin create
+docker compose -f docker-compose.prod.yml exec server /app/thcdb-rs admin reset-password --user-id 42
+```
 
 ##### Configuration file and environment variable override rules
 

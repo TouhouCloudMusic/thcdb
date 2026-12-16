@@ -4,7 +4,7 @@ request-timeout         = 3
 workers                 = "auto"
 
 [auth]
-basic = { username = "Admin", password = "changeme" }
+basic = { username = "${SCHEMATHESIS_USERNAME}", password = "${SCHEMATHESIS_PASSWORD}" }
 
 [reports.har]
 enabled = true
