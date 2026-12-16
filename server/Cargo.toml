@@ -361,6 +361,7 @@ pulldown-cmark = { version = "0.13.0", default-features = false, features = [
 ] }
 rand.workspace = true
 regex = "1.11"
+rpassword = "7.5.5"
 sea-orm.workspace = true
 sea-query.workspace = true
 serde.workspace = true

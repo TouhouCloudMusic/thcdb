@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import base64
 import json
 import os
 import re
@@ -17,6 +16,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from dotenv import dotenv_values
+from import_admin_auth import add_admin_auth_arguments, build_admin_auth_header
 from import_rate_limit import (
     build_import_rate_limit_config,
     raise_import_rate_limit_token_error,
@@ -123,16 +123,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=DEFAULT_API_BASE,
         help=f"API base URL (default: {DEFAULT_API_BASE})",
     )
-    parser.add_argument(
-        "--admin-user",
-        default=None,
-        help="Admin username (default: Admin)",
-    )
-    parser.add_argument(
-        "--admin-pass",
-        default=None,
-        help="Admin password (overrides .env)",
-    )
+    add_admin_auth_arguments(parser)
     parser.add_argument(
         "--import-token",
         default=None,
@@ -927,8 +918,6 @@ async def async_main(argv: list[str]) -> int:
     server_port = os.getenv("SERVER_PORT") or env_from_file.get("SERVER_PORT")
     if server_port and not options.api_base_explicit:
         options.api_base = apply_server_port(options.api_base, server_port)
-    admin_user = options.admin_user or env_from_file.get("ADMIN_USERNAME") or "Admin"
-    admin_pass = options.admin_pass or env_from_file.get("ADMIN_PASSWORD")
     rate_limit_config = build_import_rate_limit_config(
         options.import_token,
         env_from_file,
@@ -938,16 +927,7 @@ async def async_main(argv: list[str]) -> int:
     )
 
     dry_run = not options.run_mode
-    if not dry_run and not admin_pass:
-        raise RuntimeError(
-            "ADMIN_PASSWORD not found. Set it in .env or pass --admin-pass"
-        )
-
-    auth_header = ""
-    if not dry_run:
-        auth_header = (
-            f"Basic {base64.b64encode(f'{admin_user}:{admin_pass}'.encode()).decode()}"
-        )
+    auth_header = build_admin_auth_header(options, env_from_file)
 
     log_info(
         "start "

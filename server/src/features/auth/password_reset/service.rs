@@ -8,7 +8,7 @@ use auth_core::password_reset::{
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, FixedOffset, Utc};
-use fred::prelude::{KeysInterface, LuaInterface};
+use fred::prelude::{KeysInterface, LuaInterface, Pool};
 use infra_worker::Storage;
 use rand::Rng;
 use serde::Deserialize;
@@ -132,7 +132,8 @@ impl Service {
         };
 
         let existing_state =
-            self.load_stored_password_reset_state(user.id).await?;
+            Self::load_stored_password_reset_state(&self.redis_pool, user.id)
+                .await?;
         let now: DateTime<FixedOffset> = Utc::now().into();
 
         if let Some(state) = existing_state.as_ref()
@@ -222,10 +223,12 @@ impl Service {
         };
 
         loop {
-            let state =
-                self.load_stored_password_reset_state(user.id)
-                    .await?
-                    .ok_or(VerifyResetCodeError::InvalidOrExpiredResetCode)?;
+            let state = Self::load_stored_password_reset_state(
+                &self.redis_pool,
+                user.id,
+            )
+            .await?
+            .ok_or(VerifyResetCodeError::InvalidOrExpiredResetCode)?;
 
             let now: DateTime<FixedOffset> = Utc::now().into();
             let code_hash = state
@@ -391,11 +394,10 @@ impl Service {
     }
 
     async fn load_stored_password_reset_state(
-        &self,
+        redis_pool: &Pool,
         user_id: i32,
     ) -> Result<Option<StoredPasswordResetState>, InternalError> {
-        let payload = self
-            .redis_pool
+        let payload = redis_pool
             .get::<Option<String>, _>(password_reset_state_key(user_id))
             .await
             .map_err(InternalError::new)?;
@@ -499,7 +501,8 @@ impl Service {
                 .await
             }
             None => {
-                self.clear_password_reset_state_if_unmodified(
+                Self::clear_password_reset_state_if_unmodified(
+                    &self.redis_pool,
                     user_id,
                     current_state,
                 )
@@ -584,13 +587,12 @@ impl Service {
     }
 
     async fn clear_password_reset_state_if_unmodified(
-        &self,
+        redis_pool: &Pool,
         user_id: i32,
         expected_state: &StoredPasswordResetState,
     ) -> Result<bool, InternalError> {
         let index_key = expected_state.state.index_key().unwrap_or_default();
-        let cleared: i64 = self
-            .redis_pool
+        let cleared: i64 = redis_pool
             .eval(
                 include_str!("clear_password_reset_state_if_matches.lua"),
                 vec![password_reset_state_key(user_id)],
@@ -608,5 +610,21 @@ impl Service {
             })?;
 
         Ok(cleared == 1)
+    }
+
+    pub(in crate::features::auth) async fn revoke_password_reset(
+        redis_pool: &Pool,
+        user_id: i32,
+    ) -> Result<bool, InternalError> {
+        let Some(state) =
+            Self::load_stored_password_reset_state(redis_pool, user_id).await?
+        else {
+            return Ok(true);
+        };
+
+        Self::clear_password_reset_state_if_unmodified(
+            redis_pool, user_id, &state,
+        )
+        .await
     }
 }
