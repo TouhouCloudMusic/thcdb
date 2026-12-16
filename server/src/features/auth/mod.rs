@@ -1,4 +1,3 @@
-pub(crate) mod admin;
 mod bootstrap;
 mod error;
 mod http;

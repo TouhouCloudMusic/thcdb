@@ -1,15 +1,16 @@
+use auth_service::repo::NewUser;
 use entity::{user, user_email_verification, user_role};
 use infra_db::DatabaseTransaction;
 use sea_orm::ActiveValue::Set;
 use sea_orm::prelude::Expr;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
-    IntoActiveModel, QueryFilter, QuerySelect,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
+    QuerySelect,
 };
 use sea_query::{Func, OnConflict};
 
 use crate::features::auth::{Email, UserRole, UserRoleEnum};
-use crate::features::user::{EmailVerification, NewUser, User};
+use crate::features::user::{EmailVerification, User};
 use crate::infra::database::error::{
     BrokenEntityReference, DatabaseError, DatabaseFailure, DatabaseResultExt,
 };
@@ -71,22 +72,11 @@ pub(crate) async fn find_by_email(
     }
 }
 
-#[infra_db::observe("auth.create_user")]
 pub(crate) async fn create_user(
     tx: &DatabaseTransaction,
     new_user: NewUser,
 ) -> Result<User, DatabaseError> {
-    let model = user::Entity::insert(new_user.into_active_model())
-        .exec_with_returning(tx)
-        .await?;
-
-    user_role::Entity::insert(user_role::ActiveModel {
-        user_id: Set(model.id),
-        role_id: Set(UserRoleEnum::User.into()),
-    })
-    .exec(tx)
-    .await?;
-
+    let model = auth_service::repo::create_user(tx, new_user).await?;
     let mut user = User::from(model);
     user.roles = vec![UserRoleEnum::User.into()];
     Ok(user)
@@ -216,24 +206,6 @@ pub(crate) async fn set_email_verified(
         .db_context("delete auth email verification after verify")?;
 
     Ok(load_user(tx, model).await?)
-}
-
-#[infra_db::observe("auth.set_password")]
-pub(crate) async fn set_password(
-    conn: &impl ConnectionTrait,
-    user_id: i32,
-    password_hash: String,
-) -> Result<(), DatabaseError> {
-    user::ActiveModel {
-        id: Set(user_id),
-        password: Set(password_hash),
-        ..Default::default()
-    }
-    .update(conn)
-    .await
-    .db_context("set auth user password")?;
-
-    Ok(())
 }
 
 #[infra_db::observe("auth.clear_email_verification")]

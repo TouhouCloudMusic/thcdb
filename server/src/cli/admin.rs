@@ -1,12 +1,13 @@
 use std::io::{self, IsTerminal};
 
+use auth_service::admin;
+use domain::email::Email;
 use pico_args::Arguments;
 use rtoolbox::print_tty::print_tty;
 use snafu::{
     FromString, OptionExt, ResultExt, Whatever, ensure_whatever, whatever,
 };
 
-use crate::features::auth::{Email, admin};
 use crate::infra::config::Config;
 use crate::infra::redis::Pool;
 
@@ -95,6 +96,8 @@ impl AdminCommand {
                 )
             },
         )?;
+        let admin_error =
+            |err: admin::AdminError| Whatever::without_source(err.to_string());
         match self.action {
             Action::Create { username, email } => {
                 let username = match username {
@@ -114,14 +117,18 @@ impl AdminCommand {
                     ))?;
                 }
                 let password = read_password(self.password_stdin)?;
-                let id = admin::create(&db, username, email, password).await?;
+                let id = admin::create(&db, username, email, &password)
+                    .await
+                    .map_err(admin_error)?;
                 println!("Created administrator with user ID {id}.");
             }
             Action::ResetPassword { user_id } => {
                 let redis_url = config
                     .get_string("redis_url")
                     .whatever_context("Missing REDIS_URL")?;
-                let user = admin::find_admin(&db, user_id).await?;
+                let user = admin::find_admin(&db, user_id)
+                    .await
+                    .map_err(admin_error)?;
                 if !self.yes {
                     confirm(&format!(
                         "Reset the password for {} <{}> (user ID {user_id})?",
@@ -135,8 +142,9 @@ impl AdminCommand {
                             "Failed to connect to Redis".into(),
                         )
                     })?;
-                admin::reset_password(&db, &redis.inner, &user, password)
-                    .await?;
+                admin::reset_password(&db, &redis.inner, &user, &password)
+                    .await
+                    .map_err(admin_error)?;
                 println!("Administrator password reset.");
             }
         }
