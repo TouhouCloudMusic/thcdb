@@ -6608,6 +6608,7 @@ dependencies = [
  "rand 0.9.4",
  "regex",
  "rpassword",
+ "rtoolbox",
  "sea-orm",
  "sea-query",
  "serde",

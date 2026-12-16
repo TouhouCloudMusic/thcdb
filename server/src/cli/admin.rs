@@ -1,6 +1,7 @@
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, IsTerminal};
 
 use pico_args::Arguments;
+use rtoolbox::print_tty::print_tty;
 use snafu::{
     FromString, OptionExt, ResultExt, Whatever, ensure_whatever, whatever,
 };
@@ -136,9 +137,7 @@ impl AdminCommand {
                     })?;
                 admin::reset_password(&db, &redis.inner, &user, password)
                     .await?;
-                println!(
-                    "Reset password for administrator with user ID {user_id}."
-                );
+                println!("Administrator password reset.");
             }
         }
         Ok(())
@@ -146,10 +145,7 @@ impl AdminCommand {
 }
 
 fn prompt(label: &str) -> Result<String, Whatever> {
-    eprint!("{label}");
-    io::stderr()
-        .flush()
-        .whatever_context("Failed to display prompt")?;
+    print_tty(label).whatever_context("Failed to display prompt")?;
     let mut line = String::new();
     io::stdin()
         .read_line(&mut line)
