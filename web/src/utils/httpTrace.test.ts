@@ -25,6 +25,7 @@ describe("http response trace IDs", () => {
 		vi.stubGlobal("document", { querySelector: () => ({}) })
 		await import("../index")
 	})
+
 	afterEach(vi.unstubAllGlobals)
 
 	it("preserves a rate limit message through the reset password flow", async () => {

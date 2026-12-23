@@ -143,6 +143,7 @@ async function confirmDecision(name: "Close correction" | "Approve") {
 
 describe("correction review", () => {
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		QUERY_CLIENT.clear()

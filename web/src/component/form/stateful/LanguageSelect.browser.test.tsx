@@ -50,6 +50,7 @@ function renderSelection(initial: Language) {
 
 describe("language selection", () => {
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		for (const client of clients) client.clear()

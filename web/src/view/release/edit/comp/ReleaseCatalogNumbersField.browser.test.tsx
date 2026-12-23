@@ -27,6 +27,7 @@ describe("release catalog numbers", () => {
 	})
 
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		queryClient.clear()

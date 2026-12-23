@@ -257,6 +257,7 @@ async function expectImagePreview(
 
 describe("image queue detail", () => {
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		QUERY_CLIENT.clear()
@@ -324,6 +325,7 @@ describe("image queue detail", () => {
 	})
 
 	it("includes pending and reviewed entries when status is all", async () => {
+		expect.hasAssertions()
 		openQueueRoute("/image-queue?status=all")
 
 		await expect(
@@ -334,6 +336,7 @@ describe("image queue detail", () => {
 	})
 
 	it("shows an empty queue when the last page has no entries", async () => {
+		expect.hasAssertions()
 		openQueueRoute("/image-queue?type=artist&status=rejected")
 
 		await expect(
@@ -343,6 +346,7 @@ describe("image queue detail", () => {
 	})
 
 	it("continues to the next page when the first has no entries", async () => {
+		expect.hasAssertions()
 		openQueueRoute("/image-queue", (search) =>
 			search.get("cursor") === "42"
 				? queuePage(search)
@@ -496,16 +500,23 @@ describe("image queue detail", () => {
 			}),
 		)
 
-		const draft = await screen.findByRole("textbox", {
+		const draft = await screen.findByRole<HTMLTextAreaElement>("textbox", {
 			name: "Add a comment...",
+		})
+		const currentState = () => ({
+			commentAttempts,
+			reviewAttempts,
+			draft: draft.value,
 		})
 		await userEvent.fill(draft, text)
 
 		const confirmation = await openApproval()
 		await userEvent.click(confirmation.getByRole("button", { name: "Cancel" }))
-		expect(commentAttempts).toHaveLength(0)
-		expect(reviewAttempts).toHaveLength(0)
-		expect(draft).toHaveValue(text)
+		expect(currentState()).toStrictEqual({
+			commentAttempts: [],
+			reviewAttempts: [],
+			draft: text,
+		})
 
 		const firstAttempt = await openApproval()
 		await userEvent.click(firstAttempt.getByRole("button", { name: "Approve" }))
@@ -515,23 +526,32 @@ describe("image queue detail", () => {
 		await expect(
 			notifications.findByText("Review failed: Review unavailable"),
 		).resolves.toBeVisible()
-		expect(commentAttempts).toHaveLength(0)
-		expect(reviewAttempts).toStrictEqual(["Approve"])
-		expect(draft).toHaveValue(text)
+		expect(currentState()).toStrictEqual({
+			commentAttempts: [],
+			reviewAttempts: ["Approve"],
+			draft: text,
+		})
 
 		const retryApproval = await openApproval()
 		await userEvent.click(
 			retryApproval.getByRole("button", { name: "Approve" }),
 		)
 		await screen.findByText("Approved", { selector: "output" })
-		expect(commentAttempts).toHaveLength(0)
-		expect(reviewAttempts).toStrictEqual(["Approve", "Approve"])
+		expect(currentState()).toStrictEqual({
+			commentAttempts: [],
+			reviewAttempts: ["Approve", "Approve"],
+			draft: text,
+		})
 
 		await userEvent.click(screen.getByRole("button", { name: "Comment" }))
 		await expect(screen.findByText(text)).resolves.toBeVisible()
-		expect(commentAttempts).toStrictEqual([text])
-		expect(reviewAttempts).toStrictEqual(["Approve", "Approve"])
-		await waitFor(() => expect(draft).toHaveValue(""))
+		await waitFor(() =>
+			expect(currentState()).toStrictEqual({
+				commentAttempts: [text],
+				reviewAttempts: ["Approve", "Approve"],
+				draft: "",
+			}),
+		)
 	})
 
 	it("previews only the selected artwork and restores focus on close", async () => {

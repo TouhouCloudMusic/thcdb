@@ -26,6 +26,7 @@ function createClient() {
 
 describe("language selection query", () => {
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		for (const client of clients) client.clear()

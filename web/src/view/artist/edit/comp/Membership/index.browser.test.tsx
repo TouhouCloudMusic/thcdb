@@ -150,6 +150,7 @@ async function chooseArtistType(option: string) {
 
 describe("artist memberships", () => {
 	beforeEach(() => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		for (const queryClient of queryClients) queryClient.clear()

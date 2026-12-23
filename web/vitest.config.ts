@@ -25,12 +25,12 @@ export default defineConfig({
 		exclude: LINGUI_MACROS,
 	},
 	test: {
+		environment: "node",
 		projects: [
 			{
 				extends: true,
 				test: {
 					name: "unit",
-					environment: "node",
 					globals: true,
 					include: ["./src/**/*.test.{ts,tsx}"],
 					exclude: [...configDefaults.exclude, "**/*.browser.test.{ts,tsx}"],
