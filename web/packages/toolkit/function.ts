@@ -123,6 +123,7 @@ export function pipe(x: unknown, ...fns: ((x: unknown) => unknown)[]): unknown {
 		case 5: {
 			return fns[4]!(fns[3]!(fns[2]!(fns[1]!(fns[0]!(x)))))
 		}
+		// oxlint-disable unicorn/max-nested-calls
 		case 6: {
 			return fns[5]!(fns[4]!(fns[3]!(fns[2]!(fns[1]!(fns[0]!(x))))))
 		}
@@ -150,6 +151,7 @@ export function pipe(x: unknown, ...fns: ((x: unknown) => unknown)[]): unknown {
 				),
 			)
 		}
+		// oxlint-enable unicorn/max-nested-calls
 		default: {
 			let res = x
 			for (const fn of fns) {

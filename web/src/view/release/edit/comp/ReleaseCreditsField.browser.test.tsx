@@ -72,6 +72,7 @@ describe("release credits", () => {
 	})
 
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		queryClient.clear()

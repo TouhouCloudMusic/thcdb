@@ -122,6 +122,7 @@ function mockTagSearch(tags: Tag[]) {
 
 describe("tag relations field", () => {
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(() => {
 		cleanup()
 		for (const queryClient of queryClients) queryClient.clear()

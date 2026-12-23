@@ -40,6 +40,7 @@ describe("image queue list", () => {
 	beforeEach(async () => {
 		await loadLocale("en")
 	})
+
 	afterEach(cleanup)
 
 	it("announces an initial load without exposing placeholder rows", () => {

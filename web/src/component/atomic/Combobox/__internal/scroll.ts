@@ -48,27 +48,27 @@ export function createComboboxScrollContext(): ComboboxScrollContextValue {
 		setScrollBehavior("instant")
 	})
 
+	const handleKeyDown = (e: KeyboardEvent) => {
+		if (!isTargetKey(e)) return
+		if (e.code === "ArrowUp") {
+			delayedSetBehaviorUp()
+		} else if (e.code === "ArrowDown") {
+			delayedSetBehaviorDown()
+		}
+	}
+
+	const handleKeyUp = (e: KeyboardEvent) => {
+		if (!isTargetKey(e)) return
+		if (e.code === "ArrowUp") {
+			delayedSetBehaviorUp.cancel()
+		} else if (e.code === "ArrowDown") {
+			delayedSetBehaviorDown.cancel()
+		}
+
+		setScrollBehavior("smooth")
+	}
+
 	onMount(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (!isTargetKey(e)) return
-			if (e.code === "ArrowUp") {
-				delayedSetBehaviorUp()
-			} else if (e.code === "ArrowDown") {
-				delayedSetBehaviorDown()
-			}
-		}
-
-		const handleKeyUp = (e: KeyboardEvent) => {
-			if (!isTargetKey(e)) return
-			if (e.code === "ArrowUp") {
-				delayedSetBehaviorUp.cancel()
-			} else if (e.code === "ArrowDown") {
-				delayedSetBehaviorDown.cancel()
-			}
-
-			setScrollBehavior("smooth")
-		}
-
 		document.addEventListener("keydown", handleKeyDown)
 		document.addEventListener("keyup", handleKeyUp)
 

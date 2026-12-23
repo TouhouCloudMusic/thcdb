@@ -27,6 +27,7 @@ import type { ReleaseFormStore } from "./types"
 
 describe("release track field", () => {
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(cleanup)
 
 	it("artist selections stay with their tracks during editing", async () => {

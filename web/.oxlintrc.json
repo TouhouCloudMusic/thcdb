@@ -339,6 +339,8 @@
 				"vitest/no-conditional-in-test": "off",
 				"vitest/require-test-timeout": "off",
 				"vitest/no-importing-vitest-globals": "off",
+				"vitest/padding-around-all": "off",
+				"vitest/padding-around-expect-groups": "off",
 				"vitest/prefer-called-once": "off",
 				"vitest/prefer-expect-assertions": [
 					"warn",

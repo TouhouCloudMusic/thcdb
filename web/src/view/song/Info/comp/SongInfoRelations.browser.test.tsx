@@ -69,6 +69,7 @@ function visibleSongTitles() {
 
 describe("song relations", () => {
 	beforeEach(async () => loadLocale("en"))
+
 	afterEach(cleanup)
 
 	it("links artists in credited order and preserves the join phrases", () => {
