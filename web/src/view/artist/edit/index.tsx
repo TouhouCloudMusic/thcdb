@@ -2,7 +2,6 @@ import { Form } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { ArrowLeftIcon } from "@thc/icons/radix"
-import { ArtistMutation } from "@thc/query"
 import type { JSX } from "solid-js"
 import { Show, untrack } from "solid-js"
 
@@ -10,12 +9,17 @@ import { Button } from "~/component/atomic/button"
 import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
+import {
+	createArtistMutation,
+	upsertArtistCorrectionMutation,
+	updateArtistPendingCorrectionMutation,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
-import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { ArtistFormAliasesField } from "./comp/Aliases"
 import { ArtistFormNameField } from "./comp/ArtistName"
@@ -126,12 +130,17 @@ export function EditArtistPage(props: Props): JSX.Element {
 	const form = controller.formStore
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
-		form,
-		entityType: "Artist",
-		target: props,
-		mutation: ArtistMutation.getInstance(),
-	})
+	const { handleSubmit, isSubmitting, submissionError } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Artist",
+			target: props,
+			mutations: {
+				create: createArtistMutation,
+				submit: upsertArtistCorrectionMutation,
+				update: updateArtistPendingCorrectionMutation,
+			},
+		})
 
 	return (
 		<PageLayout styles={[styles.page]}>
@@ -169,7 +178,7 @@ export function EditArtistPage(props: Props): JSX.Element {
 							styles={styles.field}
 						/>
 
-						<ArtistFormActions mutation={mutation} />
+						<ArtistFormActions error={submissionError()} />
 					</div>
 					<FormActionBar
 						submitting={isSubmitting()}

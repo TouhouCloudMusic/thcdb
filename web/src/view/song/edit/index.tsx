@@ -7,7 +7,6 @@ import {
 } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { SongMutation } from "@thc/query"
 import type { JSX } from "solid-js"
 import { createEffect, Show, untrack } from "solid-js"
 
@@ -15,13 +14,16 @@ import { InputField } from "~/component/atomic/form/Input"
 import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
+import {
+	createSongMutation,
+	updateSongMutation,
+	updateSongPendingCorrectionMutation,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { FormPageLayout } from "~/layout/FormPageLayout"
 import { formLayout } from "~/style/formLayout"
 import type { EntityFormProps } from "~/view/correction/model"
-import {
-	CorrectionSubmissionError,
-	createEntityFormSubmit,
-} from "~/view/correction/pendingCorrection"
+import { CorrectionSubmissionError } from "~/view/correction/submission/CorrectionSubmissionError"
+import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { SongArtistsField } from "./comp/SongArtistsField"
 import { SongCreditsField } from "./comp/SongCreditsField"
@@ -52,12 +54,17 @@ function FormContent(props: Props) {
 		})
 	}
 
-	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
-		form,
-		entityType: "Song",
-		target: props,
-		mutation: SongMutation.getInstance(),
-	})
+	const { handleSubmit, isSubmitting, submissionError } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Song",
+			target: props,
+			mutations: {
+				create: createSongMutation,
+				submit: updateSongMutation,
+				update: updateSongPendingCorrectionMutation,
+			},
+		})
 
 	return (
 		<Form
@@ -98,7 +105,7 @@ function FormContent(props: Props) {
 						)}
 					</Field>
 				</Show>
-				<CorrectionSubmissionError mutation={mutation} />
+				<CorrectionSubmissionError error={submissionError()} />
 			</div>
 			<FormActionBar
 				submitting={isSubmitting()}

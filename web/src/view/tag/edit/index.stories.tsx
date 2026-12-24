@@ -1,10 +1,6 @@
-import { createForm, getInput } from "@formisch/solid"
-import { useMutation } from "@tanstack/solid-query"
+import { createForm } from "@formisch/solid"
 import type { Tag } from "@thc/api"
-import type { TagMutation } from "@thc/query"
-import { onMount } from "solid-js"
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
-import * as v from "valibot"
 
 import { withEntityDetailStoryState } from "~/storybook/entityDetail"
 import { StoryLayout, withStoryRouter } from "~/utils/adapter/storybook"
@@ -56,28 +52,15 @@ function SubmissionErrorSection() {
 		schema: TagFormSchema,
 		initialInput: entityEdit.initialInput,
 	})
-	type Mutation = ReturnType<typeof TagMutation.getInstance>
-	const mutation = useMutation<
-		NonNullable<Mutation["data"]>,
-		Error,
-		Parameters<Mutation["mutate"]>[0]
-	>(() => ({
-		mutationFn: () =>
-			Promise.reject(new Error("Failed to save the correction.")),
-	}))
-	onMount(() =>
-		mutation.mutate({
-			type: "Update",
-			id: TAG.id,
-			data: {
-				...v.parse(TagFormSchema, getInput(form)),
-				baseline_snapshot: entityEdit.edit.baseline_snapshot,
-			},
-		}),
-	)
 	return (
 		<TagFormProvider value={{ formStore: form, tagId: TAG.id }}>
-			<TagFormDesc mutation={mutation} />
+			<TagFormDesc
+				error={{
+					status: "Err",
+					kind: "InvalidInput",
+					message: "Failed to save the correction.",
+				}}
+			/>
 		</TagFormProvider>
 	)
 }

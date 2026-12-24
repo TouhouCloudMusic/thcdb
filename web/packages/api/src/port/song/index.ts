@@ -25,31 +25,3 @@ export async function findSongByKeyword(options: Opt<"find_song_by_keyword">) {
 
 	return adaptApiResult(res)
 }
-
-export async function create(options: Opt<"create_song">) {
-	const res = await FetchClient.POST("/song", {
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function update(options: Opt<"update_song">) {
-	const res = await FetchClient.POST("/song/{id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function updatePendingCorrection(
-	options: Opt<"update_song_pending_correction">,
-) {
-	const res = await FetchClient.POST("/song/{id}/correction/{correction_id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}

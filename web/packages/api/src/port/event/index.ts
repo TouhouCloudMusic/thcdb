@@ -27,33 +27,3 @@ export async function findEventByKeyword(
 
 	return adaptApiResult(res)
 }
-
-export async function create(options: Opt<"create_event">) {
-	const res = await FetchClient.POST("/event", {
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function upsertCorrection(
-	options: Opt<"upsert_event_correction">,
-) {
-	const res = await FetchClient.POST("/event/{id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function updatePendingCorrection(
-	options: Opt<"update_event_pending_correction">,
-) {
-	const res = await FetchClient.POST("/event/{id}/correction/{correction_id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}

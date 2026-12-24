@@ -2,12 +2,12 @@ import { Field } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
-import type { LabelMutation } from "@thc/query"
 import { For } from "solid-js"
 
 import { InputField } from "~/component/atomic/form/Input"
 import { lineHeights, fontSizes, px } from "~/style/tokens.stylex"
-import { CorrectionSubmissionError } from "~/view/correction/pendingCorrection"
+import { CorrectionSubmissionError } from "~/view/correction/submission/CorrectionSubmissionError"
+import type { SubmissionError } from "~/view/correction/submission/mutation"
 
 import { useLabelForm } from "../context"
 
@@ -23,7 +23,7 @@ const styles = stylex.create({
 })
 
 type Props = {
-	mutation: ReturnType<typeof LabelMutation.getInstance>
+	error: SubmissionError | undefined
 	styles?: StyleXStyles
 }
 
@@ -54,7 +54,7 @@ export function LabelFormDesc(props: Props) {
 
 			<div {...stylex.attrs(styles.errors)}>
 				<CorrectionSubmissionError
-					mutation={props.mutation}
+					error={props.error}
 					styles={styles.errorMessage}
 				/>
 			</div>

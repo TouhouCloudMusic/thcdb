@@ -334,6 +334,8 @@ describe("song editor", () => {
 		const link = within(alert).getByRole("link")
 		expect(link).toHaveAttribute("href", "/correction/18")
 		expect(link).toHaveAttribute("target", "_blank")
+		const { x, y, width, height } = link.getBoundingClientRect()
+		expect(document.elementFromPoint(x + width / 2, y + height / 2)).toBe(link)
 		expect(screen.getByDisplayValue("My edits")).toBeVisible()
 		expect(screen.getByDisplayValue("Second source")).toBeVisible()
 	})
