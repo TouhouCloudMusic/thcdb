@@ -7,7 +7,6 @@ import {
 } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { ReleaseMutation } from "@thc/query"
 import type { JSX } from "solid-js"
 import { createEffect, For, untrack } from "solid-js"
 
@@ -17,15 +16,18 @@ import { FormActionBar } from "~/component/form"
 import { DateWithPrecision } from "~/component/form/DateWithPrecision"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
+import {
+	createReleaseMutation,
+	updateReleaseMutation,
+	updateReleasePendingCorrectionMutation,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { FormPageLayout } from "~/layout/FormPageLayout"
 import { formLayout } from "~/style/formLayout"
 import { formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 import type { EntityFormProps } from "~/view/correction/model"
-import {
-	CorrectionSubmissionError,
-	createEntityFormSubmit,
-} from "~/view/correction/pendingCorrection"
+import { CorrectionSubmissionError } from "~/view/correction/submission/CorrectionSubmissionError"
+import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { LocalizedTitlesField } from "./comp/LocalizedTitlesField"
 import { ReleaseArtistsField } from "./comp/ReleaseArtistsField"
@@ -74,12 +76,17 @@ function FormContent(props: Props) {
 		}
 	}
 
-	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
-		form,
-		entityType: "Release",
-		target: props,
-		mutation: ReleaseMutation.getInstance(),
-	})
+	const { handleSubmit, isSubmitting, submissionError } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Release",
+			target: props,
+			mutations: {
+				create: createReleaseMutation,
+				submit: updateReleaseMutation,
+				update: updateReleasePendingCorrectionMutation,
+			},
+		})
 
 	const dateFields = [
 		{
@@ -173,7 +180,7 @@ function FormContent(props: Props) {
 						</InputField.Root>
 					)}
 				</Field>
-				<CorrectionSubmissionError mutation={mutation} />
+				<CorrectionSubmissionError error={submissionError()} />
 			</div>
 			<FormActionBar
 				submitting={isSubmitting()}

@@ -2,19 +2,23 @@
 import { Form, createForm } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { LabelMutation, LabelQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
 import { Show, untrack } from "solid-js"
 
 import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
+import {
+	createLabelMutation,
+	upsertLabelCorrectionMutation,
+	updateLabelPendingCorrectionMutation,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
-import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { LabelDateFields } from "./comp/LabelDateFields"
 import { LabelFormDesc } from "./comp/LabelFormDesc"
@@ -83,17 +87,17 @@ export function EditLabelPage(props: Props): JSX.Element {
 
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
-		form,
-		entityType: "Label",
-		target: props,
-		mutation: LabelMutation.getInstance(),
-		onCreateSuccess(client) {
-			void client.invalidateQueries({
-				queryKey: [LabelQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
-			})
-		},
-	})
+	const { handleSubmit, isSubmitting, submissionError } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Label",
+			target: props,
+			mutations: {
+				create: createLabelMutation,
+				submit: upsertLabelCorrectionMutation,
+				update: updateLabelPendingCorrectionMutation,
+			},
+		})
 
 	return (
 		<PageLayout styles={styles.page}>
@@ -114,7 +118,7 @@ export function EditLabelPage(props: Props): JSX.Element {
 						/>
 						<LabelFormDesc
 							styles={styles.fieldPlacement}
-							mutation={mutation}
+							error={submissionError()}
 						/>
 					</div>
 					<FormActionBar

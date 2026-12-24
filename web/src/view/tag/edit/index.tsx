@@ -2,17 +2,21 @@
 import { Form, createForm } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { TagMutation, TagQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
 import { Show, untrack } from "solid-js"
 
 import { FormActionBar } from "~/component/form"
+import {
+	createTagMutation,
+	upsertTagCorrectionMutation,
+	updateTagPendingCorrectionMutation,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
-import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { TagFormAltNamesField } from "./comp/TagAltNames"
 import { TagFormDescriptionField } from "./comp/TagDescription"
@@ -96,17 +100,17 @@ function FormContent(props: Props) {
 		) ?? { data: { alt_names: [], relations: [] } },
 	})
 
-	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
-		form,
-		entityType: "Tag",
-		target: props,
-		mutation: TagMutation.getInstance(),
-		onCreateSuccess(client) {
-			void client.invalidateQueries({
-				queryKey: [TagQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
-			})
-		},
-	})
+	const { handleSubmit, isSubmitting, submissionError } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Tag",
+			target: props,
+			mutations: {
+				create: createTagMutation,
+				submit: upsertTagCorrectionMutation,
+				update: updateTagPendingCorrectionMutation,
+			},
+		})
 
 	return (
 		<TagFormProvider
@@ -130,7 +134,7 @@ function FormContent(props: Props) {
 					<TagFormRelationsField styles={styles.formField6} />
 					<TagFormDesc
 						styles={styles.fullField}
-						mutation={mutation}
+						error={submissionError()}
 					/>
 				</div>
 				<FormActionBar

@@ -26,39 +26,6 @@ export async function findMany(options: Opt<"find_many_artist">) {
 	return adaptApiResult(res)
 }
 
-export async function create(options: Opt<"create_artist">) {
-	const res = await FetchClient.POST("/artist", {
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function upsertCorrection(
-	options: Opt<"upsert_artist_correction">,
-) {
-	const res = await FetchClient.POST("/artist/{id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function updatePendingCorrection(
-	options: Opt<"update_artist_pending_correction">,
-) {
-	const res = await FetchClient.POST(
-		"/artist/{id}/correction/{correction_id}",
-		{
-			params: { path: options.path },
-			body: options.body,
-		},
-	)
-
-	return adaptApiResult(res)
-}
-
 export async function findAppearances(options: Opt<"find_artist_appearances">) {
 	const res = await FetchClient.GET("/artist/{id}/appearances", {
 		params: options,

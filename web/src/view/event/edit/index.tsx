@@ -1,7 +1,6 @@
 import { Form, createForm, getInput } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { EventMutation, EventQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
 import { createEffect, Show, untrack } from "solid-js"
 
@@ -9,12 +8,17 @@ import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
 import { NewEventCorrection } from "~/domain/event"
+import {
+	createEventMutation,
+	upsertEventCorrectionMutation,
+	updateEventPendingCorrectionMutation,
+} from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
-import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { EventAlternativeNamesField } from "./comp/EventAlternativeNamesField"
 import { EventDateFields } from "./comp/EventDateFields"
@@ -98,17 +102,17 @@ function FormContent(props: Props) {
 		})
 	}
 
-	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
-		form,
-		entityType: "Event",
-		target: props,
-		mutation: EventMutation.getInstance(),
-		onCreateSuccess(client) {
-			void client.invalidateQueries({
-				queryKey: [EventQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
-			})
-		},
-	})
+	const { handleSubmit, isSubmitting, submissionError } =
+		createEntityFormSubmit({
+			form,
+			entityType: "Event",
+			target: props,
+			mutations: {
+				create: createEventMutation,
+				submit: upsertEventCorrectionMutation,
+				update: updateEventPendingCorrectionMutation,
+			},
+		})
 
 	return (
 		<EventFormProvider value={{ formStore: form }}>
@@ -129,7 +133,7 @@ function FormContent(props: Props) {
 					/>
 					<EventFormDesc
 						styles={styles.formField7}
-						mutation={mutation}
+						error={submissionError()}
 					/>
 				</div>
 				<FormActionBar

@@ -27,33 +27,3 @@ export async function findLabelByKeyword(
 
 	return adaptApiResult(res)
 }
-
-export async function create(options: Opt<"create_label">) {
-	const res = await FetchClient.POST("/label", {
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function upsertCorrection(
-	options: Opt<"upsert_label_correction">,
-) {
-	const res = await FetchClient.POST("/label/{id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function updatePendingCorrection(
-	options: Opt<"update_label_pending_correction">,
-) {
-	const res = await FetchClient.POST("/label/{id}/correction/{correction_id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}

@@ -1,25 +1,24 @@
-import { QueryClient } from "@tanstack/solid-query"
+import { QueryClient, QueryObserver } from "@tanstack/solid-query"
 import type { QueryKey } from "@tanstack/solid-query"
-import { SongQueryOption } from "@thc/query"
-import { describe, expect, it } from "vitest"
+import { SongQueryOption, TagQueryOption } from "@thc/query"
+import { describe, expect, it, vi } from "vitest"
 
 import type { EntityCorrectionsData } from "~/hey-api"
 import {
 	compareCorrectionsQueryKey,
 	entityCorrectionsQueryKey,
+	exploreTagQueryKey,
 	findSongByIdQueryKey,
-	getCorrectionDiffQueryKey,
 	getCorrectionQueryKey,
 	getCorrectionSubmissionsQueryKey,
+	getTagsQueryKey,
+	searchTagInfiniteQueryKey,
 } from "~/hey-api/@tanstack/solid-query.gen"
 
-import { refreshCorrectionQueries } from "./cache"
-
-const correction = {
-	correctionId: 7,
-	entityType: "Song",
-	entityId: 12,
-} as const
+import {
+	refreshCorrectionQueries,
+	refreshPublishedEntityQueries,
+} from "./correction"
 
 function historyKey(
 	entity_type: EntityCorrectionsData["path"]["entity_type"],
@@ -34,7 +33,6 @@ describe("correction query refresh", () => {
 		const client = new QueryClient()
 		const queries: QueryKey[] = [
 			getCorrectionQueryKey({ path: { id: 7 } }),
-			getCorrectionDiffQueryKey({ path: { id: 7 } }),
 			getCorrectionSubmissionsQueryKey({ path: { id: 7 } }),
 			compareCorrectionsQueryKey({ path: { id1: 7, id2: 8 } }),
 			compareCorrectionsQueryKey({ path: { id1: 8, id2: 7 } }),
@@ -47,10 +45,7 @@ describe("correction query refresh", () => {
 		client.setQueryData(otherComparison, "unchanged")
 		client.setQueryData(published, "published")
 
-		await refreshCorrectionQueries(client, {
-			...correction,
-			includePublishedData: false,
-		})
+		await refreshCorrectionQueries(client, 7)
 
 		const refreshed = await Promise.all(
 			queries.map((queryKey) =>
@@ -62,14 +57,42 @@ describe("correction query refresh", () => {
 		expect(client.getQueryData(published)).toBe("published")
 	})
 
-	it("refreshes both songs and their histories when approval changes a relation", async () => {
+	it("reloads cached tag names after approval", async () => {
+		expect.hasAssertions()
+		const client = new QueryClient()
+		const queries: QueryKey[] = [
+			TagQueryOption.findByKeyword("rock").queryKey,
+			searchTagInfiniteQueryKey({ query: { search_term: "rock" } }),
+			exploreTagQueryKey({ query: { page: 2 } }),
+			getTagsQueryKey({ path: { entity_type: "song", id: 23 } }),
+			["home::tags", 6],
+		]
+		for (const key of queries) client.setQueryData(key, "Rock")
+
+		await refreshPublishedEntityQueries(client, {
+			entityType: "Tag",
+			entityId: 12,
+			correctionId: 7,
+		})
+
+		const names = await Promise.all(
+			queries.map((queryKey) =>
+				client.ensureQueryData({ queryKey, queryFn: () => "Classic Rock" }),
+			),
+		)
+		expect(names).toStrictEqual(queries.map(() => "Classic Rock"))
+	})
+
+	it("refreshes both sides of a song relation but only the approved song's history", async () => {
 		expect.hasAssertions()
 		const client = new QueryClient()
 		const queries: QueryKey[] = [12, 23].flatMap((id) => [
 			SongQueryOption.findById(id).queryKey,
 			findSongByIdQueryKey({ path: { id } }),
-			historyKey("song", id),
 		])
+		queries.push(historyKey("song", 12))
+		const relatedHistory = historyKey("song", 23)
+		client.setQueryData(relatedHistory, "unchanged")
 		for (const key of queries) client.setQueryData(key, "old")
 		const related = getCorrectionQueryKey({ path: { id: 8 } })
 		const unrelated = getCorrectionQueryKey({ path: { id: 9 } })
@@ -82,14 +105,59 @@ describe("correction query refresh", () => {
 			data: { status: "Pending", entity_type: "Artist", entity_id: 23 },
 		})
 
-		await refreshCorrectionQueries(client, {
-			...correction,
-			includePublishedData: true,
+		await refreshPublishedEntityQueries(client, {
+			entityType: "Song",
+			entityId: 12,
+			correctionId: 7,
 		})
 
 		for (const key of queries) expect(client.getQueryData(key)).toBeUndefined()
 		expect(client.getQueryData(related)).toBeUndefined()
+		expect(client.getQueryData(relatedHistory)).toBe("unchanged")
 		expect(client.getQueryData(unrelated)).toBeDefined()
+	})
+
+	it("refetches the open correction once and clears other pending details for the same entity", async () => {
+		expect.hasAssertions()
+		const client = new QueryClient()
+		const pending = {
+			status: "Ok",
+			data: { status: "Pending", entity_type: "CreditRole", entity_id: 12 },
+		}
+		const other = getCorrectionQueryKey({ path: { id: 8 } })
+		client.setQueryData(other, pending)
+		const unrelated = getCorrectionQueryKey({ path: { id: 9 } })
+		client.setQueryData(unrelated, {
+			...pending,
+			data: { ...pending.data, entity_id: 23 },
+		})
+		const queryFn = vi.fn<() => typeof pending>(() => ({
+			status: "Ok",
+			data: { ...pending.data, status: "Approved" },
+		}))
+		const observer = new QueryObserver(client, {
+			queryKey: getCorrectionQueryKey({ path: { id: 7 } }),
+			initialData: pending,
+			staleTime: Infinity,
+			queryFn,
+		})
+		const unsubscribe = observer.subscribe(vi.fn())
+
+		try {
+			await refreshPublishedEntityQueries(client, {
+				entityType: "CreditRole",
+				entityId: 12,
+				correctionId: 7,
+			})
+
+			expect(queryFn).toHaveBeenCalledTimes(1)
+			expect(observer.getCurrentResult().data?.data.status).toBe("Approved")
+			expect(client.getQueryData(other)).toBeUndefined()
+			expect(client.getQueryData(unrelated)).toBeDefined()
+		} finally {
+			unsubscribe()
+			client.clear()
+		}
 	})
 
 	it("refreshes only the edited credit role's history", async () => {
@@ -101,10 +169,10 @@ describe("correction query refresh", () => {
 		for (const key of [history, otherRole, lyrics])
 			client.setQueryData(key, "old")
 
-		await refreshCorrectionQueries(client, {
+		await refreshPublishedEntityQueries(client, {
 			entityType: "CreditRole",
 			entityId: 12,
-			includePublishedData: true,
+			correctionId: 7,
 		})
 
 		expect(client.getQueryData(history)).toBeUndefined()

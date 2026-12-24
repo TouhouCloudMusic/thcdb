@@ -27,34 +27,3 @@ export async function findReleaseByKeyword(
 
 	return adaptApiResult(res)
 }
-
-export async function create(options: Opt<"create_release">) {
-	const res = await FetchClient.POST("/release", {
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function update(options: Opt<"update_release">) {
-	const res = await FetchClient.POST("/release/{id}", {
-		params: { path: options.path },
-		body: options.body,
-	})
-
-	return adaptApiResult(res)
-}
-
-export async function updatePendingCorrection(
-	options: Opt<"update_release_pending_correction">,
-) {
-	const res = await FetchClient.POST(
-		"/release/{id}/correction/{correction_id}",
-		{
-			params: { path: options.path },
-			body: options.body,
-		},
-	)
-
-	return adaptApiResult(res)
-}

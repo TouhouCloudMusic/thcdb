@@ -2,13 +2,13 @@ import { Field } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
-import type { ArtistMutation } from "@thc/query"
 import { For } from "solid-js"
 
 import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
 import { lineHeights, fontSizes } from "~/style/tokens.stylex"
-import { CorrectionSubmissionError } from "~/view/correction/pendingCorrection"
+import { CorrectionSubmissionError } from "~/view/correction/submission/CorrectionSubmissionError"
+import type { SubmissionError } from "~/view/correction/submission/mutation"
 
 import { useArtistForm } from "../context"
 
@@ -25,7 +25,7 @@ const styles = stylex.create({
 
 type ArtistFormFormActionsProps = {
 	styles?: StyleXStyles
-	mutation: ReturnType<typeof ArtistMutation.getInstance>
+	error: SubmissionError | undefined
 }
 
 export function ArtistFormActions(props: ArtistFormFormActionsProps) {
@@ -57,7 +57,7 @@ export function ArtistFormActions(props: ArtistFormFormActionsProps) {
 				</For>
 
 				<CorrectionSubmissionError
-					mutation={props.mutation}
+					error={props.error}
 					styles={styles.error}
 				/>
 			</div>
