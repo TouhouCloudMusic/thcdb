@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/solid-query"
 import { createFileRoute } from "@tanstack/solid-router"
 import { createMemo } from "solid-js"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import { profileImageQueueInfiniteOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { IMAGE_QUEUE_PAGE_SIZE, imageQueueListState } from "~/query/imageQueue"
 import { useCurrentUser } from "~/state/user"
@@ -27,11 +27,11 @@ function RouteComponent() {
 	const list = createMemo(() => imageQueueListState(listQuery))
 
 	return (
-		<AuthGuard>
+		<SessionGuard>
 			<UserImageQueuePage
 				username={userCtx.profile?.name}
 				list={list()}
 			/>
-		</AuthGuard>
+		</SessionGuard>
 	)
 }

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/solid-router"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import { languageListQueryOptions } from "~/state/language"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { EditReleasePage } from "~/view/release/edit"
@@ -14,8 +14,8 @@ export const Route = createFileRoute("/release/new")({
 
 function RouteComponent() {
 	return (
-		<AuthGuard>
+		<SessionGuard>
 			<EditReleasePage type="new" />
-		</AuthGuard>
+		</SessionGuard>
 	)
 }

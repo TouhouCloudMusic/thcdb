@@ -79,7 +79,7 @@ export function SessionLoading() {
 	)
 }
 
-function AuthRequired() {
+export function AuthRequired() {
 	const { t } = useLingui()
 	return (
 		<div {...stylex.attrs(styles.page)}>
@@ -109,30 +109,23 @@ function AuthRequired() {
 	)
 }
 
-export function AuthGuard(props: ParentProps) {
+export function SessionGuard(props: ParentProps<{ adminOnly?: boolean }>) {
 	const userCtx = useCurrentUser()
+	const allowedUserId = () =>
+		(!props.adminOnly || hasAdminRole(userCtx.authorization))
+		&& userCtx.profile?.id
 
 	return (
-		<Switch fallback={<AuthRequired />}>
+		<Switch fallback={props.adminOnly ? <Navigate to="/" /> : <AuthRequired />}>
 			<Match when={userCtx.session.status === "loading"}>
 				<SessionLoading />
 			</Match>
-			<Match when={userCtx.session.status === "authenticated"}>
+			<Match
+				when={allowedUserId()}
+				keyed
+			>
 				{props.children}
 			</Match>
-		</Switch>
-	)
-}
-
-export function AdminGuard(props: ParentProps) {
-	const userCtx = useCurrentUser()
-
-	return (
-		<Switch fallback={<Navigate to="/" />}>
-			<Match when={userCtx.session.status === "loading"}>
-				<SessionLoading />
-			</Match>
-			<Match when={hasAdminRole(userCtx.authorization)}>{props.children}</Match>
 		</Switch>
 	)
 }

@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/solid-router"
 import { Show } from "solid-js"
 import * as v from "valibot"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import {
 	followedUserCollectionsInfiniteOptions,
 	userCollectionsInfiniteOptions,
@@ -57,7 +57,7 @@ function RouteComponent() {
 	})
 
 	return (
-		<AuthGuard>
+		<SessionGuard>
 			<Show when={userCtx.profile}>
 				{(profile) => (
 					<Profile
@@ -104,6 +104,6 @@ function RouteComponent() {
 					/>
 				)}
 			</Show>
-		</AuthGuard>
+		</SessionGuard>
 	)
 }

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/solid-router"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { EditArtistPage } from "~/view/artist/edit"
@@ -24,7 +24,7 @@ function RouteComponent() {
 	const state = Route.useLoaderData()
 
 	return (
-		<AuthGuard>
+		<SessionGuard>
 			<CorrectionEditBoundary state={state()}>
 				{(ready) => (
 					<EditArtistPage
@@ -33,6 +33,6 @@ function RouteComponent() {
 					/>
 				)}
 			</CorrectionEditBoundary>
-		</AuthGuard>
+		</SessionGuard>
 	)
 }
