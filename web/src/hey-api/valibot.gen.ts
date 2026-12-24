@@ -213,10 +213,7 @@ export const vCorrectionSortField = v.picklist(["created_at", "updated_at"])
 
 export const vCorrectionStatus = v.picklist(["Pending", "Approved", "Closed"])
 
-export const vCorrectionSubmitKind = v.picklist(["Submitted", "Conflict"])
-
 export const vCorrectionSubmitResult = v.object({
-	kind: vCorrectionSubmitKind,
 	correction_id: v.pipe(
 		v.number(),
 		v.integer(),
@@ -397,7 +394,6 @@ export const vDataVecCreditRoleSummary = v.object({
 export const vDataCorrectionSubmitResult = v.object({
 	status: v.picklist(["Ok"]),
 	data: v.object({
-		kind: vCorrectionSubmitKind,
 		correction_id: v.pipe(
 			v.number(),
 			v.integer(),
@@ -423,24 +419,6 @@ export const vDataCorrectionSubmitResult = v.object({
 			),
 		),
 	}),
-})
-
-export const vDataOptionI32 = v.object({
-	status: v.picklist(["Ok"]),
-	data: v.nullable(
-		v.pipe(
-			v.number(),
-			v.integer(),
-			v.minValue(
-				-2147483648,
-				"Invalid value: Expected int32 to be >= -2147483648",
-			),
-			v.maxValue(
-				2147483647,
-				"Invalid value: Expected int32 to be <= 2147483647",
-			),
-		),
-	),
 })
 
 export const vDataI32 = v.object({
@@ -6768,30 +6746,6 @@ export const vEntityCorrectionsPath = v.object({
 })
 
 export const vEntityCorrectionsResponse = vDataVecCorrectionHistoryItem
-
-export const vPendingCorrectionPath = v.object({
-	entity_type: v.picklist([
-		"artist",
-		"label",
-		"release",
-		"song",
-		"tag",
-		"event",
-		"song-lyrics",
-		"credit-role",
-	]),
-	id: v.pipe(
-		v.number(),
-		v.integer(),
-		v.minValue(
-			-2147483648,
-			"Invalid value: Expected int32 to be >= -2147483648",
-		),
-		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
-	),
-})
-
-export const vPendingCorrectionResponse = vDataOptionI32
 
 export const vDeleteVoteBody2 = vDeleteVoteBody
 

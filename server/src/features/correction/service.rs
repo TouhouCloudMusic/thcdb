@@ -1,9 +1,9 @@
 use correction_core::SubmissionRef;
 use infra_db::{SeaOrmRepository, SeaOrmTxRepo};
-use notification_core::{CorrectionModerationAction, NotificationRecipients};
+use notification_core::CorrectionModerationAction;
 
 use super::{ModerationError, SubmissionError, submission};
-use crate::features::correction::{CorrectionEntity, CorrectionSubmitResult};
+use crate::features::correction::CorrectionEntity;
 use crate::features::user::User;
 use crate::features::user_event::{UserEvent, UserEventSender};
 
@@ -99,38 +99,4 @@ pub async fn create<T: CorrectionEntity>(
         serde_json::Map::new(),
     )
     .await
-}
-
-pub enum CorrectionUpsertResult {
-    Submitted {
-        correction_id: i32,
-        notification_recipients: NotificationRecipients,
-    },
-    Conflict {
-        correction_id: i32,
-    },
-}
-
-impl CorrectionUpsertResult {
-    pub(crate) fn publish_and_respond(
-        self,
-        entity_id: i32,
-        user_events: &UserEventSender,
-    ) -> CorrectionSubmitResult {
-        match self {
-            Self::Submitted {
-                correction_id,
-                notification_recipients,
-            } => {
-                user_events.publish(
-                    UserEvent::NotificationInboxUpdated,
-                    notification_recipients.user_ids,
-                );
-                CorrectionSubmitResult::submitted(correction_id, entity_id)
-            }
-            Self::Conflict { correction_id } => {
-                CorrectionSubmitResult::conflict(correction_id, entity_id)
-            }
-        }
-    }
 }

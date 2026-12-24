@@ -96,7 +96,7 @@ function captureArtistUpdates() {
 			requests.push(await request.json())
 			return HttpResponse.json({
 				status: "Ok",
-				data: { kind: "Submitted", correction_id: 18, entity_id: 1 },
+				data: { correction_id: 18, entity_id: 1 },
 			})
 		}),
 	)

@@ -40,9 +40,6 @@ async function loadSongEditor(data: CorrectionEditData) {
 	const revisionCorrectionId =
 		data.kind === "New" ? undefined : data.submission.correction_id
 	worker.use(
-		http.get("*/api/song/5/pending-correction", () =>
-			HttpResponse.json({ status: "Ok", data: revisionCorrectionId ?? null }),
-		),
 		http.get("*/api/correction/edit/song/5", () =>
 			HttpResponse.json({ status: "Ok", data }),
 		),
@@ -57,9 +54,7 @@ async function loadSongEditor(data: CorrectionEditData) {
 		status: "Ok",
 		data: [language],
 	})
-	const state = await loadSongEdit(queryClient, song.id, revisionCorrectionId)
-	assert(state.kind === "Ready")
-	return state
+	return loadSongEdit(queryClient, song.id, revisionCorrectionId)
 }
 
 async function renderSongEditor(data: CorrectionEditData) {
@@ -98,7 +93,7 @@ function captureSubmissions(path: string) {
 			requests.push(await request.json())
 			return HttpResponse.json({
 				status: "Ok",
-				data: { kind: "Submitted", correction_id: 18, entity_id: 5 },
+				data: { correction_id: 18, entity_id: 5 },
 			})
 		}),
 	)

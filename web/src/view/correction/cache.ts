@@ -2,7 +2,7 @@ import { partialMatchKey } from "@tanstack/solid-query"
 import type { Query, QueryClient, QueryKey } from "@tanstack/solid-query"
 import { EventQueryOption, LabelQueryOption } from "@thc/query"
 
-import { correctionEditPath, entityPath } from "~/domain/entity/path"
+import { entityPath } from "~/domain/entity/path"
 import type { EntityType, GetCorrectionResponse } from "~/hey-api"
 import {
 	entityCorrectionsQueryKey,
@@ -11,10 +11,8 @@ import {
 	findLabelByIdQueryKey,
 	findReleaseByIdQueryKey,
 	getCorrectionDiffQueryKey,
-	getCorrectionEditDataQueryKey,
 	getCorrectionQueryKey,
 	getCorrectionSubmissionsQueryKey,
-	pendingCorrectionQueryKey,
 } from "~/hey-api/@tanstack/solid-query.gen"
 
 const artistDetails = [["artist::profile"], [{ _id: "findArtistById" }]]
@@ -101,12 +99,7 @@ export async function refreshCorrectionQueries(
 	},
 ) {
 	const path = entityPath(entityType, entityId)
-	const keys: QueryKey[] = [
-		pendingCorrectionQueryKey({ path }),
-		getCorrectionEditDataQueryKey({
-			path: correctionEditPath(entityType, entityId),
-		}),
-	]
+	const keys: QueryKey[] = []
 	if (correctionId !== undefined) {
 		const options = { path: { id: correctionId } }
 		keys.push(
@@ -128,10 +121,7 @@ export async function refreshCorrectionQueries(
 		keys.push(...publishedEntityQueryKeys(entityType, entityId))
 		if (affectsRelatedEntities) {
 			const allOfType = { entity_type: path.entity_type }
-			keys.push(
-				[{ _id: "entityCorrections", path: allOfType }],
-				[{ _id: "getCorrectionEditData", path: allOfType }],
-			)
+			keys.push([{ _id: "entityCorrections", path: allOfType }])
 		} else {
 			keys.push(entityCorrectionsQueryKey({ path }))
 		}

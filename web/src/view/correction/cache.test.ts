@@ -9,10 +9,8 @@ import {
 	entityCorrectionsQueryKey,
 	findSongByIdQueryKey,
 	getCorrectionDiffQueryKey,
-	getCorrectionEditDataQueryKey,
 	getCorrectionQueryKey,
 	getCorrectionSubmissionsQueryKey,
-	pendingCorrectionQueryKey,
 } from "~/hey-api/@tanstack/solid-query.gen"
 
 import { refreshCorrectionQueries } from "./cache"
@@ -40,11 +38,6 @@ describe("correction query refresh", () => {
 			getCorrectionSubmissionsQueryKey({ path: { id: 7 } }),
 			compareCorrectionsQueryKey({ path: { id1: 7, id2: 8 } }),
 			compareCorrectionsQueryKey({ path: { id1: 8, id2: 7 } }),
-			pendingCorrectionQueryKey({ path: { entity_type: "song", id: 12 } }),
-			getCorrectionEditDataQueryKey({
-				path: { entity_type: "song", entity_id: 12 },
-				query: { correction_id: 7 },
-			}),
 		]
 		for (const key of queries) client.setQueryData(key, "old")
 		const otherComparison = compareCorrectionsQueryKey({
@@ -76,9 +69,6 @@ describe("correction query refresh", () => {
 			SongQueryOption.findById(id).queryKey,
 			findSongByIdQueryKey({ path: { id } }),
 			historyKey("song", id),
-			getCorrectionEditDataQueryKey({
-				path: { entity_type: "song", entity_id: id },
-			}),
 		])
 		for (const key of queries) client.setQueryData(key, "old")
 		const related = getCorrectionQueryKey({ path: { id: 8 } })

@@ -1,8 +1,7 @@
 use utoipa_axum::router::OpenApiRouter;
 
 use super::{
-    compare, detail, diff, edit, history, moderation, pending, submissions,
-    subscription,
+    compare, detail, diff, edit, history, moderation, submissions, subscription,
 };
 use crate::adapter::inbound::rest::state::ArcAppState;
 
@@ -13,7 +12,6 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
         .merge(edit::router())
         .merge(diff::router())
         .merge(moderation::router())
-        .merge(pending::router())
         .merge(history::router())
         .merge(submissions::router())
         .merge(subscription::router())

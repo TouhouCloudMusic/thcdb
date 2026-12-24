@@ -6,7 +6,7 @@ import * as v from "valibot"
 
 import { vNewLabel } from "~/hey-api/valibot.gen"
 import { languageListQueryOptions } from "~/state/language"
-import { ensurePendingCorrectionEditable } from "~/view/correction/pendingCorrection"
+import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
 import { createReferenceLoader } from "~/view/entity/references"
 import { StoredLinks } from "~/view/entity/schema"
 
@@ -27,8 +27,7 @@ export async function loadLabelEdit(
 	const label = await client.ensureQueryData(LabelQueryOption.findById(labelId))
 	if (O.isNone(label)) throw notFound()
 
-	return ensurePendingCorrectionEditable(
-		client,
+	return loadCorrectionEdit(
 		{
 			entityType: "Label",
 			entity: label.value,

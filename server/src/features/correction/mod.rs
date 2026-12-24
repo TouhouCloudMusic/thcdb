@@ -8,7 +8,6 @@ mod http;
 pub(crate) mod input;
 mod model;
 mod moderation;
-mod pending;
 mod repo;
 pub mod service;
 mod shared;

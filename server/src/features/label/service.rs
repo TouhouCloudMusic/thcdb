@@ -50,6 +50,9 @@ impl Service {
             .await
             .map_err(crate::infra::database::error::DatabaseError::from)?;
 
-        Ok(CorrectionSubmitResult::submitted(correction_id, entity_id))
+        Ok(CorrectionSubmitResult {
+            correction_id,
+            entity_id,
+        })
     }
 }

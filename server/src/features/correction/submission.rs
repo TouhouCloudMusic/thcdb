@@ -6,15 +6,15 @@ use artist_repo::mutation::NewArtist;
 use auth_core::permission::{Permission, user_has_permission};
 use correction_core::catalog::Snapshot;
 pub(super) use correction_core::latest_submission as latest;
-use correction_core::{CreateResult, NewSubmission, SubmissionRef};
+use correction_core::{NewSubmission, PendingCorrection, SubmissionRef};
 use credit_role_repo::mutation::NewCreditRole;
 use entity::correction;
-use entity::enums::{CorrectionStatus, CorrectionType, EntityType};
+use entity::enums::{CorrectionType, EntityType};
 use event_repo::mutation::NewEvent;
 use infra_db::SeaOrmTxRepo;
 use label_repo::mutation::NewLabel;
 use release_repo::mutation::NewRelease;
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
+use sea_orm::ConnectionTrait;
 use serde_json::Value;
 use song_lyrics_repo::mutation::NewSongLyricsEdit;
 use song_repo::mutation::NewSong;
@@ -22,9 +22,9 @@ use tag_repo::mutation::NewTag;
 
 use super::SubmissionError;
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::features::correction::service::CorrectionUpsertResult;
 use crate::features::correction::{CorrectionEntity, CorrectionSubmitResult};
 use crate::features::user::User;
+use crate::features::user_event::UserEvent;
 use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
 use crate::shared::error::InternalError;
 
@@ -113,28 +113,12 @@ impl<T: CorrectionEntity + Into<Input>> Submission<T> {
         app: &ArcAppState,
         user: User,
     ) -> Result<CorrectionSubmitResult, SubmissionError> {
-        let entity_id = self.entity_id;
         let tx_repo = app
             .sea_orm_repo
             .begin_tx()
             .await
             .db_context("begin correction submission")?;
-        let result = self.submit_in_transaction(tx_repo.conn(), &user).await?;
-        if matches!(result, CorrectionUpsertResult::Submitted { .. }) {
-            tx_repo
-                .commit()
-                .await
-                .db_context("commit correction submission")?;
-        }
-
-        Ok(result.publish_and_respond(entity_id, &app.user_events))
-    }
-
-    async fn submit_in_transaction(
-        self,
-        tx: &infra_db::DatabaseTransaction,
-        user: &User,
-    ) -> Result<CorrectionUpsertResult, SubmissionError> {
+        let tx = tx_repo.conn();
         let entity_type = T::entity_type();
         let Self {
             entity_id,
@@ -144,22 +128,9 @@ impl<T: CorrectionEntity + Into<Input>> Submission<T> {
             baseline_snapshot,
         } = self;
 
-        let pending = if let Some(target) = target {
-            let locked = correction_core::lock_correction(tx, target)
-                .await?
-                .ok_or(SubmissionError::NotFound)?;
-            ensure_can_edit(
-                tx,
-                user,
-                locked.correction(),
-                entity_type,
-                entity_id,
-            )
-            .await?;
-            Some(locked.verify_pending_submission().await?)
-        } else {
-            None
-        };
+        let pending =
+            lock_pending_for_edit(tx, &user, target, entity_type, entity_id)
+                .await?;
 
         let next = {
             let proposed = data
@@ -185,16 +156,9 @@ impl<T: CorrectionEntity + Into<Input>> Submission<T> {
                     .ok_or(SubmissionError::DuplicateSubmission)?;
                 (updated.correction_id, Some(updated.submission_id))
             } else {
-                match next.create_pending(tx, entity_type, entity_id).await? {
-                    CreateResult::Created { correction_id } => {
-                        (correction_id, None)
-                    }
-                    CreateResult::Conflict { correction_id } => {
-                        return Ok(CorrectionUpsertResult::Conflict {
-                            correction_id,
-                        });
-                    }
-                }
+                let correction_id =
+                    next.create_pending(tx, entity_type, entity_id).await?;
+                (correction_id, None)
             };
 
         correction_subscription::subscribe(tx, user.id, correction_id)
@@ -217,11 +181,39 @@ impl<T: CorrectionEntity + Into<Input>> Submission<T> {
             )
             .await?
         };
-        Ok(CorrectionUpsertResult::Submitted {
+
+        tx_repo
+            .commit()
+            .await
+            .db_context("commit correction submission")?;
+        app.user_events.publish(
+            UserEvent::NotificationInboxUpdated,
+            notification_recipients.user_ids,
+        );
+
+        Ok(CorrectionSubmitResult {
             correction_id,
-            notification_recipients,
+            entity_id,
         })
     }
+}
+
+async fn lock_pending_for_edit<'tx>(
+    tx: &'tx infra_db::DatabaseTransaction,
+    user: &User,
+    target: Option<SubmissionRef>,
+    entity_type: EntityType,
+    entity_id: i32,
+) -> Result<Option<PendingCorrection<'tx>>, SubmissionError> {
+    let Some(target) = target else {
+        return Ok(None);
+    };
+    let locked = correction_core::lock_correction(tx, target)
+        .await?
+        .ok_or(SubmissionError::NotFound)?;
+    ensure_can_edit(tx, user, locked.correction(), entity_type, entity_id)
+        .await?;
+    Ok(Some(locked.verify_pending_submission().await?))
 }
 
 pub(crate) async fn pending_candidate(
@@ -230,15 +222,9 @@ pub(crate) async fn pending_candidate(
     entity_id: i32,
     correction_id: i32,
 ) -> Result<Option<Value>, DatabaseError> {
-    let correction = entity::correction::Entity::find_by_id(correction_id)
-        .filter(entity::correction::Column::EntityType.eq(entity_type))
-        .filter(entity::correction::Column::EntityId.eq(entity_id))
-        .filter(
-            entity::correction::Column::Status.eq(CorrectionStatus::Pending),
-        )
-        .one(tx)
-        .await
-        .db_context("resolve pending correction candidate")?;
+    let correction =
+        super::repo::find_pending(tx, entity_type, entity_id, correction_id)
+            .await?;
     if correction.is_none() {
         return Ok(None);
     }

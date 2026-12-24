@@ -9,6 +9,6 @@ pub use query::{
     find_by_id, find_correction, list_approved_corrections,
 };
 pub use submission::{
-    CreateResult, LockedCorrection, NewSubmission, PendingCorrection,
-    PendingCorrectionError, SubmissionRef, latest_submission, lock_correction,
+    LockedCorrection, NewSubmission, PendingCorrection, PendingCorrectionError,
+    SubmissionRef, latest_submission, lock_correction,
 };

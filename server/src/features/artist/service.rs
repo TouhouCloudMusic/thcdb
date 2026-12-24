@@ -54,6 +54,9 @@ impl Service {
 
         tx_repo.commit().await?;
 
-        Ok(CorrectionSubmitResult::submitted(correction_id, entity_id))
+        Ok(CorrectionSubmitResult {
+            correction_id,
+            entity_id,
+        })
     }
 }

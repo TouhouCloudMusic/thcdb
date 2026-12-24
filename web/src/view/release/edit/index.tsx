@@ -24,7 +24,6 @@ import { px } from "~/style/tokens.stylex"
 import {
 	CorrectionSubmissionError,
 	createEntityFormSubmit,
-	PendingCorrectionBoundary,
 } from "~/view/correction/pendingCorrection"
 
 import { LocalizedTitlesField } from "./comp/LocalizedTitlesField"
@@ -73,13 +72,12 @@ function FormContent(props: Props) {
 		}
 	}
 
-	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
-		createEntityFormSubmit({
-			form,
-			entityType: "Release",
-			target: props,
-			mutation: ReleaseMutation.getInstance(),
-		})
+	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
+		form,
+		entityType: "Release",
+		target: props,
+		mutation: ReleaseMutation.getInstance(),
+	})
 
 	const dateFields = [
 		{
@@ -103,87 +101,85 @@ function FormContent(props: Props) {
 	] as const
 
 	return (
-		<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
-			<Form
-				of={form}
-				onSubmit={handleSubmit}
-			>
-				<div {...stylex.attrs(formLayout.grid)}>
-					<div {...stylex.attrs(formLayout.main, formLayout.fields)}>
-						<TitleField of={form} />
-						<ReleaseTypeField of={form} />
-						<LocalizedTitlesField of={form} />
-					</div>
-
-					<div {...stylex.attrs(formLayout.wide, formLayout.fields)}>
-						<For each={dateFields}>
-							{(it) => (
-								<div {...stylex.attrs(styles.dateField)}>
-									<label {...stylex.attrs(formStyles.label, formLayout.full)}>
-										{it.label}
-									</label>
-									<Field
-										of={form}
-										path={["data", it.key]}
-									>
-										{(field) => (
-											<>
-												<DateWithPrecision
-													value={field.input}
-													setValue={field.onInput}
-												/>
-												<For each={field.errors}>
-													{(error) => (
-														<FormComp.ErrorMessage styles={formLayout.full}>
-															{error}
-														</FormComp.ErrorMessage>
-													)}
-												</For>
-											</>
-										)}
-									</Field>
-								</div>
-							)}
-						</For>
-					</div>
-
-					<div {...stylex.attrs(formLayout.main, formLayout.fields)}>
-						<ReleaseArtistsField of={form} />
-						<ReleaseCatalogNumbersField of={form} />
-						<ReleaseEventsField of={form} />
-						<ReleaseTracksField of={form} />
-						<ReleaseCreditsField of={form} />
-						<ExternalLinksField field={links} />
-					</div>
-
-					<Field
-						of={form}
-						path={["description"]}
-					>
-						{(field) => (
-							<InputField.Root styles={formLayout.wide}>
-								<InputField.Label>{t`Correction Description`}</InputField.Label>
-								<InputField.Textarea
-									{...field.props}
-									value={field.input}
-								/>
-
-								<For each={field.errors}>
-									{(error) => <InputField.Error>{error}</InputField.Error>}
-								</For>
-							</InputField.Root>
-						)}
-					</Field>
-					<CorrectionSubmissionError mutation={mutation} />
+		<Form
+			of={form}
+			onSubmit={handleSubmit}
+		>
+			<div {...stylex.attrs(formLayout.grid)}>
+				<div {...stylex.attrs(formLayout.main, formLayout.fields)}>
+					<TitleField of={form} />
+					<ReleaseTypeField of={form} />
+					<LocalizedTitlesField of={form} />
 				</div>
-				<FormActionBar
-					submitting={isSubmitting()}
-					disabled={isSubmitting()}
-					styles={styles.actions}
-					onSubmit={handleSubmitClick}
-				/>
-			</Form>
-		</PendingCorrectionBoundary>
+
+				<div {...stylex.attrs(formLayout.wide, formLayout.fields)}>
+					<For each={dateFields}>
+						{(it) => (
+							<div {...stylex.attrs(styles.dateField)}>
+								<label {...stylex.attrs(formStyles.label, formLayout.full)}>
+									{it.label}
+								</label>
+								<Field
+									of={form}
+									path={["data", it.key]}
+								>
+									{(field) => (
+										<>
+											<DateWithPrecision
+												value={field.input}
+												setValue={field.onInput}
+											/>
+											<For each={field.errors}>
+												{(error) => (
+													<FormComp.ErrorMessage styles={formLayout.full}>
+														{error}
+													</FormComp.ErrorMessage>
+												)}
+											</For>
+										</>
+									)}
+								</Field>
+							</div>
+						)}
+					</For>
+				</div>
+
+				<div {...stylex.attrs(formLayout.main, formLayout.fields)}>
+					<ReleaseArtistsField of={form} />
+					<ReleaseCatalogNumbersField of={form} />
+					<ReleaseEventsField of={form} />
+					<ReleaseTracksField of={form} />
+					<ReleaseCreditsField of={form} />
+					<ExternalLinksField field={links} />
+				</div>
+
+				<Field
+					of={form}
+					path={["description"]}
+				>
+					{(field) => (
+						<InputField.Root styles={formLayout.wide}>
+							<InputField.Label>{t`Correction Description`}</InputField.Label>
+							<InputField.Textarea
+								{...field.props}
+								value={field.input}
+							/>
+
+							<For each={field.errors}>
+								{(error) => <InputField.Error>{error}</InputField.Error>}
+							</For>
+						</InputField.Root>
+					)}
+				</Field>
+				<CorrectionSubmissionError mutation={mutation} />
+			</div>
+			<FormActionBar
+				submitting={isSubmitting()}
+				disabled={isSubmitting()}
+				styles={styles.actions}
+				onSubmit={handleSubmitClick}
+			/>
+		</Form>
 	)
 }
 

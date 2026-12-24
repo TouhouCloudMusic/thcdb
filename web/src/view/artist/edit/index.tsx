@@ -14,10 +14,7 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import {
-	createEntityFormSubmit,
-	PendingCorrectionBoundary,
-} from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { ArtistFormAliasesField } from "./comp/Aliases"
 import { ArtistFormNameField } from "./comp/ArtistName"
@@ -116,60 +113,57 @@ export function EditArtistPage(props: Props): JSX.Element {
 	const form = controller.formStore
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
-		createEntityFormSubmit({
-			form,
-			entityType: "Artist",
-			target: props,
-			mutation: ArtistMutation.getInstance(),
-		})
+	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
+		form,
+		entityType: "Artist",
+		target: props,
+		mutation: ArtistMutation.getInstance(),
+	})
 
 	return (
 		<PageLayout styles={[styles.page]}>
 			<PageHeader type={props.type} />
-			<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
-				<ArtistFormProvider value={controller}>
-					<Form
-						of={form}
-						{...stylex.attrs(styles.form)}
-						onSubmit={handleSubmit}
-						onReset={(event) => {
-							event.preventDefault()
-							event.stopImmediatePropagation()
-							controller.reset()
-						}}
-					>
-						<div {...stylex.attrs(styles.fields)}>
-							<ArtistFormNameField />
+			<ArtistFormProvider value={controller}>
+				<Form
+					of={form}
+					{...stylex.attrs(styles.form)}
+					onSubmit={handleSubmit}
+					onReset={(event) => {
+						event.preventDefault()
+						event.stopImmediatePropagation()
+						controller.reset()
+					}}
+				>
+					<div {...stylex.attrs(styles.fields)}>
+						<ArtistFormNameField />
 
-							<ArtistFormArtistTypeField />
+						<ArtistFormArtistTypeField />
 
-							<ArtistFormLocalizedNames />
+						<ArtistFormLocalizedNames />
 
-							<ArtistFormAliasesField styles={styles.field} />
+						<ArtistFormAliasesField styles={styles.field} />
 
-							<ArtistFormTextAliases styles={styles.field} />
+						<ArtistFormTextAliases styles={styles.field} />
 
-							<ArtistFormDateFields />
+						<ArtistFormDateFields />
 
-							<ArtistFormLocationFields />
+						<ArtistFormLocationFields />
 
-							<ArtistFormMembership />
+						<ArtistFormMembership />
 
-							<ExternalLinksField
-								field={links}
-								styles={styles.field}
-							/>
-
-							<ArtistFormActions mutation={mutation} />
-						</div>
-						<FormActionBar
-							submitting={isSubmitting()}
-							disabled={isSubmitting()}
+						<ExternalLinksField
+							field={links}
+							styles={styles.field}
 						/>
-					</Form>
-				</ArtistFormProvider>
-			</PendingCorrectionBoundary>
+
+						<ArtistFormActions mutation={mutation} />
+					</div>
+					<FormActionBar
+						submitting={isSubmitting()}
+						disabled={isSubmitting()}
+					/>
+				</Form>
+			</ArtistFormProvider>
 		</PageLayout>
 	)
 }

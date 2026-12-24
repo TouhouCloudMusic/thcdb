@@ -154,33 +154,8 @@ impl<T> UpdateCorrectionRequest<T> {
 
 #[derive(Serialize, ToSchema)]
 pub struct CorrectionSubmitResult {
-    pub kind: CorrectionSubmitKind,
-    correction_id: i32,
+    pub correction_id: i32,
     pub entity_id: i32,
-}
-
-#[derive(Serialize, ToSchema)]
-pub enum CorrectionSubmitKind {
-    Submitted,
-    Conflict,
-}
-
-impl CorrectionSubmitResult {
-    pub const fn submitted(correction_id: i32, entity_id: i32) -> Self {
-        Self {
-            kind: CorrectionSubmitKind::Submitted,
-            correction_id,
-            entity_id,
-        }
-    }
-
-    pub const fn conflict(correction_id: i32, entity_id: i32) -> Self {
-        Self {
-            kind: CorrectionSubmitKind::Conflict,
-            correction_id,
-            entity_id,
-        }
-    }
 }
 
 #[derive(Deserialize, ToSchema)]
