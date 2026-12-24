@@ -51,23 +51,6 @@ export function ArtistFormActions(props: ArtistFormFormActionsProps) {
 				)}
 			</Field>
 
-			<Field
-				of={formStore}
-				path={["type"]}
-			>
-				{(field) => (
-					<InputField.Root styles={props.styles}>
-						<InputField.Input
-							{...field.props}
-							hidden
-							id={field.path.join(".")}
-							value={field.input ?? ""}
-						/>
-						<InputField.Error>{field.errors?.[0]}</InputField.Error>
-					</InputField.Root>
-				)}
-			</Field>
-
 			<div {...stylex.attrs(styles.column, props.styles)}>
 				<For each={formStore.errors}>
 					{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}

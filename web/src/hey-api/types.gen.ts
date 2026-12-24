@@ -201,7 +201,8 @@ export type CorrectionDiffEntry = {
 }
 
 export type CorrectionEditData = CorrectionEditMode & {
-	basis: unknown
+	initial: unknown
+	references: CorrectionEditReferences
 	baseline_snapshot: {
 		[key: string]: unknown
 	}
@@ -214,7 +215,6 @@ export type CorrectionEditMode =
 	| {
 			submission: SubmissionRef
 			description: string
-			candidate: unknown
 			kind: "Edit"
 	  }
 	| {
@@ -224,6 +224,16 @@ export type CorrectionEditMode =
 			upstream_changes: Array<CorrectionDiffEntry>
 			kind: "Outdated"
 	  }
+
+export type CorrectionEditReferences = {
+	artists: Array<NamedReference>
+	roles: Array<NamedReference>
+	labels: Array<NamedReference>
+	events: Array<NamedReference>
+	songs: Array<SongRef>
+	tags: Array<NamedReference>
+	languages: Array<Language>
+}
 
 export type CorrectionHistoryItem = {
 	id: number
@@ -917,7 +927,8 @@ export type DataCorrectionDiff = {
 export type DataCorrectionEditData = {
 	status: "Ok"
 	data: CorrectionEditMode & {
-		basis: unknown
+		initial: unknown
+		references: CorrectionEditReferences
 		baseline_snapshot: {
 			[key: string]: unknown
 		}
@@ -1267,6 +1278,11 @@ export type Membership = {
 export type Message = {
 	status: "Ok"
 	message: string
+}
+
+export type NamedReference = {
+	id: number
+	name: string
 }
 
 export type NewArtist = {

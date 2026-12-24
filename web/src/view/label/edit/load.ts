@@ -1,40 +1,36 @@
-import type { QueryClient } from "@tanstack/solid-query"
-import { notFound } from "@tanstack/solid-router"
-import { LabelQueryOption } from "@thc/query"
-import { Option as O } from "effect"
 import * as v from "valibot"
 
+import { DateWithPrecision } from "~/domain/shared"
+import type { NewLabel } from "~/hey-api"
 import { vNewLabel } from "~/hey-api/valibot.gen"
-import { languageListQueryOptions } from "~/state/language"
-import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
-import { createReferenceLoader } from "~/view/entity/references"
+import { defineCorrectionEditor } from "~/view/correction/editor"
+import { localizedNames } from "~/view/entity/references"
+import type { EditReferences } from "~/view/entity/references"
 import { StoredLinks } from "~/view/entity/schema"
 
-import { prepareLabelEdit } from "./hook/init"
+import type { LabelFormInput } from "./schema"
+
+export function prepareLabelEdit(
+	data: NewLabel,
+	references: EditReferences,
+): LabelFormInput["data"] {
+	return {
+		...data,
+		localized_names: localizedNames(data.localized_names, references.language),
+		founders: (data.founders ?? []).map(references.artist),
+		founded_date: DateWithPrecision.toInput(data.founded_date),
+		dissolved_date: DateWithPrecision.toInput(data.dissolved_date),
+		links: data.links ?? [],
+	}
+}
 
 const LabelEditSchema = v.object({
 	...vNewLabel.entries,
 	links: v.nullish(StoredLinks),
 })
 
-export async function loadLabelEdit(
-	client: QueryClient,
-	labelId: number,
-	correctionId: number | undefined,
-) {
-	void client.prefetchQuery(languageListQueryOptions())
-
-	const label = await client.ensureQueryData(LabelQueryOption.findById(labelId))
-	if (O.isNone(label)) throw notFound()
-
-	return loadCorrectionEdit(
-		{
-			entityType: "Label",
-			entity: label.value,
-			revisionCorrectionId: correctionId,
-		},
-		LabelEditSchema,
-		(candidate) =>
-			prepareLabelEdit(candidate, label.value, createReferenceLoader(client)),
-	)
-}
+export const createLabelEditor = defineCorrectionEditor(
+	"Label",
+	LabelEditSchema,
+	prepareLabelEdit,
+)

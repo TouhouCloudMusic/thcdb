@@ -4,15 +4,14 @@ import { describe, expect, it, vi } from "vitest"
 import type { NewTag } from "~/hey-api"
 import { createMockNamedReference } from "~/mock/reference"
 import { createMockTag } from "~/mock/tag"
+import { createEntityEdit } from "~/view/correction/model"
+import { createEditReferences } from "~/view/entity/references"
 import { renderEditor } from "~/view/entity/test/edit_form"
-import {
-	mockCorrectionEdit,
-	mockEditorReferences,
-} from "~/view/entity/test/editor"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 import { getCapturedForm } from "~/view/entity/test/form_mock"
 import { EditTagPage } from "~/view/tag/edit"
 
-import { prepareTagEdit } from "./hook/init"
+import { prepareTagEdit } from "./load"
 
 await vi.hoisted(() => import("~/view/entity/test/form_mock"))
 
@@ -20,8 +19,6 @@ const alternativeName = createMockNamedReference(13)
 const relatedTag = createMockNamedReference(14)
 const tag = createMockTag(12, {
 	type: "Genre",
-	alt_names: [alternativeName],
-	relations: [{ tag: { ...relatedTag, type: "Genre" }, type: "Inherit" }],
 })
 
 describe("tag editor", () => {
@@ -35,21 +32,18 @@ describe("tag editor", () => {
 			alt_names: [alternativeName.name],
 			relations: [{ related_tag_id: relatedTag.id, type: "Inherit" }],
 		}
-		const initialData = await prepareTagEdit(
+		const edit = mockCorrectionEdit(candidate, { tags: [relatedTag] })
+		const initialData = prepareTagEdit(
 			candidate,
-			tag,
-			mockEditorReferences(),
+			createEditReferences(edit.references),
 		)
 		await renderEditor(() => (
 			<EditTagPage
 				type="edit"
-				entity={tag}
-				edit={mockCorrectionEdit(candidate)}
-				initialData={initialData}
+				{...createEntityEdit(tag.id, edit, initialData)}
 			/>
 		))
 		const expected = {
-			type: "Update",
 			description: "",
 			data: {
 				name: tag.name,

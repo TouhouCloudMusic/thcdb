@@ -63,5 +63,5 @@ export async function renderEditor(
 		expect(result.container.querySelector("form")).not.toBeNull(),
 	)
 
-	return result
+	return { ...result, router }
 }

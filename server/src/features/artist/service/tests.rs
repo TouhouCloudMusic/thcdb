@@ -112,7 +112,7 @@ async fn approving_a_group_edit_replaces_memberships_with_their_roles_and_tenure
     let editor =
         test_support::open_editor(&app, &author, "artist", group_id, None)
             .await?;
-    assert_eq!(editor["basis"]["memberships"], original);
+    assert_eq!(editor["initial"]["memberships"], original);
 
     let continuing_id = test_support::create(
         &app,
@@ -163,8 +163,47 @@ async fn approving_a_group_edit_replaces_memberships_with_their_roles_and_tenure
     let editor =
         test_support::open_editor(&app, &author, "artist", group_id, None)
             .await?;
-    assert_eq!(editor["basis"]["memberships"], revised);
+    assert_eq!(editor["initial"]["memberships"], revised);
     assert_eq!(retained_ids().await?, before);
+    Ok(())
+}
+
+#[tokio::test]
+async fn editing_a_group_proposal_loads_its_members_and_shared_role_once()
+-> Result<()> {
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let app = artist_correction_router(&state);
+    let conn = &state.sea_orm_repo.conn;
+    let author = MockUser::with_label("group_editor")
+        .insert(conn)
+        .await?
+        .into();
+    let first = MockArtist::named("Aya").insert(conn).await?;
+    let second = MockArtist::named("Marisa").insert(conn).await?;
+    let role = create_credit_role(&app, &author, "Backing vocals").await?;
+    let mut data = json!({"name": "Duo", "artist_type": "Multiple"});
+    let id =
+        test_support::create(&app, &author, "artist", data.clone()).await?;
+    data["memberships"] = json!([
+        {"artist_id": first.id, "roles": [role], "tenure": []},
+        {"artist_id": second.id, "roles": [role], "tenure": []},
+    ]);
+    let proposal =
+        test_support::submit_edit(&app, &author, "artist", id, None, data)
+            .await?;
+
+    let editor =
+        test_support::open_editor(&app, &author, "artist", id, Some(proposal))
+            .await?;
+    assert_eq!(
+        editor["references"]["artists"],
+        json!([{"id": first.id, "name": "Aya"}, {"id": second.id, "name": "Marisa"}])
+    );
+    assert_eq!(
+        editor["references"]["roles"],
+        json!([{"id": role, "name": "Backing vocals"}])
+    );
     Ok(())
 }
 
@@ -212,7 +251,7 @@ async fn pending_member_and_group_reorders_can_be_approved_independently()
     let reorder = async |id, expected_tenure| {
         let mut data =
             test_support::open_editor(&app, &author, "artist", id, None)
-                .await?["basis"]
+                .await?["initial"]
                 .take();
         assert_eq!(data["memberships"][0]["tenure"], expected_tenure);
         data["memberships"]
@@ -260,7 +299,7 @@ async fn pending_member_and_group_reorders_can_be_approved_independently()
         let editor =
             test_support::open_editor(&app, &author, "artist", id, None)
                 .await?;
-        assert_eq!(editor["basis"]["memberships"], input["memberships"]);
+        assert_eq!(editor["initial"]["memberships"], input["memberships"]);
     }
     Ok(())
 }
@@ -286,7 +325,7 @@ async fn reordering_roles_in_a_group_makes_the_members_pending_rename_outdated()
     })).await?;
     let mut artist_data =
         test_support::open_editor(&app, &author, "artist", member, None)
-            .await?["basis"]
+            .await?["initial"]
             .take();
     artist_data["name"] = json!("Renamed");
     let rename = test_support::submit_edit(
@@ -300,7 +339,7 @@ async fn reordering_roles_in_a_group_makes_the_members_pending_rename_outdated()
     .await?;
     let mut group_data =
         test_support::open_editor(&app, &author, "artist", group, None).await?
-            ["basis"]
+            ["initial"]
             .take();
     group_data["memberships"][0]["roles"] = json!([bassist, vocalist]);
     let reorder = test_support::submit_edit(
@@ -320,10 +359,25 @@ async fn reordering_roles_in_a_group_makes_the_members_pending_rename_outdated()
         result,
         Err(correction::ModerationError::Conflict(_))
     ));
-    for (id, other) in [(member, group), (group, member)] {
-        let editor =
-            test_support::open_editor(&app, &author, "artist", id, None)
-                .await?;
+    for (id, other, correction_id) in
+        [(member, group, Some(rename)), (group, member, None)]
+    {
+        let editor = test_support::open_editor(
+            &app,
+            &author,
+            "artist",
+            id,
+            correction_id,
+        )
+        .await?;
+        assert_eq!(
+            editor["kind"],
+            if correction_id.is_some() {
+                "Outdated"
+            } else {
+                "New"
+            }
+        );
         assert_eq!(
             editor["baseline_snapshot"]["memberships"],
             json!([{
@@ -332,7 +386,7 @@ async fn reordering_roles_in_a_group_makes_the_members_pending_rename_outdated()
             }])
         );
         assert_eq!(
-            editor["basis"]["memberships"],
+            editor["initial"]["memberships"],
             json!([{"artist_id": other, "roles": [bassist, vocalist], "tenure": []}])
         );
         let detail = artist_repo::find::find_one(conn, id, None, None)
@@ -634,7 +688,7 @@ async fn changing_an_artist_to_unknown_removes_memberships_on_approval()
     assert!(artist.memberships.is_empty());
     let editor =
         test_support::open_editor(&app, &author, "artist", solo, None).await?;
-    assert_eq!(editor["basis"]["memberships"], json!([]));
+    assert_eq!(editor["initial"]["memberships"], json!([]));
     Ok(())
 }
 

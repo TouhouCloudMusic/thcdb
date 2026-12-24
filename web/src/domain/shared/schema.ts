@@ -65,24 +65,9 @@ export const NewLocalizedName = v.object({
 
 export const Year = v.pipe(v.number(), v.integer())
 
-export const CorrectionType = v.union([
-	v.literal("Create"),
-	v.literal("Update"),
-	v.literal("Delete"),
-])
-
-export type CorrectionType = v.InferInput<typeof CorrectionType>
-
 export function NewCorrection<T extends v.GenericSchema>(schema: T) {
 	return v.object({
 		data: schema,
 		description: v.string(),
-		type: CorrectionType,
 	})
-}
-
-export type NewCorrection<T> = {
-	data: T
-	description: string
-	type: CorrectionType
 }

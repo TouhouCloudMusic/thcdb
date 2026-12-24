@@ -68,7 +68,6 @@ function StoryRoot(props: StoryProps) {
 	const form = createForm({
 		schema: SongFormSchema,
 		initialInput: {
-			type: "Update",
 			description: "",
 			data: {
 				title: "U.N. Owen Was Her?",

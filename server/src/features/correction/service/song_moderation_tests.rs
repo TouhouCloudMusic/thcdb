@@ -65,7 +65,7 @@ async fn a_source_and_its_derived_song_can_reorder_the_same_relation_independent
     let before = shared().await?;
     let editor = async |id| {
         Ok::<_, anyhow::Error>(test_support::open_editor(&app, &author, "song", id, None)
-            .await?["basis"].take())
+            .await?["initial"].take())
     };
     let mut versions = editor(source).await?;
     let mut sources = editor(first).await?;

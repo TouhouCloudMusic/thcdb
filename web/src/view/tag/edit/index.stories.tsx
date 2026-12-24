@@ -8,12 +8,12 @@ import * as v from "valibot"
 
 import { withEntityDetailStoryState } from "~/storybook/entityDetail"
 import { StoryLayout, withStoryRouter } from "~/utils/adapter/storybook"
+import { createEntityEdit } from "~/view/correction/model"
 import { mockCorrectionEdit } from "~/view/entity/test/editor"
 
 import { EditTagPage } from "."
 import { TagFormDesc } from "./comp/TagFormActions"
 import { TagFormProvider } from "./context"
-import { toTagFormInitValue } from "./hook/init"
 import { TagFormSchema } from "./schema"
 
 const TAG: Tag = {
@@ -34,13 +34,17 @@ const candidate = {
 	alt_names: ["東方アレンジ"],
 	relations: [],
 }
-const edit = mockCorrectionEdit(candidate)
+const entityEdit = createEntityEdit(
+	TAG.id,
+	mockCorrectionEdit(candidate),
+	candidate,
+)
 const meta = {
 	title: "View/Tag/Edit",
 	component: EditTagPage,
 	decorators: [withEntityDetailStoryState, withStoryRouter],
 	parameters: { layout: StoryLayout.FullScreen },
-	args: { type: "edit", entity: TAG, edit, initialData: candidate },
+	args: { type: "edit", ...entityEdit },
 } satisfies Meta<typeof EditTagPage>
 
 export default meta
@@ -48,13 +52,10 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 function SubmissionErrorSection() {
-	const initialInput = toTagFormInitValue({
-		type: "edit",
-		entity: TAG,
-		edit,
-		initialData: candidate,
+	const form = createForm({
+		schema: TagFormSchema,
+		initialInput: entityEdit.initialInput,
 	})
-	const form = createForm({ schema: TagFormSchema, initialInput })
 	type Mutation = ReturnType<typeof TagMutation.getInstance>
 	const mutation = useMutation<
 		NonNullable<Mutation["data"]>,
@@ -70,12 +71,12 @@ function SubmissionErrorSection() {
 			id: TAG.id,
 			data: {
 				...v.parse(TagFormSchema, getInput(form)),
-				baseline_snapshot: edit.baseline_snapshot,
+				baseline_snapshot: entityEdit.edit.baseline_snapshot,
 			},
 		}),
 	)
 	return (
-		<TagFormProvider value={{ formStore: form, tag: TAG }}>
+		<TagFormProvider value={{ formStore: form, tagId: TAG.id }}>
 			<TagFormDesc mutation={mutation} />
 		</TagFormProvider>
 	)

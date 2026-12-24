@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite"
 import { withStoryApi } from "~/storybook/api"
 import { withEntityDetailStoryState } from "~/storybook/entityDetail"
 import { StoryLayout, withStoryRouter } from "~/utils/adapter/storybook"
+import { createEntityEdit } from "~/view/correction/model"
 import { mockCorrectionEdit } from "~/view/entity/test/editor"
 
 import { EditLabelPage } from "."
@@ -47,7 +48,7 @@ const meta = {
 		}),
 	],
 	parameters: { layout: StoryLayout.FullScreen },
-	args: { type: "edit", entity: LABEL, edit, initialData },
+	args: { type: "edit", ...createEntityEdit(LABEL.id, edit, initialData) },
 } satisfies Meta<typeof EditLabelPage>
 
 export default meta

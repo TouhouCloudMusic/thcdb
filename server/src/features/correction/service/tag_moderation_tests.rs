@@ -112,7 +112,7 @@ async fn reordering_parent_tags_preserves_their_order_in_the_editor_and_details(
     test_support::approve_latest(&state, pending, approver).await?;
     let editor =
         test_support::open_editor(&app, &author, "tag", id, None).await?;
-    assert_eq!(editor["basis"]["relations"], data["relations"]);
+    assert_eq!(editor["initial"]["relations"], data["relations"]);
     let detail = tag_repo::find_by_id(db, id)
         .await?
         .context("the approved tag should exist")?;

@@ -52,13 +52,13 @@ async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritanc
         Some(correction_id),
     )
     .await?;
-    editor["candidate"]["name"] = json!("Latest proposal");
+    editor["initial"]["name"] = json!("Latest proposal");
     let revised = test_support::post(
         &app,
         &author,
         &format!("/credit-role/{role_id}/correction/{correction_id}"),
         json!({
-            "data": editor["candidate"],
+            "data": editor["initial"],
             "baseline_snapshot": editor["baseline_snapshot"],
             "submission_id": editor["submission"]["submission_id"],
             "description": "",
@@ -72,9 +72,9 @@ async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritanc
     let approved =
         test_support::open_editor(&app, &author, "credit-role", role_id, None)
             .await?;
-    assert_eq!(approved["basis"]["name"], "Latest proposal");
+    assert_eq!(approved["initial"]["name"], "Latest proposal");
     assert_eq!(
-        approved["basis"]["super_roles"],
+        approved["initial"]["super_roles"],
         json!([retained_parent, new_parent])
     );
 
@@ -86,6 +86,6 @@ async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritanc
         None,
     )
     .await?;
-    assert_eq!(parent["basis"]["super_roles"], json!([original_parent]));
+    assert_eq!(parent["initial"]["super_roles"], json!([original_parent]));
     Ok(())
 }

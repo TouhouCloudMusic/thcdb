@@ -1,32 +1,29 @@
 import { createFileRoute } from "@tanstack/solid-router"
 
-import { SessionGuard } from "~/component/route"
 import { correctionEditRouteOptions } from "~/route/-correctionEdit"
-import { QUERY_CLIENT } from "~/state/tanstack"
-import { CorrectionEditBoundary } from "~/view/correction/pendingCorrection"
+import { CorrectionEditBoundary } from "~/view/correction/CorrectionEditBoundary"
 import { EditSongPage } from "~/view/song/edit"
-import { loadSongEdit } from "~/view/song/edit/load"
+import { createSongEditor } from "~/view/song/edit/load"
 
 export const Route = createFileRoute("/song/$id_/edit")({
-	component: RouteComponent,
 	...correctionEditRouteOptions,
-	loader: ({ context, deps }) =>
-		loadSongEdit(QUERY_CLIENT, context.entityId, deps.correctionId),
+	component: RouteComponent,
 })
 
 function RouteComponent() {
-	const state = Route.useLoaderData()
+	const context = Route.useRouteContext()
+	const search = Route.useSearch()
 
 	return (
-		<SessionGuard>
-			<CorrectionEditBoundary state={state()}>
-				{(ready) => (
-					<EditSongPage
-						type="edit"
-						{...ready}
-					/>
-				)}
-			</CorrectionEditBoundary>
-		</SessionGuard>
+		<CorrectionEditBoundary
+			editor={createSongEditor(context().entityId, search().correctionId)}
+		>
+			{(form) => (
+				<EditSongPage
+					type="edit"
+					{...form}
+				/>
+			)}
+		</CorrectionEditBoundary>
 	)
 }

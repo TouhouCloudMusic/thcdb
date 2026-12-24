@@ -1,78 +1,71 @@
 import * as v from "valibot"
 
-import { normalizeCreditScope } from "~/domain/release/schema"
-import { HttpUrl } from "~/domain/shared/schema"
-import type {
-	CorrectionEditData,
-	EntityType,
-	Links,
-	NewRelease,
-} from "~/hey-api"
-import type { JsonValue } from "~/hey-api/core/queryKeySerializer.gen"
+import { correctionEditPath } from "~/domain/entity/path"
+import { getCorrectionEditData } from "~/hey-api"
+import type { EntityType } from "~/hey-api"
+import { getErrorMessage } from "~/utils/getErrorMessage"
+import { createEditReferences } from "~/view/entity/references"
+import type { EditReferences } from "~/view/entity/references"
 
-export function parseCorrectionEdit<T extends v.GenericSchema<object, object>>(
-	schema: T,
-	data: CorrectionEditData,
-) {
-	const basis = v.parse(schema, data.basis)
-	switch (data.kind) {
-		case "New": {
-			return { ...data, basis, description: "" }
-		}
-		case "Edit": {
-			return { ...data, basis, candidate: v.parse(schema, data.candidate) }
-		}
-		case "Outdated": {
-			return { ...data, basis }
-		}
-	}
+import { createEntityEdit } from "./model"
+import type { EntityEdit } from "./model"
+
+type EditResult<Data> =
+	| { kind: "Ready"; form: EntityEdit<Data> }
+	| { kind: "Unauthorized" }
+	| { kind: "Forbidden" }
+	| { kind: "NotFound" }
+
+export type CorrectionEditor<Data> = {
+	entityId: number
+	correctionId: number | undefined
+	load: (signal: AbortSignal) => Promise<EditResult<Data>>
 }
 
-export type CorrectionEdit = ReturnType<typeof parseCorrectionEdit>
+type PrepareForm<Initial, Data> = (
+	initial: Initial,
+	references: EditReferences,
+) => Data
 
-function comparableData(entityType: EntityType, data: object) {
-	const fields = { ...data }
-	const entity: { links?: Links | null } = fields
-	if (entity.links) {
-		const urls = entity.links.map((link) =>
-			v.is(HttpUrl, link) ? new URL(link).href : link,
-		)
-		entity.links = [...new Set(urls)]
-	}
-	if (entityType === "Release") {
-		const release: Partial<NewRelease> = fields
-		release.credits = release.credits?.map(({ artist_id, role_id, on }) => ({
-			artist_id,
-			role_id,
-			on: normalizeCreditScope(on ?? null),
-		}))
-	}
+type EditorFactory<Data> = (
+	entityId: number,
+	correctionId: number | undefined,
+) => CorrectionEditor<Data>
 
-	return JSON.stringify(fields, (_key, value: JsonValue | undefined) => {
-		if (value == null || (Array.isArray(value) && !value.length))
-			return undefined
-		if (typeof value === "object" && !Array.isArray(value)) {
-			return Object.fromEntries(
-				Object.entries(value).sort(([left], [right]) =>
-					left.localeCompare(right),
-				),
-			)
-		}
-		return value
-	})
-}
-
-export function correctionSubmissionIssue(
+export function defineCorrectionEditor<Initial extends object, Data>(
 	entityType: EntityType,
-	edit: CorrectionEdit,
-	submission: { data: object; description: string },
-) {
-	const data = comparableData(entityType, submission.data)
-	if (data === comparableData(entityType, edit.basis)) return "empty"
-	if (
-		edit.kind === "Edit"
-		&& data === comparableData(entityType, edit.candidate)
-		&& submission.description === edit.description
-	)
-		return "duplicate"
+	schema: v.GenericSchema<object, Initial>,
+	prepare: PrepareForm<Initial, Data>,
+): EditorFactory<Data> {
+	return (entityId, correctionId) => ({
+		entityId,
+		correctionId,
+		async load(signal) {
+			const result = await getCorrectionEditData({
+				path: correctionEditPath(entityType, entityId),
+				query: { correction_id: correctionId },
+				signal,
+			})
+
+			if (result.data === undefined) {
+				const status = result.response?.status
+				if (status === 401) return { kind: "Unauthorized" }
+				if (status === 403) return { kind: "Forbidden" }
+				if (status === 404) return { kind: "NotFound" }
+
+				throw new Error(getErrorMessage(result.error), { cause: result.error })
+			}
+
+			const { initial, references, ...edit } = result.data.data
+			const initialData = prepare(
+				v.parse(schema, initial),
+				createEditReferences(references),
+			)
+
+			return {
+				kind: "Ready",
+				form: createEntityEdit(entityId, edit, initialData),
+			}
+		},
+	})
 }

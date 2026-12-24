@@ -4,7 +4,7 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { LabelMutation, LabelQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
-import { Show } from "solid-js"
+import { Show, untrack } from "solid-js"
 
 import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
@@ -13,6 +13,7 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
+import type { EntityFormProps } from "~/view/correction/model"
 import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { LabelDateFields } from "./comp/LabelDateFields"
@@ -21,9 +22,8 @@ import { LabelFoundersField } from "./comp/LabelFoundersField"
 import { LabelLocalizedNamesField } from "./comp/LabelLocalizedNamesField"
 import { LabelNameField } from "./comp/LabelNameField"
 import { LabelFormProvider } from "./context"
-import { toLabelFormInitValue } from "./hook/init"
-import type { LabelFormProps as Props } from "./hook/init"
 import { LabelFormSchema } from "./schema"
+import type { LabelFormInput } from "./schema"
 
 const styles = stylex.create({
 	page: { display: "grid", gridTemplateRows: "auto 1fr auto" },
@@ -51,6 +51,8 @@ const styles = stylex.create({
 	},
 })
 
+type Props = EntityFormProps<LabelFormInput["data"]>
+
 function PageHeader(props: { type: Props["type"] }) {
 	const { t } = useLingui()
 	return (
@@ -70,11 +72,13 @@ function PageHeader(props: { type: Props["type"] }) {
 }
 
 export function EditLabelPage(props: Props): JSX.Element {
-	const initialValues = toLabelFormInitValue(props)
-
 	const form = createForm({
 		schema: LabelFormSchema,
-		initialInput: initialValues,
+		initialInput: untrack(() =>
+			props.type === "edit" ? props.initialInput : undefined,
+		) ?? {
+			data: { localized_names: [], founders: [], links: [] },
+		},
 	})
 
 	const links = useArrayField(form, { path: ["data", "links"] })
@@ -94,14 +98,7 @@ export function EditLabelPage(props: Props): JSX.Element {
 	return (
 		<PageLayout styles={styles.page}>
 			<PageHeader type={props.type} />
-			<LabelFormProvider
-				value={{
-					get label() {
-						if (props.type === "edit") return props.entity
-					},
-					formStore: form,
-				}}
-			>
+			<LabelFormProvider value={{ formStore: form }}>
 				<Form
 					of={form}
 					onSubmit={handleSubmit}

@@ -203,7 +203,7 @@ type Props = {
 
 export function TagFormRelationsField(props: Props) {
 	const { t } = useLingui()
-	const { formStore, tag } = useTagForm()
+	const { formStore, tagId } = useTagForm()
 
 	const relations = useFieldArray(formStore, {
 		path: ["data", "relations"],
@@ -249,7 +249,7 @@ export function TagFormRelationsField(props: Props) {
 						}))
 
 						const canSelectTag = (candidate: Tag) =>
-							candidate.id !== tag?.id
+							candidate.id !== tagId
 							&& !getInput(formStore, {
 								path: relations.path,
 							})?.some(

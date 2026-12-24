@@ -332,12 +332,7 @@ msgstr "Are you sure you want to delete this collection? This action cannot be u
 msgid "Are you sure you want to delete this comment?"
 msgstr "Are you sure you want to delete this comment?"
 
-#: src/view/artist/edit/index.tsx
-#: src/view/event/edit/index.tsx
-#: src/view/label/edit/index.tsx
-#: src/view/release/edit/index.tsx
-#: src/view/song/edit/index.tsx
-#: src/view/tag/edit/index.tsx
+#: src/view/correction/pendingCorrection.tsx
 msgid "Are you sure you want to leave this page? Your changes will be lost."
 msgstr "Are you sure you want to leave this page? Your changes will be lost."
 
@@ -1526,6 +1521,7 @@ msgstr "Loading role options…"
 #: src/view/collection/CollectionLoadMore.tsx
 #: src/view/collection/EntityCollectionsTab.tsx
 #: src/view/comment/CommentThread.tsx
+#: src/view/correction/CorrectionEditBoundary.tsx
 #: src/view/correction/CorrectionHistorySection.tsx
 #: src/view/correction/Detail.tsx
 #: src/view/entity_tags/EntityTags.tsx
@@ -2085,8 +2081,8 @@ msgstr "profile image"
 msgid "Proposed"
 msgstr "Proposed"
 
+#: src/view/correction/CorrectionEditBoundary.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/pendingCorrection.tsx
 msgid "Proposed changes"
 msgstr "Proposed changes"
 
@@ -2099,8 +2095,8 @@ msgstr "Province"
 msgid "Public"
 msgstr "Public"
 
+#: src/view/correction/CorrectionEditBoundary.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/pendingCorrection.tsx
 msgid "Published data compared with the submission baseline"
 msgstr "Published data compared with the submission baseline"
 
@@ -2717,7 +2713,7 @@ msgstr "The correction or the published data changed. Review the latest changes.
 msgid "The published data differs from the submission baseline. Review and resubmit this correction before approval."
 msgstr "The published data differs from the submission baseline. Review and resubmit this correction before approval."
 
-#: src/view/correction/pendingCorrection.tsx
+#: src/view/correction/CorrectionEditBoundary.tsx
 msgid "The published data differs from the submission baseline. This form starts from the latest published values. Review the previous proposal and reapply the changes you want to keep."
 msgstr "The published data differs from the submission baseline. This form starts from the latest published values. Review the previous proposal and reapply the changes you want to keep."
 
@@ -3040,6 +3036,10 @@ msgstr "Write something about you."
 #: src/component/form/DateWithPrecision/index.tsx
 msgid "Year"
 msgstr "Year"
+
+#: src/view/correction/CorrectionEditBoundary.tsx
+msgid "You do not have permission to edit this correction."
+msgstr "You do not have permission to edit this correction."
 
 #: src/view/user/Profile.tsx
 msgid "You haven't created any collections yet"

@@ -1,32 +1,29 @@
 import { createFileRoute } from "@tanstack/solid-router"
 
-import { SessionGuard } from "~/component/route"
 import { correctionEditRouteOptions } from "~/route/-correctionEdit"
-import { QUERY_CLIENT } from "~/state/tanstack"
-import { CorrectionEditBoundary } from "~/view/correction/pendingCorrection"
+import { CorrectionEditBoundary } from "~/view/correction/CorrectionEditBoundary"
 import { EditLabelPage } from "~/view/label/edit"
-import { loadLabelEdit } from "~/view/label/edit/load"
+import { createLabelEditor } from "~/view/label/edit/load"
 
 export const Route = createFileRoute("/label/$id_/edit")({
-	component: RouteComponent,
 	...correctionEditRouteOptions,
-	loader: ({ context, deps }) =>
-		loadLabelEdit(QUERY_CLIENT, context.entityId, deps.correctionId),
+	component: RouteComponent,
 })
 
 function RouteComponent() {
-	const state = Route.useLoaderData()
+	const context = Route.useRouteContext()
+	const search = Route.useSearch()
 
 	return (
-		<SessionGuard>
-			<CorrectionEditBoundary state={state()}>
-				{(ready) => (
-					<EditLabelPage
-						type="edit"
-						{...ready}
-					/>
-				)}
-			</CorrectionEditBoundary>
-		</SessionGuard>
+		<CorrectionEditBoundary
+			editor={createLabelEditor(context().entityId, search().correctionId)}
+		>
+			{(form) => (
+				<EditLabelPage
+					type="edit"
+					{...form}
+				/>
+			)}
+		</CorrectionEditBoundary>
 	)
 }

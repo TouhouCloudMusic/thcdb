@@ -52,24 +52,6 @@ export function LabelFormDesc(props: Props) {
 				)}
 			</Field>
 
-			<Field
-				of={formStore}
-				path={["type"]}
-			>
-				{(field) => (
-					<>
-						<input
-							{...field.props}
-							type="hidden"
-							value={field.input}
-						/>
-						<For each={field.errors}>
-							{(error) => <InputField.Error>{error}</InputField.Error>}
-						</For>
-					</>
-				)}
-			</Field>
-
 			<div {...stylex.attrs(styles.errors)}>
 				<CorrectionSubmissionError
 					mutation={props.mutation}

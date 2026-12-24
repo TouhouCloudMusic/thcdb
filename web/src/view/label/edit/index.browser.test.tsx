@@ -4,15 +4,14 @@ import { describe, expect, it, vi } from "vitest"
 import type { NewLabel } from "~/hey-api"
 import { createMockLabel } from "~/mock/label"
 import { createMockNamedReference } from "~/mock/reference"
+import { createEntityEdit } from "~/view/correction/model"
+import { createEditReferences } from "~/view/entity/references"
 import { renderEditor } from "~/view/entity/test/edit_form"
-import {
-	mockCorrectionEdit,
-	mockEditorReferences,
-} from "~/view/entity/test/editor"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 import { getCapturedForm } from "~/view/entity/test/form_mock"
 import { EditLabelPage } from "~/view/label/edit"
 
-import { prepareLabelEdit } from "./hook/init"
+import { prepareLabelEdit } from "./load"
 
 await vi.hoisted(() => import("~/view/entity/test/form_mock"))
 
@@ -20,10 +19,8 @@ const language = { id: 1, code: "ja", name: "Japanese" }
 const founder = createMockNamedReference(2)
 
 const label = createMockLabel(9, {
-	localized_names: [{ language, name: "レーベル" }],
 	founded_date: { value: "2000-01-01", precision: "Year" },
 	dissolved_date: { value: "2025-06-01", precision: "Month" },
-	founders: [founder],
 	links: ["https://example.com/label"],
 })
 
@@ -38,25 +35,25 @@ describe("label editor", () => {
 			founders: [founder.id],
 			links: label.links,
 		}
-		const initialData = await prepareLabelEdit(
+		const edit = mockCorrectionEdit(candidate, {
+			artists: [founder],
+			languages: [language],
+		})
+		const initialData = prepareLabelEdit(
 			candidate,
-			label,
-			mockEditorReferences([language]),
+			createEditReferences(edit.references),
 		)
 		await renderEditor(
 			() => (
 				<EditLabelPage
 					type="edit"
-					entity={label}
-					edit={mockCorrectionEdit(candidate)}
-					initialData={initialData}
+					{...createEntityEdit(label.id, edit, initialData)}
 				/>
 			),
 			[language],
 		)
 
 		const expected = {
-			type: "Update",
 			description: "",
 			data: {
 				name: label.name,

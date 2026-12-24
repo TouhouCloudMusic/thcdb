@@ -980,6 +980,19 @@ export const vMessage = v.object({
 	message: v.string(),
 })
 
+export const vNamedReference = v.object({
+	id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
+	name: v.string(),
+})
+
 export const vNewCorrectionNewCreditRole = v.object({
 	data: v.object({
 		name: vEntityIdent,
@@ -2536,6 +2549,16 @@ export const vSongRef = v.object({
 	title: v.string(),
 })
 
+export const vCorrectionEditReferences = v.object({
+	artists: v.array(vNamedReference),
+	roles: v.array(vNamedReference),
+	labels: v.array(vNamedReference),
+	events: v.array(vNamedReference),
+	songs: v.array(vSongRef),
+	tags: v.array(vNamedReference),
+	languages: v.array(vLanguage),
+})
+
 export const vReleaseTrack = v.object({
 	id: v.pipe(
 		v.number(),
@@ -2877,7 +2900,6 @@ export const vCorrectionEditMode = v.union([
 	v.object({
 		submission: vSubmissionRef,
 		description: v.string(),
-		candidate: v.unknown(),
 		kind: v.picklist(["Edit"]),
 	}),
 	v.object({
@@ -2892,7 +2914,8 @@ export const vCorrectionEditMode = v.union([
 export const vCorrectionEditData = v.intersect([
 	vCorrectionEditMode,
 	v.object({
-		basis: v.unknown(),
+		initial: v.unknown(),
+		references: vCorrectionEditReferences,
 		baseline_snapshot: v.record(v.string(), v.unknown()),
 	}),
 ])
@@ -2902,7 +2925,8 @@ export const vDataCorrectionEditData = v.object({
 	data: v.intersect([
 		vCorrectionEditMode,
 		v.object({
-			basis: v.unknown(),
+			initial: v.unknown(),
+			references: vCorrectionEditReferences,
 			baseline_snapshot: v.record(v.string(), v.unknown()),
 		}),
 	]),

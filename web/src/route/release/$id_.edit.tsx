@@ -1,32 +1,29 @@
 import { createFileRoute } from "@tanstack/solid-router"
 
-import { SessionGuard } from "~/component/route"
 import { correctionEditRouteOptions } from "~/route/-correctionEdit"
-import { QUERY_CLIENT } from "~/state/tanstack"
-import { CorrectionEditBoundary } from "~/view/correction/pendingCorrection"
+import { CorrectionEditBoundary } from "~/view/correction/CorrectionEditBoundary"
 import { EditReleasePage } from "~/view/release/edit"
-import { loadReleaseEdit } from "~/view/release/edit/load"
+import { createReleaseEditor } from "~/view/release/edit/load"
 
 export const Route = createFileRoute("/release/$id_/edit")({
-	component: RouteComponent,
 	...correctionEditRouteOptions,
-	loader: ({ context, deps }) =>
-		loadReleaseEdit(QUERY_CLIENT, context.entityId, deps.correctionId),
+	component: RouteComponent,
 })
 
 function RouteComponent() {
-	const state = Route.useLoaderData()
+	const context = Route.useRouteContext()
+	const search = Route.useSearch()
 
 	return (
-		<SessionGuard>
-			<CorrectionEditBoundary state={state()}>
-				{(ready) => (
-					<EditReleasePage
-						type="edit"
-						{...ready}
-					/>
-				)}
-			</CorrectionEditBoundary>
-		</SessionGuard>
+		<CorrectionEditBoundary
+			editor={createReleaseEditor(context().entityId, search().correctionId)}
+		>
+			{(form) => (
+				<EditReleasePage
+					type="edit"
+					{...form}
+				/>
+			)}
+		</CorrectionEditBoundary>
 	)
 }

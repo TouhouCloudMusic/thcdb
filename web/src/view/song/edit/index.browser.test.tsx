@@ -1,80 +1,88 @@
 import { screen, waitFor, within } from "@solidjs/testing-library"
-import { QueryClient } from "@tanstack/solid-query"
-import { SongQueryOption } from "@thc/query"
 import { http, HttpResponse } from "msw/http"
 import { ErrorBoundary } from "solid-js"
-import { assert, describe, expect, it, onTestFinished } from "vitest"
+import { assert, describe, expect, it } from "vitest"
 import { userEvent } from "vitest/browser"
 
-import { AppToastRegion } from "~/component/toast"
 import type {
 	CorrectionEditData,
 	SongRef,
 	SongRelationDirection,
 	SongRelationType,
+	SubmissionValidationError,
 } from "~/hey-api"
 import { createMockNamedReference } from "~/mock/reference"
 import { createMockSong } from "~/mock/song"
-import { languageListQueryOptions } from "~/state/language"
+import { UserContextProvider } from "~/state/user"
 import { worker } from "~/test/browser"
-import { CorrectionEditBoundary } from "~/view/correction/pendingCorrection"
+import { CorrectionEditBoundary } from "~/view/correction/CorrectionEditBoundary"
+import { createEntityEdit } from "~/view/correction/model"
+import { createEditReferences } from "~/view/entity/references"
 import { renderEditor } from "~/view/entity/test/edit_form"
 import {
+	editorUser,
 	mockCorrectionEdit,
 	mockEditorReferences,
 } from "~/view/entity/test/editor"
 import { EditSongPage } from "~/view/song/edit"
 
-import { prepareSongEdit } from "./hook/useFormInitialValues"
-import { loadSongEdit } from "./load"
+import { createSongEditor, prepareSongEdit } from "./load"
 
 const language = { id: 1, code: "ja", name: "Japanese" }
 const relatedArtist = createMockNamedReference(2)
-const song = createMockSong(5, {
-	artists: [relatedArtist],
-	languages: [language],
-	localized_titles: [{ language, title: "曲" }],
-})
+const song = createMockSong(5)
 
-async function loadSongEditor(data: CorrectionEditData) {
+async function renderSongEditor(data: CorrectionEditData) {
 	const revisionCorrectionId =
 		data.kind === "New" ? undefined : data.submission.correction_id
 	worker.use(
+		http.get("*/api/profile", () =>
+			HttpResponse.json({ status: "Ok", data: editorUser }),
+		),
 		http.get("*/api/correction/edit/song/5", () =>
 			HttpResponse.json({ status: "Ok", data }),
 		),
 	)
-	const queryClient = new QueryClient()
-	onTestFinished(() => queryClient.clear())
-	queryClient.setQueryData(SongQueryOption.findById(song.id).queryKey, {
-		...song,
-		rating: { count: 0 },
-	})
-	queryClient.setQueryData(languageListQueryOptions().queryKey, {
-		status: "Ok",
-		data: [language],
-	})
-	return loadSongEdit(queryClient, song.id, revisionCorrectionId)
-}
-
-async function renderSongEditor(data: CorrectionEditData) {
-	const state = await loadSongEditor(data)
-	await renderEditor(
+	const editor = createSongEditor(song.id, revisionCorrectionId)
+	return renderEditor(
 		() => (
-			<>
-				<CorrectionEditBoundary state={state}>
-					{(ready) => (
+			<UserContextProvider>
+				<CorrectionEditBoundary editor={editor}>
+					{(form) => (
 						<EditSongPage
 							type="edit"
-							{...ready}
+							{...form}
 						/>
 					)}
 				</CorrectionEditBoundary>
-				<AppToastRegion />
-			</>
+			</UserContextProvider>
 		),
 		[language],
 	)
+}
+
+async function renderRevision() {
+	const published = { title: "Published title" }
+	const { router } = await renderSongEditor({
+		kind: "Edit",
+		references: mockEditorReferences(),
+		initial: { title: "Proposed title" },
+		baseline_snapshot: published,
+		submission: { correction_id: 18, submission_id: 5011 },
+		description: "First source",
+	})
+
+	return { router, submit: screen.getByRole("button", { name: "Submit" }) }
+}
+
+async function renderEditedRevision() {
+	const editor = await renderRevision()
+	await userEvent.fill(screen.getByDisplayValue("Proposed title"), "My edits")
+	await userEvent.fill(
+		screen.getByDisplayValue("First source"),
+		"Second source",
+	)
+	return editor
 }
 
 function relation(
@@ -84,6 +92,23 @@ function relation(
 	description = "",
 ) {
 	return { song: relatedSong, direction, relation_type, description }
+}
+
+function rejectSubmission(
+	path: string,
+	kind: SubmissionValidationError["kind"],
+) {
+	worker.use(
+		http.post(
+			path,
+			() =>
+				HttpResponse.json(
+					{ status: "Err", kind, message: "Rejected" },
+					{ status: 400 },
+				),
+			{ once: true },
+		),
+	)
 }
 
 function captureSubmissions(path: string) {
@@ -111,8 +136,9 @@ describe("song editor", () => {
 		}
 		await renderSongEditor({
 			kind: "New",
+			references: mockEditorReferences({ artists: [relatedArtist] }),
 			baseline_snapshot: basis,
-			basis,
+			initial: basis,
 		})
 
 		const title = screen.getByDisplayValue(basis.title, {
@@ -152,15 +178,57 @@ describe("song editor", () => {
 		expect(requests[0]).not.toHaveProperty("submission_id")
 	})
 
+	it("keeps the original snapshot when retrying an empty proposal", async () => {
+		expect.hasAssertions()
+		const basis = { title: "Published title" }
+		const baselineSnapshot = { ...basis, localized_titles: [] }
+		const { router } = await renderSongEditor({
+			kind: "New",
+			references: mockEditorReferences(),
+			baseline_snapshot: baselineSnapshot,
+			initial: basis,
+		})
+
+		rejectSubmission("*/api/song/5", "EmptyProposal")
+		const title = screen.getByDisplayValue(basis.title)
+		const submit = screen.getByRole("button", { name: "Submit" })
+
+		await userEvent.click(submit)
+		await expect(screen.findByRole("alert")).resolves.toBeVisible()
+
+		const submissions = captureSubmissions("*/api/song/5")
+		await userEvent.fill(title, "My title")
+		await userEvent.click(submit)
+		await waitFor(() =>
+			expect(router.history.location.pathname).toBe("/correction/18"),
+		)
+		expect(submissions).toStrictEqual([
+			{
+				baseline_snapshot: baselineSnapshot,
+				description: "",
+				data: {
+					title: "My title",
+					artists: [],
+					credits: [],
+					languages: [],
+					localized_titles: [],
+					links: [],
+					relations: [],
+				},
+			},
+		])
+	})
+
 	it("shows both changes from the old title and resubmits against the latest published title", async () => {
 		expect.hasAssertions()
 		const published = { title: "Published title" }
 		const requests = captureSubmissions("*/api/song/5/correction/18")
 		await renderSongEditor({
 			kind: "Outdated",
+			references: mockEditorReferences(),
 			baseline_snapshot: published,
 			submission: { correction_id: 18, submission_id: 5011 },
-			basis: published,
+			initial: published,
 			description: "First source",
 			proposed_changes: [
 				{ path: "title", before: "Old title", after: "Proposed title" },
@@ -191,74 +259,84 @@ describe("song editor", () => {
 		)
 	})
 
-	it.each([400, 409])(
-		"blocks repeated submissions in flight and retains the edits and revision ID after HTTP %i",
-		async (status) => {
-			expect.hasAssertions()
-			const published = { title: "Published title" }
-			const requests: unknown[] = []
-			const response = Promise.withResolvers<undefined>()
-			worker.use(
-				http.post("*/api/song/5/correction/18", async ({ request }) => {
-					requests.push(await request.json())
-					await response.promise
-					return HttpResponse.json(
-						{ status: "Err", message: "Rejected" },
-						{ status },
-					)
-				}),
-			)
+	it("blocks repeated submissions in flight and allows a corrected retry after validation fails", async () => {
+		expect.hasAssertions()
+		const requests: unknown[] = []
+		const response = Promise.withResolvers<undefined>()
+		worker.use(
+			http.post("*/api/song/5/correction/18", async ({ request }) => {
+				requests.push(await request.json())
+				await response.promise
+				return HttpResponse.json(
+					{
+						status: "Err",
+						kind: "InvalidInput",
+						message: "Rejected",
+					},
+					{ status: 400 },
+				)
+			}),
+		)
 
-			await renderSongEditor({
-				kind: "Edit",
-				basis: published,
-				candidate: { title: "Proposed title" },
-				baseline_snapshot: published,
-				submission: { correction_id: 18, submission_id: 5011 },
-				description: "First source",
-			})
+		const { router, submit } = await renderEditedRevision()
+		await userEvent.click(submit)
+		try {
+			await waitFor(() => expect(requests).toHaveLength(1))
+			expect(submit).toBeDisabled()
+			await userEvent.keyboard("{Enter}")
+		} finally {
+			response.resolve(undefined)
+		}
 
-			await userEvent.fill(
-				screen.getByDisplayValue("Proposed title"),
-				"My edits",
-			)
-			await userEvent.fill(
-				screen.getByDisplayValue("First source"),
-				"Second source",
-			)
-			const submit = screen.getByRole("button", { name: "Submit" })
-			await userEvent.click(submit)
-			try {
-				await waitFor(() => expect(requests).toHaveLength(1))
-				expect(submit).toBeDisabled()
-				await userEvent.keyboard("{Enter}")
-			} finally {
-				response.resolve(undefined)
-			}
-			const alert = await screen.findByRole("alert")
-			expect(alert).toBeVisible()
-			expect(requests).toHaveLength(1)
-			const links = within(alert).queryAllByRole("link")
-			expect(
-				links.map((link) => [
-					link.getAttribute("href"),
-					link.getAttribute("target"),
-				]),
-			).toStrictEqual(status === 409 ? [["/correction/18", "_blank"]] : [])
-			expect(screen.getByDisplayValue("My edits")).toBeVisible()
-			expect(screen.getByDisplayValue("Second source")).toBeVisible()
-			await userEvent.click(submit)
-			const submission = {
-				data: { title: "My edits" },
-				description: "Second source",
-				baseline_snapshot: published,
-				submission_id: 5011,
-			}
-			await waitFor(() =>
-				expect(requests).toMatchObject([submission, submission]),
-			)
-		},
-	)
+		const alert = await screen.findByRole("alert")
+		expect(alert).toBeVisible()
+		expect(within(alert).queryByRole("link")).not.toBeInTheDocument()
+		expect(screen.getByDisplayValue("Second source")).toBeVisible()
+		const submission = {
+			data: { title: "My edits" },
+			description: "Second source",
+			baseline_snapshot: { title: "Published title" },
+			submission_id: 5011,
+		}
+		expect(requests).toMatchObject([submission])
+
+		const retries = captureSubmissions("*/api/song/5/correction/18")
+		await userEvent.fill(screen.getByDisplayValue("My edits"), "Fixed title")
+		await userEvent.click(submit)
+		await waitFor(() =>
+			expect(router.history.location.pathname).toBe("/correction/18"),
+		)
+		expect(retries).toMatchObject([
+			{ ...submission, data: { title: "Fixed title" } },
+		])
+	})
+
+	it("keeps edits and links to the latest correction when another revision was submitted first", async () => {
+		expect.hasAssertions()
+		worker.use(
+			http.post("*/api/song/5/correction/18", () =>
+				HttpResponse.json(
+					{
+						status: "Err",
+						kind: "SubmissionChanged",
+						correction_id: 18,
+						message: "Rejected",
+					},
+					{ status: 409 },
+				),
+			),
+		)
+
+		const { submit } = await renderEditedRevision()
+		await userEvent.click(submit)
+
+		const alert = await screen.findByRole("alert")
+		const link = within(alert).getByRole("link")
+		expect(link).toHaveAttribute("href", "/correction/18")
+		expect(link).toHaveAttribute("target", "_blank")
+		expect(screen.getByDisplayValue("My edits")).toBeVisible()
+		expect(screen.getByDisplayValue("Second source")).toBeVisible()
+	})
 
 	it("shows the error boundary if a new correction fails unexpectedly", async () => {
 		expect.hasAssertions()
@@ -271,17 +349,17 @@ describe("song editor", () => {
 				)
 			}),
 		)
-		const state = await loadSongEditor({
-			kind: "New",
-			basis: published,
-			baseline_snapshot: published,
-		})
+		const edit = mockCorrectionEdit(published)
+		const initialData = prepareSongEdit(
+			published,
+			createEditReferences(edit.references),
+		)
 		await renderEditor(
 			() => (
 				<ErrorBoundary fallback={<div data-testid="submission-failed"></div>}>
 					<EditSongPage
 						type="edit"
-						{...state}
+						{...createEntityEdit(song.id, edit, initialData)}
 					/>
 				</ErrorBoundary>
 			),
@@ -301,10 +379,10 @@ describe("song editor", () => {
 		expect.hasAssertions()
 		const requests = captureSubmissions("*/api/song/5")
 		const basis = { title: song.title }
-		const initialData = await prepareSongEdit(
+		const edit = mockCorrectionEdit(basis)
+		const initialData = prepareSongEdit(
 			basis,
-			song,
-			mockEditorReferences(),
+			createEditReferences(edit.references),
 		)
 		initialData.relations = [
 			relation({ id: 13, title: "Fourth" }, "Source", "Cover"),
@@ -321,9 +399,7 @@ describe("song editor", () => {
 			() => (
 				<EditSongPage
 					type="edit"
-					entity={song}
-					edit={mockCorrectionEdit(basis)}
-					initialData={initialData}
+					{...createEntityEdit(song.id, edit, initialData)}
 				/>
 			),
 			[language],
@@ -386,55 +462,26 @@ describe("song editor", () => {
 		)
 	})
 
-	it("blocks an unchanged revision and sends the original snapshot and submission ID when only the description changes", async () => {
+	it("allows a description-only change after the server rejects a duplicate submission", async () => {
 		expect.hasAssertions()
-		const candidate = {
-			title: "Revised title",
-			artists: [
-				{
-					artist_id: relatedArtist.id,
-					credit_name: "Song artist",
-					join_phrase: "",
-				},
-			],
-			languages: [],
-			credits: [],
-			localized_titles: [{ language_id: language.id, name: "曲" }],
-			links: [],
-			relations: [],
-		}
-		const basis = { ...candidate, title: song.title }
-		const baselineSnapshot = {
-			...basis,
-			localized_titles: [{ language_id: language.id, title: "曲" }],
-		}
-		const requests = captureSubmissions("*/api/song/5/correction/18")
-		await renderSongEditor({
-			kind: "Edit",
-			baseline_snapshot: baselineSnapshot,
-			submission: { correction_id: 18, submission_id: 5011 },
-			basis,
-			candidate,
-			description: "First source",
-		})
-
-		const submit = screen.getByRole("button", { name: "Submit" })
-		expect(screen.getByDisplayValue("Revised title")).toBeVisible()
+		const path = "*/api/song/5/correction/18"
+		rejectSubmission(path, "DuplicateSubmission")
+		const { submit } = await renderRevision()
 		await userEvent.click(submit)
-		await screen.findByRole("status")
-		expect(requests).toHaveLength(0)
+		await expect(screen.findByRole("alert")).resolves.toBeVisible()
 
+		const requests = captureSubmissions(path)
 		await userEvent.fill(
 			screen.getByDisplayValue("First source"),
 			"Second source",
 		)
 		await userEvent.click(submit)
 		await waitFor(() =>
-			expect(requests).toStrictEqual([
+			expect(requests).toMatchObject([
 				{
-					data: candidate,
+					data: { title: "Proposed title" },
 					description: "Second source",
-					baseline_snapshot: baselineSnapshot,
+					baseline_snapshot: { title: "Published title" },
 					submission_id: 5011,
 				},
 			]),

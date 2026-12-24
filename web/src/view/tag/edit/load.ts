@@ -1,30 +1,28 @@
-import type { QueryClient } from "@tanstack/solid-query"
-import { notFound } from "@tanstack/solid-router"
-import { TagQueryOption } from "@thc/query"
-import { Option as O } from "effect"
-
+import type { NewTag } from "~/hey-api"
 import { vNewTag } from "~/hey-api/valibot.gen"
-import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
-import { createReferenceLoader } from "~/view/entity/references"
+import { defineCorrectionEditor } from "~/view/correction/editor"
+import type { EditReferences } from "~/view/entity/references"
 
-import { prepareTagEdit } from "./hook/init"
+import type { TagFormInput } from "./schema"
 
-export async function loadTagEdit(
-	client: QueryClient,
-	tagId: number,
-	correctionId: number | undefined,
-) {
-	const tag = await client.ensureQueryData(TagQueryOption.findById(tagId))
-	if (O.isNone(tag)) throw notFound()
-
-	return loadCorrectionEdit(
-		{
-			entityType: "Tag",
-			entity: tag.value,
-			revisionCorrectionId: correctionId,
-		},
-		vNewTag,
-		(candidate) =>
-			prepareTagEdit(candidate, tag.value, createReferenceLoader(client)),
-	)
+export function prepareTagEdit(
+	data: NewTag,
+	references: EditReferences,
+): TagFormInput["data"] {
+	return {
+		...data,
+		short_description: data.short_description ?? undefined,
+		description: data.description ?? undefined,
+		alt_names: data.alt_names ?? [],
+		relations: (data.relations ?? []).map(({ related_tag_id, type }) => ({
+			tag: references.tag(related_tag_id),
+			type,
+		})),
+	}
 }
+
+export const createTagEditor = defineCorrectionEditor(
+	"Tag",
+	vNewTag,
+	prepareTagEdit,
+)

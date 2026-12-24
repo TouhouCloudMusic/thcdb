@@ -9,7 +9,7 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { SongMutation } from "@thc/query"
 import type { JSX } from "solid-js"
-import { createEffect, Show } from "solid-js"
+import { createEffect, Show, untrack } from "solid-js"
 
 import { InputField } from "~/component/atomic/form/Input"
 import { FormActionBar } from "~/component/form"
@@ -17,6 +17,7 @@ import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
 import { FormPageLayout } from "~/layout/FormPageLayout"
 import { formLayout } from "~/style/formLayout"
+import type { EntityFormProps } from "~/view/correction/model"
 import {
 	CorrectionSubmissionError,
 	createEntityFormSubmit,
@@ -28,17 +29,18 @@ import { SongLanguagesField } from "./comp/SongLanguagesField"
 import { SongLocalizedTitlesField } from "./comp/SongLocalizedTitlesField"
 import { SongRelationsField } from "./comp/SongRelationsField"
 import { SongTitleField } from "./comp/SongTitleField"
-import { useSongFormInitialValues } from "./hook/useFormInitialValues"
-import type { SongFormProps as Props } from "./hook/useFormInitialValues"
 import { SongFormSchema } from "./schema"
+import type { SongFormInput } from "./schema"
+
+type Props = EntityFormProps<SongFormInput["data"]>
 
 function FormContent(props: Props) {
 	const { t } = useLingui()
-	const initialValues = useSongFormInitialValues(props)
-
 	const form = createForm({
 		schema: SongFormSchema,
-		initialInput: initialValues,
+		initialInput: untrack(() =>
+			props.type === "edit" ? props.initialInput : undefined,
+		) ?? { data: { links: [] } },
 	})
 
 	const links = useArrayField(form, { path: ["data", "links"] })
@@ -76,7 +78,7 @@ function FormContent(props: Props) {
 				</div>
 				<SongRelationsField
 					of={form}
-					currentSongId={props.type === "edit" ? props.entity.id : undefined}
+					currentSongId={props.type === "edit" ? props.entityId : undefined}
 					styles={formLayout.side}
 				/>
 				<Show when={props.type === "edit"}>

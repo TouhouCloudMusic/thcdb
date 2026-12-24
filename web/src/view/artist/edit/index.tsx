@@ -4,7 +4,7 @@ import * as stylex from "@stylexjs/stylex"
 import { ArrowLeftIcon } from "@thc/icons/radix"
 import { ArtistMutation } from "@thc/query"
 import type { JSX } from "solid-js"
-import { Show } from "solid-js"
+import { Show, untrack } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { FormActionBar } from "~/component/form"
@@ -14,6 +14,7 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
+import type { EntityFormProps } from "~/view/correction/model"
 import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { ArtistFormAliasesField } from "./comp/Aliases"
@@ -26,8 +27,7 @@ import { ArtistFormLocationFields } from "./comp/Locations"
 import { ArtistFormMembership } from "./comp/Membership"
 import { ArtistFormTextAliases } from "./comp/TextAliases"
 import { ArtistFormProvider, createArtistFormController } from "./context"
-import { useArtistFormInitialValues } from "./hook/useFormInitialValues"
-import type { ArtistFormProps as Props } from "./hook/useFormInitialValues"
+import type { ArtistFormInput } from "./schema"
 
 const styles = stylex.create({
 	page: {
@@ -72,6 +72,8 @@ const styles = stylex.create({
 	},
 })
 
+type Props = EntityFormProps<ArtistFormInput["data"]>
+
 function PageHeader(props: { type: Props["type"] }) {
 	const { t } = useLingui()
 	return (
@@ -106,9 +108,20 @@ function PageHeader(props: { type: Props["type"] }) {
 export function EditArtistPage(props: Props): JSX.Element {
 	const controller = createArtistFormController({
 		get artistId() {
-			return props.type === "edit" ? props.entity.id : undefined
+			return props.type === "edit" ? props.entityId : undefined
 		},
-		initialInput: useArtistFormInitialValues(props),
+		initialInput: untrack(() =>
+			props.type === "edit" ? props.initialInput : undefined,
+		) ?? {
+			data: {
+				artist_type: "Unknown",
+				localized_names: [],
+				aliases: [],
+				text_aliases: [],
+				links: [],
+				memberships: [],
+			},
+		},
 	})
 	const form = controller.formStore
 	const links = useArrayField(form, { path: ["data", "links"] })

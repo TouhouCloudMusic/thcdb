@@ -119,7 +119,7 @@ async fn approving_a_song_edit_applies_the_submitted_artists_languages_titles_an
     .await?;
     let editor =
         test_support::open_editor(&app, &author, "song", id, None).await?;
-    assert_eq!(editor["basis"], proposed);
+    assert_eq!(editor["initial"], proposed);
     Ok(())
 }
 

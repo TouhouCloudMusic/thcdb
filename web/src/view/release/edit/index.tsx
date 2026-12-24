@@ -9,7 +9,7 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { ReleaseMutation } from "@thc/query"
 import type { JSX } from "solid-js"
-import { createEffect, For } from "solid-js"
+import { createEffect, For, untrack } from "solid-js"
 
 import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
@@ -21,6 +21,7 @@ import { FormPageLayout } from "~/layout/FormPageLayout"
 import { formLayout } from "~/style/formLayout"
 import { formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
+import type { EntityFormProps } from "~/view/correction/model"
 import {
 	CorrectionSubmissionError,
 	createEntityFormSubmit,
@@ -34,9 +35,8 @@ import { ReleaseEventsField } from "./comp/ReleaseEventsField"
 import { ReleaseTracksField } from "./comp/ReleaseTracksField"
 import { ReleaseTypeField } from "./comp/ReleaseTypeField"
 import { TitleField } from "./comp/TitleField"
-import { useReleaseFormInitialValues } from "./hook/useFormInitialValues"
-import type { ReleaseFormProps as Props } from "./hook/useFormInitialValues"
 import { ReleaseFormSchema } from "./schema"
+import type { ReleaseFormInput } from "./schema"
 
 const styles = stylex.create({
 	dateField: {
@@ -47,13 +47,15 @@ const styles = stylex.create({
 	actions: { marginTop: px[48] },
 })
 
+type Props = EntityFormProps<ReleaseFormInput["data"]>
+
 function FormContent(props: Props) {
 	const { t } = useLingui()
-	const initialValues = useReleaseFormInitialValues(props)
-
 	const form = createForm({
 		schema: ReleaseFormSchema,
-		initialInput: initialValues,
+		initialInput: untrack(() =>
+			props.type === "edit" ? props.initialInput : undefined,
+		) ?? { data: { discs: [{ name: "" }] } },
 	})
 
 	const links = useArrayField(form, { path: ["data", "links"] })

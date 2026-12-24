@@ -166,7 +166,7 @@ async fn editing_an_event_with_a_broken_link_requires_repairing_it_before_submis
     assert_eq!(detail["links"], json!(["not a URL"]));
     let mut editor =
         test_support::open_editor(&app, &author, "event", id, None).await?;
-    let mut data = editor["basis"].take();
+    let mut data = editor["initial"].take();
     assert_eq!(data["links"], detail["links"]);
     data["name"] = json!("Renamed");
     test_support::assert_bad_request(
@@ -506,11 +506,11 @@ async fn approval_applies_the_event_submission_and_notifies_the_author()
     )
     .await?;
     assert_eq!(
-        editor["basis"]["links"],
+        editor["baseline_snapshot"]["links"],
         json!(["http://example.com/original"])
     );
     assert_eq!(
-        editor["candidate"]["links"],
+        editor["initial"]["links"],
         json!(["https://example.com/proposed?b=2&a=1#Line"])
     );
     let mut inbox = pending.state.user_events.subscribe();
@@ -532,15 +532,18 @@ async fn approval_applies_the_event_submission_and_notifies_the_author()
     assert_eq!(event.alternative_names[1].name, "New alias");
     assert_eq!(
         serde_json::to_value(event.links)?,
-        editor["candidate"]["links"]
+        editor["initial"]["links"]
     );
     let latest =
         correction_core::latest_submission(conn, pending.target.correction_id)
             .await?;
-    assert_eq!(latest.baseline_snapshot["links"], editor["basis"]["links"]);
+    assert_eq!(
+        latest.baseline_snapshot["links"],
+        editor["baseline_snapshot"]["links"]
+    );
     assert_eq!(
         latest.proposed_snapshot["links"],
-        editor["candidate"]["links"]
+        editor["initial"]["links"]
     );
     let correction = pending.correction().await?;
     assert_eq!(correction.status, CorrectionStatus::Approved);
