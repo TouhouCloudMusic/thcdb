@@ -8,7 +8,6 @@ use axum_extra::extract::WithRejection;
 use axum_typed_multipart::{FieldData, TryFromMultipart, TypedMultipart};
 use bytes::Bytes;
 use constants::REQUEST_BODY_MAX_SIZE;
-use correction_core::SubmissionRef;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -21,7 +20,7 @@ use crate::adapter::inbound::rest::{
 use crate::features::artist_image::{self, ArtistProfileImageInput};
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    Submission, SubmissionError, UpdateCorrectionRequest,
+    SubmissionError, UpdateCorrectionRequest,
 };
 use crate::features::image_metadata::CurrentImageMetadata;
 use crate::features::image_queue::description::SubmissionDescription;
@@ -90,13 +89,7 @@ async fn upsert_artist_correction(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: id,
-        target: None,
-        data: NewArtist::try_from(dto.data)?,
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission = dto.try_into_submission::<NewArtist>(id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
@@ -124,16 +117,7 @@ async fn update_artist_pending_correction(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: id,
-        target: Some(SubmissionRef {
-            correction_id,
-            submission_id: dto.submission_id,
-        }),
-        data: NewArtist::try_from(dto.data)?,
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission = dto.try_into_submission::<NewArtist>(id, correction_id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))

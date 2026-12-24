@@ -101,6 +101,25 @@ pub struct CreateCorrectionRequest<T> {
     pub baseline_snapshot: Value,
 }
 
+impl<T> CreateCorrectionRequest<T> {
+    pub(crate) fn try_into_submission<U>(
+        self,
+        entity_id: i32,
+    ) -> Result<super::Submission<U>, super::SubmissionError>
+    where
+        U: TryFrom<T>,
+        super::SubmissionError: From<U::Error>,
+    {
+        Ok(super::Submission {
+            entity_id,
+            target: None,
+            data: U::try_from(self.data)?,
+            description: self.description,
+            baseline_snapshot: self.baseline_snapshot,
+        })
+    }
+}
+
 #[derive(Deserialize, ToSchema)]
 pub struct UpdateCorrectionRequest<T> {
     pub data: T,
@@ -108,6 +127,29 @@ pub struct UpdateCorrectionRequest<T> {
     #[schema(value_type = std::collections::HashMap<String, Value>)]
     pub baseline_snapshot: Value,
     pub submission_id: i64,
+}
+
+impl<T> UpdateCorrectionRequest<T> {
+    pub(crate) fn try_into_submission<U>(
+        self,
+        entity_id: i32,
+        correction_id: i32,
+    ) -> Result<super::Submission<U>, super::SubmissionError>
+    where
+        U: TryFrom<T>,
+        super::SubmissionError: From<U::Error>,
+    {
+        Ok(super::Submission {
+            entity_id,
+            target: Some(correction_core::SubmissionRef {
+                correction_id,
+                submission_id: self.submission_id,
+            }),
+            data: U::try_from(self.data)?,
+            description: self.description,
+            baseline_snapshot: self.baseline_snapshot,
+        })
+    }
 }
 
 #[derive(Serialize, ToSchema)]
