@@ -7,7 +7,6 @@ use axum::response::{IntoResponse, Response};
 use axum_extra::extract::WithRejection;
 use axum_typed_multipart::{FieldData, TryFromMultipart, TypedMultipart};
 use constants::REQUEST_BODY_MAX_SIZE;
-use correction_core::SubmissionRef;
 use release_repo::mutation::NewRelease;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -20,7 +19,7 @@ use crate::adapter::inbound::rest::{
 };
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    Submission, SubmissionError, UpdateCorrectionRequest,
+    SubmissionError, UpdateCorrectionRequest,
 };
 use crate::features::image_metadata::CurrentImageMetadata;
 use crate::features::image_queue::description::SubmissionDescription;
@@ -87,13 +86,7 @@ async fn update_release(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: id,
-        target: None,
-        data: NewRelease::try_from(dto.data)?,
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission = dto.try_into_submission::<NewRelease>(id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
@@ -121,16 +114,8 @@ async fn update_release_pending_correction(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: id,
-        target: Some(SubmissionRef {
-            correction_id,
-            submission_id: dto.submission_id,
-        }),
-        data: NewRelease::try_from(dto.data)?,
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission =
+        dto.try_into_submission::<NewRelease>(id, correction_id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))

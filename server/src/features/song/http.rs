@@ -3,7 +3,6 @@ mod input;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum_extra::extract::WithRejection;
-use correction_core::SubmissionRef;
 use song_repo::mutation::NewSong;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -15,7 +14,7 @@ use crate::adapter::inbound::rest::{
 };
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    Submission, SubmissionError, UpdateCorrectionRequest,
+    SubmissionError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -73,13 +72,7 @@ async fn update_song(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: id,
-        target: None,
-        data: NewSong::try_from(dto.data)?,
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission = dto.try_into_submission::<NewSong>(id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
@@ -107,16 +100,7 @@ async fn update_song_pending_correction(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: id,
-        target: Some(SubmissionRef {
-            correction_id,
-            submission_id: dto.submission_id,
-        }),
-        data: NewSong::try_from(dto.data)?,
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission = dto.try_into_submission::<NewSong>(id, correction_id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))

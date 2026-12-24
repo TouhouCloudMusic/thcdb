@@ -3,7 +3,6 @@ mod input;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum_extra::extract::WithRejection;
-use correction_core::SubmissionRef;
 use song_lyrics_repo::mutation::{NewSongLyrics, NewSongLyricsEdit};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -15,7 +14,7 @@ use crate::adapter::inbound::rest::{
 };
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    Submission, SubmissionError, UpdateCorrectionRequest,
+    SubmissionError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -76,13 +75,7 @@ async fn update_song_lyrics(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: lyrics_id,
-        target: None,
-        data: NewSongLyricsEdit::from(dto.data),
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission = dto.try_into_submission::<NewSongLyricsEdit>(lyrics_id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
@@ -110,16 +103,8 @@ async fn update_song_lyrics_pending_correction(
         BadRequestOnJsonDataError,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = Submission {
-        entity_id: lyrics_id,
-        target: Some(SubmissionRef {
-            correction_id,
-            submission_id: dto.submission_id,
-        }),
-        data: NewSongLyricsEdit::from(dto.data),
-        description: dto.description,
-        baseline_snapshot: dto.baseline_snapshot,
-    };
+    let submission =
+        dto.try_into_submission::<NewSongLyricsEdit>(lyrics_id, correction_id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
