@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/solid-router"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import { EditEventPage } from "~/view/event/edit"
 
 export const Route = createFileRoute("/event/new")({
@@ -9,8 +9,8 @@ export const Route = createFileRoute("/event/new")({
 
 function RouteComponent() {
 	return (
-		<AuthGuard>
+		<SessionGuard>
 			<EditEventPage type="new" />
-		</AuthGuard>
+		</SessionGuard>
 	)
 }

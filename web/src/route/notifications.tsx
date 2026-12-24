@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/solid-router"
 import { createEffect, createMemo, createSignal, on } from "solid-js"
 import { fallback, object, optional } from "valibot"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import { showToast } from "~/component/toast"
 import {
 	markRead,
@@ -69,9 +69,9 @@ export const Route = createFileRoute("/notifications")({
 
 function RouteComponent() {
 	return (
-		<AuthGuard>
+		<SessionGuard>
 			<NotificationInboxContainer />
-		</AuthGuard>
+		</SessionGuard>
 	)
 }
 

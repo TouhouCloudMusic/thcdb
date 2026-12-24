@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/solid-router"
 import * as v from "valibot"
 
-import { AdminGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import { AdminUsersPage } from "~/view/admin/users"
 
 const DEFAULT_LIMIT = 20
@@ -22,8 +22,8 @@ export const Route = createFileRoute("/admin/users")({
 
 function RouteComponent() {
 	return (
-		<AdminGuard>
+		<SessionGuard adminOnly>
 			<AdminUsersPage />
-		</AdminGuard>
+		</SessionGuard>
 	)
 }

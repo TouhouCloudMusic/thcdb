@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createFileRoute, notFound, useNavigate } from "@tanstack/solid-router"
 import { Show } from "solid-js"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import {
 	AVATAR_MAX_FILE_SIZE,
 	AVATAR_MIN_FILE_SIZE,
@@ -69,7 +69,7 @@ function RouteComponent() {
 	})
 
 	return (
-		<AuthGuard>
+		<SessionGuard>
 			<Show when={query.data?.data}>
 				{(release) => (
 					<EntityImageUploadPage
@@ -96,6 +96,6 @@ function RouteComponent() {
 					/>
 				)}
 			</Show>
-		</AuthGuard>
+		</SessionGuard>
 	)
 }

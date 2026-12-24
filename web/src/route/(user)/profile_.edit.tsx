@@ -4,7 +4,7 @@ import { UserApi } from "@thc/api"
 import { Either as E } from "effect"
 import { Show } from "solid-js"
 
-import { AuthGuard } from "~/component/route"
+import { SessionGuard } from "~/component/route"
 import { useCurrentUser } from "~/state/user"
 import {
 	createEditProfileStore,
@@ -16,17 +16,10 @@ export const Route = createFileRoute("/(user)/profile_/edit")({
 })
 
 function RouteComponent() {
-	const userCtx = useCurrentUser()
-
 	return (
-		<AuthGuard>
-			<Show
-				when={userCtx.profile?.name}
-				keyed
-			>
-				<EditProfilePage />
-			</Show>
-		</AuthGuard>
+		<SessionGuard>
+			<EditProfilePage />
+		</SessionGuard>
 	)
 }
 

@@ -157,7 +157,7 @@ msgstr "软件简介"
 
 #: src/view/admin/users.tsx
 msgid "Access moderation tools and review queues."
-msgstr "可访问审核工具和队列。"
+msgstr "可使用审核工具，查看审核队列。"
 
 #: src/view/notification/InboxPage.tsx
 msgid "Account"
@@ -2279,7 +2279,7 @@ msgstr "重置密码"
 
 #: src/view/notification/NotificationCard.tsx
 msgid "restricted collection"
-msgstr "收藏不可访问"
+msgstr "无权查看此收藏"
 
 #: src/view/artist/profile/comp/ArtistCredits.tsx
 #: src/view/collection/CollectionDetail.tsx
@@ -2756,7 +2756,7 @@ msgstr "此实体已有待审核的变更。你可以查看该变更或返回。
 
 #: src/component/route.tsx
 msgid "This page requires an authenticated account."
-msgstr "此页面需要已登录账号。"
+msgstr "登录后才能访问此页面。"
 
 #: src/view/correction/pendingCorrection.tsx
 msgid "This revision matches the current correction. Change a field or the description."
