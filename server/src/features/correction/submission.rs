@@ -8,7 +8,6 @@ use correction_core::catalog::Snapshot;
 pub(super) use correction_core::latest_submission as latest;
 use correction_core::{CreateResult, NewSubmission, SubmissionRef};
 use credit_role_repo::mutation::NewCreditRole;
-use domain::validation::ValidationError;
 use entity::correction;
 use entity::enums::{CorrectionStatus, CorrectionType, EntityType};
 use event_repo::mutation::NewEvent;
@@ -168,10 +167,7 @@ impl<T: CorrectionEntity + Into<Input>> Submission<T> {
                 .proposal(tx, entity_id, &baseline_snapshot)
                 .await?;
             if proposed == baseline_snapshot {
-                return Err(ValidationError::new(
-                    "The proposal must change the baseline",
-                )
-                .into());
+                return Err(SubmissionError::EmptyProposal);
             }
 
             NewSubmission {
@@ -183,7 +179,10 @@ impl<T: CorrectionEntity + Into<Input>> Submission<T> {
         };
         let (correction_id, new_submission_id) =
             if let Some(correction) = pending {
-                let updated = correction.update(next).await?;
+                let updated = correction
+                    .update(next)
+                    .await?
+                    .ok_or(SubmissionError::DuplicateSubmission)?;
                 (updated.correction_id, Some(updated.submission_id))
             } else {
                 match next.create_pending(tx, entity_type, entity_id).await? {

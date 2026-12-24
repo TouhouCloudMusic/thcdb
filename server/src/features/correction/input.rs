@@ -1,3 +1,5 @@
+pub(super) mod json;
+
 use catalog_model::input::{ArtistCredit, Links, NewLocalizedName};
 use domain::location::Location;
 use domain::text::NonBlankString;

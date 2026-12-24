@@ -2847,6 +2847,27 @@ export const vSongSummary = v.object({
 
 export const vSortDirection = v.picklist(["asc", "desc"])
 
+export const vSubmissionConflict = v.intersect([
+	vError,
+	v.object({
+		correction_id: v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(
+				-2147483648,
+				"Invalid value: Expected int32 to be >= -2147483648",
+			),
+			v.maxValue(
+				2147483647,
+				"Invalid value: Expected int32 to be <= 2147483647",
+			),
+		),
+	}),
+	v.object({
+		kind: v.picklist(["SubmissionChanged"]),
+	}),
+])
+
 export const vSubmissionRef = v.object({
 	correction_id: v.pipe(
 		v.number(),
@@ -2908,6 +2929,27 @@ export const vDataCorrectionEditData = v.object({
 		}),
 	]),
 })
+
+export const vSubmissionValidationError = v.union([
+	v.intersect([
+		vError,
+		v.object({
+			kind: v.picklist(["EmptyProposal"]),
+		}),
+	]),
+	v.intersect([
+		vError,
+		v.object({
+			kind: v.picklist(["DuplicateSubmission"]),
+		}),
+	]),
+	v.intersect([
+		vError,
+		v.object({
+			kind: v.picklist(["InvalidInput"]),
+		}),
+	]),
+])
 
 export const vSubscriptionStatus = v.object({
 	subscribed: v.boolean(),

@@ -1,11 +1,10 @@
-use domain::validation::ValidationError;
 use entity::correction::{Column, Entity};
 use entity::enums::{CorrectionStatus, EntityType};
 use entity::{correction, correction_submission};
 use fastrace::prelude::LocalSpan;
 use infra_db::DatabaseTransaction;
 use infra_db::error::{
-    BrokenEntityReference, DatabaseError, DatabaseResultExt, MutationError,
+    BrokenEntityReference, DatabaseError, DatabaseResultExt,
 };
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::sea_query::{Expr, OnConflict, Query};
@@ -180,7 +179,7 @@ pub enum PendingCorrectionError {
     #[display("Correction already handled")]
     AlreadyHandled,
     #[display("The correction has a newer submission")]
-    SubmissionChanged,
+    SubmissionChanged { correction_id: i32 },
     #[display("{_0}")]
     #[from]
     Database(DatabaseError),
@@ -199,23 +198,21 @@ impl<'tx> PendingCorrection<'tx> {
     }
 
     /// Records a new submission without overwriting earlier drafts.
+    /// Returns `None` if `next` has the same content as the latest submission.
     pub async fn update(
         self,
         next: NewSubmission,
-    ) -> Result<SubmissionRef, MutationError> {
+    ) -> Result<Option<SubmissionRef>, DatabaseError> {
         if next.content_eq(&self.submission) {
-            return Err(ValidationError::new(
-                "The proposal and description match the latest submission",
-            )
-            .into());
+            return Ok(None);
         }
 
         let correction_id = self.correction.id;
         let submission_id = next.insert(self.tx, correction_id).await?;
-        Ok(SubmissionRef {
+        Ok(Some(SubmissionRef {
             correction_id,
             submission_id,
-        })
+        }))
     }
 
     pub(super) fn into_parts(
@@ -252,7 +249,9 @@ impl<'tx> LockedCorrection<'tx> {
         // A concurrent edit may have committed while we waited for the lock.
         let submission = latest_submission(self.tx, self.correction.id).await?;
         if submission.id != self.expected_submission_id {
-            return Err(PendingCorrectionError::SubmissionChanged);
+            return Err(PendingCorrectionError::SubmissionChanged {
+                correction_id: self.correction.id,
+            });
         }
 
         Ok(PendingCorrection {

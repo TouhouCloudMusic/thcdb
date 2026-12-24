@@ -36,8 +36,8 @@ mod integration_tests;
 #[cfg(all(test, feature = "integration-test"))]
 mod observability_tests;
 
+pub(crate) use extract::AuthRejection;
 pub use extract::CurrentUser;
-pub(crate) use extract::{AuthRejection, BadRequestOnJsonDataError};
 
 struct DefaultErrorResponseModifier;
 

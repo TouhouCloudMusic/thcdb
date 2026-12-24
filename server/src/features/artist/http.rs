@@ -1,10 +1,8 @@
 mod input;
 
 use artist_repo::mutation::NewArtist;
-use axum::Json;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::response::{IntoResponse, Response};
-use axum_extra::extract::WithRejection;
 use axum_typed_multipart::{FieldData, TryFromMultipart, TypedMultipart};
 use bytes::Bytes;
 use constants::REQUEST_BODY_MAX_SIZE;
@@ -14,13 +12,12 @@ use utoipa_axum::routes;
 
 use super::{credits, find, release, service};
 use crate::adapter::inbound::rest::state::{self, ArcAppState};
-use crate::adapter::inbound::rest::{
-    AppRouter, BadRequestOnJsonDataError, CurrentUser,
-};
+use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
 use crate::features::artist_image::{self, ArtistProfileImageInput};
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    SubmissionError, UpdateCorrectionRequest,
+    SubmissionConflict, SubmissionError, SubmissionJson,
+    SubmissionValidationError, UpdateCorrectionRequest,
 };
 use crate::features::image_metadata::CurrentImageMetadata;
 use crate::features::image_queue::description::SubmissionDescription;
@@ -57,14 +54,14 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
     request_body = NewCorrectionRequest<NewArtist>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn create_artist(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    WithRejection(Json(input), _): WithRejection<
-        Json<NewCorrectionRequest<input::ArtistInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(input): SubmissionJson<
+        NewCorrectionRequest<input::ArtistInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let result = service.create(input.into_correction(user)?).await?;
@@ -78,15 +75,15 @@ async fn create_artist(
     request_body = CreateCorrectionRequest<NewArtist>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn upsert_artist_correction(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path(id): Path<i32>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<CreateCorrectionRequest<input::ArtistInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        CreateCorrectionRequest<input::ArtistInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewArtist>(id)?;
@@ -106,15 +103,16 @@ async fn upsert_artist_correction(
     request_body = UpdateCorrectionRequest<NewArtist>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
+        (status = 409, body = SubmissionConflict),
     ),
 )]
 async fn update_artist_pending_correction(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path((id, correction_id)): Path<(i32, i32)>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<UpdateCorrectionRequest<input::ArtistInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        UpdateCorrectionRequest<input::ArtistInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewArtist>(id, correction_id)?;

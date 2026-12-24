@@ -1,20 +1,17 @@
 mod input;
 
-use axum::Json;
 use axum::extract::{Path, State};
-use axum_extra::extract::WithRejection;
 use tag_repo::mutation::NewTag;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::{find, service};
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::adapter::inbound::rest::{
-    AppRouter, BadRequestOnJsonDataError, CurrentUser,
-};
+use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    SubmissionError, UpdateCorrectionRequest,
+    SubmissionConflict, SubmissionError, SubmissionJson,
+    SubmissionValidationError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -38,16 +35,14 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
     path = "/tag",
     request_body = NewCorrectionRequest<NewTag>,
     responses(
-		(status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn create_tag(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<NewCorrectionRequest<input::TagInput>>,
-        BadRequestOnJsonDataError,
-    >,
+    SubmissionJson(dto): SubmissionJson<NewCorrectionRequest<input::TagInput>>,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let result = service.create(dto.into_correction(user)?).await?;
     Ok(Data::from(result))
@@ -59,16 +54,16 @@ async fn create_tag(
     path = "/tag/{id}",
     request_body = CreateCorrectionRequest<NewTag>,
     responses(
-		(status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn upsert_tag_correction(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path(id): Path<i32>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<CreateCorrectionRequest<input::TagInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        CreateCorrectionRequest<input::TagInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewTag>(id)?;
@@ -88,15 +83,16 @@ async fn upsert_tag_correction(
     request_body = UpdateCorrectionRequest<NewTag>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
+        (status = 409, body = SubmissionConflict),
     ),
 )]
 async fn update_tag_pending_correction(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path((id, correction_id)): Path<(i32, i32)>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<UpdateCorrectionRequest<input::TagInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        UpdateCorrectionRequest<input::TagInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewTag>(id, correction_id)?;

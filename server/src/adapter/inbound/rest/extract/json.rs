@@ -1,25 +1,8 @@
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRequest, Request};
-use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
 use serde::de::DeserializeOwned;
-
-use crate::shared::http::api_response::AppError;
-
-#[derive(derive_more::From)]
-pub(crate) struct BadRequestOnJsonDataError(JsonRejection);
-
-impl IntoResponse for BadRequestOnJsonDataError {
-    fn into_response(self) -> Response {
-        match self.0 {
-            JsonRejection::JsonDataError(error) => {
-                AppError::bad_request(error.body_text()).into_response()
-            }
-            error => error.into_response(),
-        }
-    }
-}
 
 pub struct MaybeJson<T>(pub Option<T>);
 

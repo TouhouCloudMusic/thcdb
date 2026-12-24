@@ -2052,10 +2052,27 @@ export type SongSummary = {
 
 export type SortDirection = "asc" | "desc"
 
+export type SubmissionConflict = Error & {
+	correction_id: number
+} & {
+	kind: "SubmissionChanged"
+}
+
 export type SubmissionRef = {
 	correction_id: number
 	submission_id: number
 }
+
+export type SubmissionValidationError =
+	| (Error & {
+			kind: "EmptyProposal"
+	  })
+	| (Error & {
+			kind: "DuplicateSubmission"
+	  })
+	| (Error & {
+			kind: "InvalidInput"
+	  })
 
 export type SubscriptionStatus = {
 	subscribed: boolean
@@ -2495,6 +2512,7 @@ export type CreateArtistData = {
 }
 
 export type CreateArtistErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -2594,6 +2612,7 @@ export type UpsertArtistCorrectionData = {
 }
 
 export type UpsertArtistCorrectionErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -2664,6 +2683,8 @@ export type UpdateArtistPendingCorrectionData = {
 }
 
 export type UpdateArtistPendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */
@@ -3473,6 +3494,7 @@ export type CreateCreditRoleData = {
 }
 
 export type CreateCreditRoleErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -3563,6 +3585,7 @@ export type UpsertCreditRoleCorrectionData = {
 }
 
 export type UpsertCreditRoleCorrectionErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -3600,6 +3623,8 @@ export type UpdateCreditRolePendingCorrectionData = {
 }
 
 export type UpdateCreditRolePendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */
@@ -3686,6 +3711,7 @@ export type CreateEventData = {
 }
 
 export type CreateEventErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -3782,6 +3808,7 @@ export type UpsertEventCorrectionData = {
 }
 
 export type UpsertEventCorrectionErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -3819,6 +3846,8 @@ export type UpdateEventPendingCorrectionData = {
 }
 
 export type UpdateEventPendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */
@@ -4100,6 +4129,7 @@ export type CreateLabelData = {
 }
 
 export type CreateLabelErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -4197,6 +4227,7 @@ export type UpsertLabelCorrectionData = {
 }
 
 export type UpsertLabelCorrectionErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -4234,6 +4265,8 @@ export type UpdateLabelPendingCorrectionData = {
 }
 
 export type UpdateLabelPendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */
@@ -4839,6 +4872,7 @@ export type CreateReleaseData = {
 }
 
 export type CreateReleaseErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -4936,6 +4970,7 @@ export type UpdateReleaseData = {
 }
 
 export type UpdateReleaseErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -4972,6 +5007,8 @@ export type UpdateReleasePendingCorrectionData = {
 }
 
 export type UpdateReleasePendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */
@@ -5454,6 +5491,7 @@ export type CreateSongData = {
 }
 
 export type CreateSongErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -5511,6 +5549,7 @@ export type CreateSongLyricsData = {
 }
 
 export type CreateSongLyricsErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -5601,6 +5640,7 @@ export type UpdateSongLyricsData = {
 }
 
 export type UpdateSongLyricsErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -5638,6 +5678,8 @@ export type UpdateSongLyricsPendingCorrectionData = {
 }
 
 export type UpdateSongLyricsPendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */
@@ -5734,6 +5776,7 @@ export type UpdateSongData = {
 }
 
 export type UpdateSongErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -5806,6 +5849,8 @@ export type UpdateSongPendingCorrectionData = {
 }
 
 export type UpdateSongPendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */
@@ -5864,6 +5909,7 @@ export type CreateTagData = {
 }
 
 export type CreateTagErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -5957,6 +6003,7 @@ export type UpsertTagCorrectionData = {
 }
 
 export type UpsertTagCorrectionErrors = {
+	400: SubmissionValidationError
 	/**
 	 * Too Many Requests
 	 */
@@ -5994,6 +6041,8 @@ export type UpdateTagPendingCorrectionData = {
 }
 
 export type UpdateTagPendingCorrectionErrors = {
+	400: SubmissionValidationError
+	409: SubmissionConflict
 	/**
 	 * Too Many Requests
 	 */

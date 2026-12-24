@@ -38,11 +38,12 @@ async fn request(
         "{uri} {}",
         String::from_utf8_lossy(&body)
     );
-    if status == StatusCode::OK {
-        Ok(serde_json::from_slice(&body)?)
-    } else {
-        Ok(Value::Null)
+    let body: Value = serde_json::from_slice(&body)?;
+    if status == StatusCode::BAD_REQUEST {
+        assert_eq!(body["status"], "Err");
+        assert!(body["message"].is_string());
     }
+    Ok(body)
 }
 
 async fn post(
@@ -132,6 +133,40 @@ fn lyrics_correction_router(state: ArcAppState) -> Router {
     router().merge(correction_router()).with_state(state).into()
 }
 
+#[tokio::test]
+async fn invalid_song_lyrics_json_returns_invalid_input() -> Result<()> {
+    let (state, _images) = test_state().await?;
+    let author: User = MockUser::with_label("json_type_error_author")
+        .insert(&state.sea_orm_repo.conn)
+        .await?
+        .into();
+    let app = lyrics_correction_router(ArcAppState::new(Arc::new(state)));
+
+    let wrong_type = json!({
+        "data": {
+            "song_id": "not an integer",
+            "language_id": ENGLISH,
+            "content": "Lyrics",
+            "is_main": false
+        },
+        "description": ""
+    });
+    for body in [wrong_type.to_string(), "{".to_owned()] {
+        let error = request(
+            &app,
+            Request::post("/song-lyrics")
+                .extension(CurrentUser(author.clone()))
+                .header("content-type", "application/json")
+                .body(Body::from(body))?,
+            StatusCode::BAD_REQUEST,
+        )
+        .await?;
+        assert_eq!(error["kind"], "InvalidInput");
+    }
+
+    Ok(())
+}
+
 async fn approve(
     app: &Router,
     approver: &User,
@@ -168,7 +203,7 @@ async fn creating_lyrics_requires_an_existing_song_and_language() -> Result<()>
     let app = lyrics_correction_router(ArcAppState::new(Arc::new(state)));
 
     for (song_id, language_id) in [(i32::MAX, JAPANESE), (song.id, i32::MAX)] {
-        post(
+        let error = post(
             &app,
             &author,
             "/song-lyrics",
@@ -179,6 +214,7 @@ async fn creating_lyrics_requires_an_existing_song_and_language() -> Result<()>
             StatusCode::BAD_REQUEST,
         )
         .await?;
+        assert_eq!(error["kind"], "InvalidInput");
     }
     Ok(())
 }
@@ -204,7 +240,7 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
     let editor = open_editor(&app, &author, "song-lyrics", id, None).await?;
     assert_eq!(editor["kind"], "New");
     assert!(editor.get("submission").is_none());
-    post_edit(
+    let error = post_edit(
         &app,
         &author,
         &path,
@@ -213,6 +249,7 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
         StatusCode::BAD_REQUEST,
     )
     .await?;
+    assert_eq!(error["kind"], "EmptyProposal");
 
     let mut candidate = editor["basis"].clone();
     candidate["content"] = json!("Corrected");
@@ -233,8 +270,12 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
             .await?;
     assert_eq!(draft["kind"], "Edit");
     assert_eq!(draft["submission"]["correction_id"], correction_id);
-    for data in [&draft["candidate"], &draft["basis"]] {
-        post_edit(
+    assert_eq!(draft["baseline_snapshot"], editor["baseline_snapshot"]);
+    for (data, kind) in [
+        (&draft["candidate"], "DuplicateSubmission"),
+        (&editor["basis"], "EmptyProposal"),
+    ] {
+        let error = post_edit(
             &app,
             &author,
             &path,
@@ -243,6 +284,7 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
             StatusCode::BAD_REQUEST,
         )
         .await?;
+        assert_eq!(error["kind"], kind);
     }
     post(
         &app,
@@ -354,16 +396,17 @@ async fn resubmitted_lyrics_edit_switches_the_main_lyric_only_on_approval()
     )
     .await?;
     let content = "\n  Final translation  \n";
-    let updated =
-        resubmit(json!({"content": content, "is_main": true}), StatusCode::OK)
-            .await?;
+    let latest = json!({"content": content, "is_main": true});
+    let updated = resubmit(latest.clone(), StatusCode::OK).await?;
     assert_eq!(updated, pending);
 
-    resubmit(
-        json!({"content": "Stale draft", "is_main": true}),
-        StatusCode::CONFLICT,
-    )
-    .await?;
+    for data in [&first["candidate"], &editor["basis"], &latest] {
+        let conflict = resubmit(data.clone(), StatusCode::CONFLICT).await?;
+        assert_eq!(conflict["status"], "Err");
+        assert_eq!(conflict["kind"], "SubmissionChanged");
+        assert_eq!(conflict["correction_id"], correction_id);
+        assert!(conflict["message"].is_string());
+    }
     approve(&app, &approver, correction_id, &first, StatusCode::CONFLICT)
         .await?;
     assert_eq!(live().await?, before);
@@ -372,10 +415,7 @@ async fn resubmitted_lyrics_edit_switches_the_main_lyric_only_on_approval()
         editor["submission"]["submission_id"],
         first["submission"]["submission_id"]
     );
-    assert_eq!(
-        editor["candidate"],
-        json!({"content": content, "is_main": true}),
-    );
+    assert_eq!(editor["candidate"], latest);
 
     approve(&app, &approver, correction_id, &editor, StatusCode::OK).await?;
     let (original, translation) = live().await?;
