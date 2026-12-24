@@ -13,6 +13,7 @@ import * as v from "valibot"
 import { Badge } from "~/component/atomic/Badge"
 import { inputStyles } from "~/component/atomic/Input"
 import { Button } from "~/component/atomic/button"
+import { entityPath } from "~/domain/entity/path"
 import type {
 	CorrectionDetail,
 	CorrectionDiff,
@@ -43,7 +44,6 @@ import {
 	px,
 } from "~/style/tokens.stylex"
 import { CorrectionDetailPage } from "~/view/correction/Detail"
-import { entityPath } from "~/view/correction/entityMap"
 
 const styles = stylex.create({
 	selectedScenario: {

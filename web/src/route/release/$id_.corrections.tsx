@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/solid-query"
 import { createFileRoute, notFound } from "@tanstack/solid-router"
 import { Show } from "solid-js"
 
+import { entityPath } from "~/domain/entity/path"
 import {
 	entityCorrectionsOptions,
 	findReleaseByIdOptions,
@@ -9,7 +10,6 @@ import {
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { ReleaseCorrectionHistoryPage } from "~/view/correction/ReleaseCorrectionHistoryPage"
-import { entityPath } from "~/view/correction/entityMap"
 
 export const Route = createFileRoute("/release/$id_/corrections")({
 	component: RouteComponent,

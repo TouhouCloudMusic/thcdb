@@ -13,6 +13,7 @@ import * as v from "valibot"
 import { Button, buttonStyleAttrs } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { showToast } from "~/component/toast"
+import { correctionEditPath, entityPath } from "~/domain/entity/path"
 import type { EntityType } from "~/hey-api"
 import {
 	getCorrectionEditDataOptions,
@@ -27,7 +28,6 @@ import { DiffEntries } from "./DiffEntries"
 import { refreshCorrectionQueries } from "./cache"
 import { correctionSubmissionIssue, parseCorrectionEdit } from "./editor"
 import type { CorrectionEdit } from "./editor"
-import { correctionEditPath, entityPath } from "./entityMap"
 
 const styles = stylex.create({
 	loading: {

@@ -3,13 +3,14 @@ import * as stylex from "@stylexjs/stylex"
 import { useQuery } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
 
+import { entityPath } from "~/domain/entity/path"
 import { entityCorrectionsOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { PageLayout } from "~/layout/PageLayout"
 import { link } from "~/style/link"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 import { CorrectionHistorySection } from "./CorrectionHistorySection"
-import { entityDetailRoute, entityEditRoute, entityPath } from "./entityMap"
+import { entityDetailRoute, entityEditRoute } from "./entityMap"
 import type { EntityDetailType } from "./entityMap"
 
 const styles = stylex.create({

@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/solid-query"
 import { createFileRoute } from "@tanstack/solid-router"
 import { SongQueryOption } from "@thc/query"
 
+import { entityPath } from "~/domain/entity/path"
 import { entityCorrectionsOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { EntityCorrectionListPage } from "~/view/correction/EntityCorrectionListPage"
-import { entityPath } from "~/view/correction/entityMap"
 
 export const Route = createFileRoute("/song/$id_/corrections")({
 	component: RouteComponent,

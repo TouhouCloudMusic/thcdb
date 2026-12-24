@@ -4,10 +4,10 @@ import { LabelQueryOption } from "@thc/query"
 import { Option as O } from "effect"
 import { Show } from "solid-js"
 
+import { entityPath } from "~/domain/entity/path"
 import { entityCorrectionsOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
-import { entityPath } from "~/view/correction/entityMap"
 import { LabelInfoPage } from "~/view/label/Info"
 
 export const Route = createFileRoute("/label/$id")({

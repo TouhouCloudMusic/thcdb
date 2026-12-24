@@ -8,6 +8,7 @@ import { Either, Option as O } from "effect"
 import { createMemo, createSignal, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 
+import { entityPath } from "~/domain/entity/path"
 import { RELEASE_TYPES } from "~/domain/release"
 import type { ArtistCreditScope, ArtistCreditSort } from "~/hey-api"
 import {
@@ -19,7 +20,6 @@ import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { createEntityVisit } from "~/state/visit"
 import { ArtistProfilePage } from "~/view/artist/profile"
-import { entityPath } from "~/view/correction/entityMap"
 
 const DISCOGRAPHY_PAGE_LIMIT = 10
 const CREDIT_PAGE_LIMIT = 10

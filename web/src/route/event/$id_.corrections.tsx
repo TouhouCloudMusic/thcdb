@@ -4,11 +4,11 @@ import { EventQueryOption } from "@thc/query"
 import { Option as O } from "effect"
 import { Show } from "solid-js"
 
+import { entityPath } from "~/domain/entity/path"
 import { entityCorrectionsOptions } from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { EntityCorrectionListPage } from "~/view/correction/EntityCorrectionListPage"
-import { entityPath } from "~/view/correction/entityMap"
 
 export const Route = createFileRoute("/event/$id_/corrections")({
 	component: RouteComponent,
