@@ -1,11 +1,39 @@
-use axum::response::IntoResponse;
+use axum::Json;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use correction_core::PendingCorrectionError;
 use domain::validation::ValidationError;
 use infra_db::error::MutationError;
+use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::infra::database::error::DatabaseError;
 use crate::shared::error::{InternalError, PermissionDenied};
-use crate::shared::http::api_response::AppError;
+use crate::shared::http::api_response::{AppError, Error};
+
+#[derive(Serialize, ToSchema)]
+#[serde(tag = "kind")]
+pub(crate) enum SubmissionValidationError {
+    EmptyProposal(Error),
+    DuplicateSubmission(Error),
+    InvalidInput(Error),
+}
+
+impl IntoResponse for SubmissionValidationError {
+    fn into_response(self) -> Response {
+        (StatusCode::BAD_REQUEST, Json(self)).into_response()
+    }
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(tag = "kind")]
+pub(crate) enum SubmissionConflict {
+    SubmissionChanged {
+        #[serde(flatten)]
+        error: Error,
+        correction_id: i32,
+    },
+}
 
 #[derive(
     Debug, derive_more::Display, derive_more::Error, derive_more::From,
@@ -14,12 +42,16 @@ pub enum SubmissionError {
     #[display("{_0}")]
     #[from]
     Validation(ValidationError),
+    #[display("The proposal must change the baseline")]
+    EmptyProposal,
+    #[display("The proposal and description match the latest submission")]
+    DuplicateSubmission,
     #[display("Permission denied")]
     PermissionDenied,
     #[display("Correction not found")]
     NotFound,
     #[display("The correction has a newer submission")]
-    SubmissionChanged,
+    SubmissionChanged { correction_id: i32 },
     #[display("{_0}")]
     #[from(InternalError, DatabaseError, infra_db::error::DatabaseError)]
     Internal(InternalError),
@@ -50,8 +82,8 @@ impl From<PendingCorrectionError> for SubmissionError {
     fn from(source: PendingCorrectionError) -> Self {
         match source {
             PendingCorrectionError::AlreadyHandled => Self::NotFound,
-            PendingCorrectionError::SubmissionChanged => {
-                Self::SubmissionChanged
+            PendingCorrectionError::SubmissionChanged { correction_id } => {
+                Self::SubmissionChanged { correction_id }
             }
             PendingCorrectionError::Database(source) => source.into(),
         }
@@ -59,10 +91,21 @@ impl From<PendingCorrectionError> for SubmissionError {
 }
 
 impl IntoResponse for SubmissionError {
-    fn into_response(self) -> axum::response::Response {
+    fn into_response(self) -> Response {
+        let bad_request =
+            || Error::from_err_and_code(&self, StatusCode::BAD_REQUEST);
         match self {
-            SubmissionError::Validation(error) => {
-                AppError::bad_request(error.to_string()).into_response()
+            SubmissionError::Validation(_) => {
+                SubmissionValidationError::InvalidInput(bad_request())
+                    .into_response()
+            }
+            SubmissionError::EmptyProposal => {
+                SubmissionValidationError::EmptyProposal(bad_request())
+                    .into_response()
+            }
+            SubmissionError::DuplicateSubmission => {
+                SubmissionValidationError::DuplicateSubmission(bad_request())
+                    .into_response()
             }
             SubmissionError::PermissionDenied => {
                 PermissionDenied.into_response()
@@ -70,8 +113,13 @@ impl IntoResponse for SubmissionError {
             SubmissionError::NotFound => {
                 AppError::not_found(self.to_string()).into_response()
             }
-            SubmissionError::SubmissionChanged => {
-                AppError::conflict(self.to_string()).into_response()
+            SubmissionError::SubmissionChanged { correction_id } => {
+                let status = StatusCode::CONFLICT;
+                let body = SubmissionConflict::SubmissionChanged {
+                    error: Error::from_err_and_code(&self, status),
+                    correction_id,
+                };
+                (status, Json(body)).into_response()
             }
             SubmissionError::Internal(source) => source.into_response(),
         }

@@ -1,20 +1,17 @@
 mod input;
 
-use axum::Json;
 use axum::extract::{Path, State};
-use axum_extra::extract::WithRejection;
 use song_lyrics_repo::mutation::{NewSongLyrics, NewSongLyricsEdit};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::{find, service};
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::adapter::inbound::rest::{
-    AppRouter, BadRequestOnJsonDataError, CurrentUser,
-};
+use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    SubmissionError, UpdateCorrectionRequest,
+    SubmissionConflict, SubmissionError, SubmissionJson,
+    SubmissionValidationError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -41,15 +38,15 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
     path = "/song-lyrics",
     request_body = NewCorrectionRequest<NewSongLyrics>,
     responses(
-		(status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn create_song_lyrics(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<NewCorrectionRequest<input::SongLyricsInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        NewCorrectionRequest<input::SongLyricsInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let result = service.create(dto.into_correction(user)?).await?;
@@ -63,16 +60,16 @@ async fn create_song_lyrics(
     path = "/song-lyrics/{id}",
     request_body = CreateCorrectionRequest<NewSongLyricsEdit>,
     responses(
-		(status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn update_song_lyrics(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path(lyrics_id): Path<i32>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<CreateCorrectionRequest<input::EditSongLyricsInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        CreateCorrectionRequest<input::EditSongLyricsInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewSongLyricsEdit>(lyrics_id)?;
@@ -92,15 +89,16 @@ async fn update_song_lyrics(
     request_body = UpdateCorrectionRequest<NewSongLyricsEdit>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
+        (status = 409, body = SubmissionConflict),
     ),
 )]
 async fn update_song_lyrics_pending_correction(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path((lyrics_id, correction_id)): Path<(i32, i32)>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<UpdateCorrectionRequest<input::EditSongLyricsInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        UpdateCorrectionRequest<input::EditSongLyricsInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission =

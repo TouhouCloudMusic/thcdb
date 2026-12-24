@@ -19,8 +19,11 @@ pub(crate) mod subscription;
 pub(crate) mod test_support;
 
 pub(crate) use correction_core::ModerationError;
-pub(crate) use error::{ReadError, SubmissionError};
+pub(crate) use error::{
+    ReadError, SubmissionConflict, SubmissionError, SubmissionValidationError,
+};
 pub use http::router;
+pub(crate) use input::json::SubmissionJson;
 pub use model::{
     CorrectionDecision, CorrectionDiff, CorrectionDiffEntry, CorrectionEntity,
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrection,

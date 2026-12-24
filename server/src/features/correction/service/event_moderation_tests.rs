@@ -671,7 +671,8 @@ async fn approval_rejects_a_reviewed_submission_when_another_submission_commits(
             baseline_snapshot,
             proposed_snapshot,
         })
-        .await?;
+        .await?
+        .context("the concurrent submission should change the event")?;
     let commit = async {
         test_support::wait_for_waiter(conn, submission.conn()).await?;
         submission.commit().await?;

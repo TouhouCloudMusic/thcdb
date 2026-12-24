@@ -3668,12 +3668,29 @@ export type components = {
         };
         /** @enum {string} */
         SortDirection: "asc" | "desc";
+        SubmissionConflict: components["schemas"]["Error"] & {
+            /** Format: int32 */
+            correction_id: number;
+        } & {
+            /** @enum {string} */
+            kind: "SubmissionChanged";
+        };
         SubmissionRef: {
             /** Format: int32 */
             correction_id: number;
             /** Format: int64 */
             submission_id: number;
         };
+        SubmissionValidationError: (components["schemas"]["Error"] & {
+            /** @enum {string} */
+            kind: "EmptyProposal";
+        }) | (components["schemas"]["Error"] & {
+            /** @enum {string} */
+            kind: "DuplicateSubmission";
+        }) | (components["schemas"]["Error"] & {
+            /** @enum {string} */
+            kind: "InvalidInput";
+        });
         SubscriptionStatus: {
             subscribed: boolean;
         };
@@ -4276,7 +4293,9 @@ export type SongRelationType = components['schemas']['SongRelationType'];
 export type SongRelease = components['schemas']['SongRelease'];
 export type SongSummary = components['schemas']['SongSummary'];
 export type SortDirection = components['schemas']['SortDirection'];
+export type SubmissionConflict = components['schemas']['SubmissionConflict'];
 export type SubmissionRef = components['schemas']['SubmissionRef'];
+export type SubmissionValidationError = components['schemas']['SubmissionValidationError'];
 export type SubscriptionStatus = components['schemas']['SubscriptionStatus'];
 export type Tag = components['schemas']['Tag'];
 export type TagAggregateVote = components['schemas']['TagAggregateVote'];
@@ -4966,6 +4985,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -5057,6 +5084,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -5153,6 +5188,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */
@@ -6361,6 +6412,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -6451,6 +6510,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -6499,6 +6566,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */
@@ -6673,6 +6756,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -6763,6 +6854,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -6811,6 +6910,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */
@@ -7285,6 +7400,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -7375,6 +7498,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -7423,6 +7554,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */
@@ -8393,6 +8540,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -8483,6 +8638,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -8531,6 +8694,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */
@@ -9311,6 +9490,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -9398,6 +9585,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -9490,6 +9685,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -9538,6 +9741,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */
@@ -9673,6 +9892,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -9767,6 +9994,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */
@@ -9916,6 +10159,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -10006,6 +10257,14 @@ export interface operations {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -10054,6 +10313,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_CorrectionSubmitResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionValidationError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionConflict"];
                 };
             };
             /** @description Too Many Requests */

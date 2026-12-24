@@ -59,7 +59,7 @@ impl From<PendingCorrectionError> for ModerationError {
             PendingCorrectionError::AlreadyHandled => {
                 ConflictReason::AlreadyHandled
             }
-            PendingCorrectionError::SubmissionChanged => {
+            PendingCorrectionError::SubmissionChanged { .. } => {
                 ConflictReason::SubmissionChanged
             }
             PendingCorrectionError::Database(error) => return error.into(),

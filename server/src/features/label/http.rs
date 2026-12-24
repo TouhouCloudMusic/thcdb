@@ -1,20 +1,17 @@
 mod input;
 
-use axum::Json;
 use axum::extract::{Path, State};
-use axum_extra::extract::WithRejection;
 use label_repo::mutation::NewLabel;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::{find, service};
 use crate::adapter::inbound::rest::state::ArcAppState;
-use crate::adapter::inbound::rest::{
-    AppRouter, BadRequestOnJsonDataError, CurrentUser,
-};
+use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
 use crate::features::correction::{
     CorrectionSubmitResult, CreateCorrectionRequest, NewCorrectionRequest,
-    SubmissionError, UpdateCorrectionRequest,
+    SubmissionConflict, SubmissionError, SubmissionJson,
+    SubmissionValidationError, UpdateCorrectionRequest,
 };
 use crate::shared::http::api_response::Data;
 
@@ -39,14 +36,14 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
     request_body = NewCorrectionRequest<NewLabel>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn create_label(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<NewCorrectionRequest<input::LabelInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        NewCorrectionRequest<input::LabelInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let result = service.create(dto.into_correction(user)?).await?;
@@ -60,15 +57,15 @@ async fn create_label(
     request_body = CreateCorrectionRequest<NewLabel>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
     ),
 )]
 async fn upsert_label_correction(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path(id): Path<i32>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<CreateCorrectionRequest<input::LabelInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        CreateCorrectionRequest<input::LabelInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewLabel>(id)?;
@@ -88,15 +85,16 @@ async fn upsert_label_correction(
     request_body = UpdateCorrectionRequest<NewLabel>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
+        (status = 400, body = SubmissionValidationError),
+        (status = 409, body = SubmissionConflict),
     ),
 )]
 async fn update_label_pending_correction(
     CurrentUser(user): CurrentUser,
     State(app): State<ArcAppState>,
     Path((id, correction_id)): Path<(i32, i32)>,
-    WithRejection(Json(dto), _): WithRejection<
-        Json<UpdateCorrectionRequest<input::LabelInput>>,
-        BadRequestOnJsonDataError,
+    SubmissionJson(dto): SubmissionJson<
+        UpdateCorrectionRequest<input::LabelInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewLabel>(id, correction_id)?;

@@ -7,7 +7,6 @@ use axum::response::IntoResponse;
 mod auth;
 pub use auth::*;
 mod json;
-pub(crate) use json::BadRequestOnJsonDataError;
 
 #[trait_variant::make(Send)]
 pub trait TryFromRef<T> {
