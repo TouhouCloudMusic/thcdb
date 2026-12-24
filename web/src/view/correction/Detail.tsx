@@ -13,6 +13,7 @@ import { Select } from "~/component/atomic/form/select"
 import { AlertDialog } from "~/component/dialog/AlertDialog"
 import { showToast } from "~/component/toast"
 import { ARTIST_TYPE_LABELS } from "~/domain/artist/constants"
+import { entityPath } from "~/domain/entity/path"
 import type {
 	CorrectionDetail,
 	CorrectionRole,
@@ -38,7 +39,7 @@ import { useEntityComments } from "~/view/comment/useEntityComments"
 
 import { CorrectionComments } from "./CorrectionComments"
 import { DiffEntries } from "./DiffEntries"
-import { entityDetailRoute, entityPath } from "./entityMap"
+import { entityDetailRoute } from "./entityMap"
 import { useCorrectionDetail } from "./useCorrectionDetail"
 import type {
 	CorrectionActionsModel,

@@ -21,6 +21,7 @@ import {
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
 import { controlIconStyles } from "~/component/atomic/controlSpacing"
+import { entityPath } from "~/domain/entity/path"
 import type {
 	CorrectionDetail,
 	CorrectionDiff,
@@ -43,7 +44,6 @@ import { withStoryState } from "~/utils/adapter/storybook-state"
 import { CorrectionDetailPage } from "./Detail"
 import { EntityCorrectionListPage } from "./EntityCorrectionListPage"
 import { ReleaseCorrectionHistoryPage } from "./ReleaseCorrectionHistoryPage"
-import { entityPath } from "./entityMap"
 
 const ScootchInspector = lazy(async () => {
 	const { ScootchPreview } = await import("~/storybook/ScootchPreview")

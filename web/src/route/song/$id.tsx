@@ -4,6 +4,7 @@ import { createFileRoute, notFound } from "@tanstack/solid-router"
 import { produce } from "immer"
 
 import { showToast } from "~/component/toast"
+import { entityPath } from "~/domain/entity/path"
 import {
 	entityCorrectionsOptions,
 	findSongByIdOptions,
@@ -13,7 +14,6 @@ import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
 import { useCurrentUser } from "~/state/user"
 import { createEntityVisit } from "~/state/visit"
-import { entityPath } from "~/view/correction/entityMap"
 import type { EntityRatingModel } from "~/view/rating/EntityRating"
 import { SongInfoPage } from "~/view/song/Info"
 

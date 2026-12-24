@@ -2,6 +2,7 @@ import { partialMatchKey } from "@tanstack/solid-query"
 import type { Query, QueryClient, QueryKey } from "@tanstack/solid-query"
 import { EventQueryOption, LabelQueryOption } from "@thc/query"
 
+import { correctionEditPath, entityPath } from "~/domain/entity/path"
 import type { EntityType, GetCorrectionResponse } from "~/hey-api"
 import {
 	entityCorrectionsQueryKey,
@@ -15,8 +16,6 @@ import {
 	getCorrectionSubmissionsQueryKey,
 	pendingCorrectionQueryKey,
 } from "~/hey-api/@tanstack/solid-query.gen"
-
-import { correctionEditPath, entityPath } from "./entityMap"
 
 const artistDetails = [["artist::profile"], [{ _id: "findArtistById" }]]
 const songDetails = [["song::info"], [{ _id: "findSongById" }]]

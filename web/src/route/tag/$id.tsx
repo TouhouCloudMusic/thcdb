@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/solid-query"
 import { createFileRoute, notFound } from "@tanstack/solid-router"
 import { batch, createSignal, Show } from "solid-js"
 
+import { entityPath } from "~/domain/entity/path"
 import type { EntityUserCollectionSort } from "~/hey-api"
 import {
 	entityUserCollectionsOptions,
@@ -11,7 +12,6 @@ import {
 } from "~/hey-api/@tanstack/solid-query.gen"
 import { loadEntityId } from "~/route/-entityId"
 import { QUERY_CLIENT } from "~/state/tanstack"
-import { entityPath } from "~/view/correction/entityMap"
 import { TagInfoPage } from "~/view/tag/Info"
 import type { TagEntitySort } from "~/view/tag/Info"
 
