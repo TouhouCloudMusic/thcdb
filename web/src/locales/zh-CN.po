@@ -402,7 +402,6 @@ msgid "Author"
 msgstr "提交者"
 
 #: src/component/form/FormActionBar.tsx
-#: src/view/correction/pendingCorrection.tsx
 msgid "Back"
 msgstr "返回"
 
@@ -2019,10 +2018,6 @@ msgstr "密码强度不足"
 msgid "Pending"
 msgstr "待审核"
 
-#: src/view/correction/pendingCorrection.tsx
-msgid "Pending correction exists"
-msgstr "已有待审核的变更"
-
 #: src/domain/artist/constants.ts
 msgid "Place formed"
 msgstr "成立地点"
@@ -2750,10 +2745,6 @@ msgstr "此操作无法撤消。"
 msgid "This collection is empty"
 msgstr "此收藏为空"
 
-#: src/view/correction/pendingCorrection.tsx
-msgid "This entity already has a pending correction. You can review that correction or go back."
-msgstr "此实体已有待审核的变更。你可以查看该变更或返回。"
-
 #: src/component/route.tsx
 msgid "This page requires an authenticated account."
 msgstr "登录后才能访问此页面。"
@@ -3005,10 +2996,6 @@ msgstr "查看"
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "View changes by {0}"
 msgstr "查看 {0} 的变更"
-
-#: src/view/correction/pendingCorrection.tsx
-msgid "View correction"
-msgstr "查看变更"
 
 #: src/view/correction/CorrectionHistorySection.tsx
 msgid "View diff"

@@ -4,7 +4,7 @@ import { TagQueryOption } from "@thc/query"
 import { Option as O } from "effect"
 
 import { vNewTag } from "~/hey-api/valibot.gen"
-import { ensurePendingCorrectionEditable } from "~/view/correction/pendingCorrection"
+import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
 import { createReferenceLoader } from "~/view/entity/references"
 
 import { prepareTagEdit } from "./hook/init"
@@ -17,8 +17,7 @@ export async function loadTagEdit(
 	const tag = await client.ensureQueryData(TagQueryOption.findById(tagId))
 	if (O.isNone(tag)) throw notFound()
 
-	return ensurePendingCorrectionEditable(
-		client,
+	return loadCorrectionEdit(
 		{
 			entityType: "Tag",
 			entity: tag.value,

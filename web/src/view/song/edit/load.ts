@@ -5,7 +5,7 @@ import * as v from "valibot"
 
 import { vNewSong } from "~/hey-api/valibot.gen"
 import { languageListQueryOptions } from "~/state/language"
-import { ensurePendingCorrectionEditable } from "~/view/correction/pendingCorrection"
+import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
 import { createReferenceLoader } from "~/view/entity/references"
 import { StoredLinks } from "~/view/entity/schema"
 
@@ -26,8 +26,7 @@ export async function loadSongEdit(
 	const song = await client.ensureQueryData(SongQueryOption.findById(songId))
 	if (song === null) throw notFound()
 
-	return ensurePendingCorrectionEditable(
-		client,
+	return loadCorrectionEdit(
 		{
 			entityType: "Song",
 			entity: song,

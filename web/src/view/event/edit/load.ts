@@ -5,7 +5,7 @@ import { Option as O } from "effect"
 import * as v from "valibot"
 
 import { vNewEvent } from "~/hey-api/valibot.gen"
-import { ensurePendingCorrectionEditable } from "~/view/correction/pendingCorrection"
+import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
 import { StoredLinks } from "~/view/entity/schema"
 
 import { prepareEventEdit } from "./hook/init"
@@ -23,8 +23,7 @@ export async function loadEventEdit(
 	const event = await client.ensureQueryData(EventQueryOption.findById(eventId))
 	if (O.isNone(event)) throw notFound()
 
-	return ensurePendingCorrectionEditable(
-		client,
+	return loadCorrectionEdit(
 		{
 			entityType: "Event",
 			entity: event.value,

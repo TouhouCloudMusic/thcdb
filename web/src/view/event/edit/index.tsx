@@ -13,10 +13,7 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import {
-	createEntityFormSubmit,
-	PendingCorrectionBoundary,
-} from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { EventAlternativeNamesField } from "./comp/EventAlternativeNamesField"
 import { EventDateFields } from "./comp/EventDateFields"
@@ -100,57 +97,54 @@ function FormContent(props: Props) {
 		})
 	}
 
-	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
-		createEntityFormSubmit({
-			form,
-			entityType: "Event",
-			target: props,
-			mutation: EventMutation.getInstance(),
-			onCreateSuccess(client) {
-				void client.invalidateQueries({
-					queryKey: [EventQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
-				})
-			},
-		})
+	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
+		form,
+		entityType: "Event",
+		target: props,
+		mutation: EventMutation.getInstance(),
+		onCreateSuccess(client) {
+			void client.invalidateQueries({
+				queryKey: [EventQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
+			})
+		},
+	})
 
 	return (
-		<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
-			<EventFormProvider
-				value={{
-					get event() {
-						if (props.type === "edit") {
-							return props.entity
-						}
-					},
-					formStore: form,
-				}}
+		<EventFormProvider
+			value={{
+				get event() {
+					if (props.type === "edit") {
+						return props.entity
+					}
+				},
+				formStore: form,
+			}}
+		>
+			<Form
+				of={form}
+				onSubmit={handleSubmit}
 			>
-				<Form
-					of={form}
-					onSubmit={handleSubmit}
-				>
-					<div {...stylex.attrs(styles.form)}>
-						<EventNameField styles={styles.formField7} />
-						<EventShortDescriptionField styles={styles.formField7} />
-						<EventDateFields styles={styles.formField7} />
-						<EventLocationField styles={styles.formField7} />
-						<EventDescriptionField styles={styles.formField7} />
-						<EventAlternativeNamesField styles={styles.formField7} />
-						<ExternalLinksField
-							field={links}
-							styles={styles.formField7}
-						/>
-						<EventFormDesc
-							styles={styles.formField7}
-							mutation={mutation}
-						/>
-					</div>
-					<FormActionBar
-						submitting={isSubmitting()}
-						disabled={isSubmitting()}
+				<div {...stylex.attrs(styles.form)}>
+					<EventNameField styles={styles.formField7} />
+					<EventShortDescriptionField styles={styles.formField7} />
+					<EventDateFields styles={styles.formField7} />
+					<EventLocationField styles={styles.formField7} />
+					<EventDescriptionField styles={styles.formField7} />
+					<EventAlternativeNamesField styles={styles.formField7} />
+					<ExternalLinksField
+						field={links}
+						styles={styles.formField7}
 					/>
-				</Form>
-			</EventFormProvider>
-		</PendingCorrectionBoundary>
+					<EventFormDesc
+						styles={styles.formField7}
+						mutation={mutation}
+					/>
+				</div>
+				<FormActionBar
+					submitting={isSubmitting()}
+					disabled={isSubmitting()}
+				/>
+			</Form>
+		</EventFormProvider>
 	)
 }

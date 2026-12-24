@@ -11,10 +11,7 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import {
-	createEntityFormSubmit,
-	PendingCorrectionBoundary,
-} from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { TagFormAltNamesField } from "./comp/TagAltNames"
 import { TagFormDescriptionField } from "./comp/TagDescription"
@@ -97,53 +94,50 @@ function FormContent(props: Props) {
 		initialInput: initialValues,
 	})
 
-	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
-		createEntityFormSubmit({
-			form,
-			entityType: "Tag",
-			target: props,
-			mutation: TagMutation.getInstance(),
-			onCreateSuccess(client) {
-				void client.invalidateQueries({
-					queryKey: [TagQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
-				})
-			},
-		})
+	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
+		form,
+		entityType: "Tag",
+		target: props,
+		mutation: TagMutation.getInstance(),
+		onCreateSuccess(client) {
+			void client.invalidateQueries({
+				queryKey: [TagQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
+			})
+		},
+	})
 
 	return (
-		<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
-			<TagFormProvider
-				value={{
-					get tag() {
-						if (props.type === "edit") {
-							return props.entity
-						}
-					},
-					formStore: form,
-				}}
+		<TagFormProvider
+			value={{
+				get tag() {
+					if (props.type === "edit") {
+						return props.entity
+					}
+				},
+				formStore: form,
+			}}
+		>
+			<Form
+				of={form}
+				onSubmit={handleSubmit}
 			>
-				<Form
-					of={form}
-					onSubmit={handleSubmit}
-				>
-					<div {...stylex.attrs(styles.form)}>
-						<TagFormNameField styles={styles.formField6} />
-						<TagFormTypeField styles={styles.formField4} />
-						<TagFormShortDescriptionField styles={styles.formField6} />
-						<TagFormDescriptionField styles={styles.formField6} />
-						<TagFormAltNamesField styles={styles.formField6} />
-						<TagFormRelationsField styles={styles.formField6} />
-						<TagFormDesc
-							styles={styles.fullField}
-							mutation={mutation}
-						/>
-					</div>
-					<FormActionBar
-						submitting={isSubmitting()}
-						disabled={isSubmitting()}
+				<div {...stylex.attrs(styles.form)}>
+					<TagFormNameField styles={styles.formField6} />
+					<TagFormTypeField styles={styles.formField4} />
+					<TagFormShortDescriptionField styles={styles.formField6} />
+					<TagFormDescriptionField styles={styles.formField6} />
+					<TagFormAltNamesField styles={styles.formField6} />
+					<TagFormRelationsField styles={styles.formField6} />
+					<TagFormDesc
+						styles={styles.fullField}
+						mutation={mutation}
 					/>
-				</Form>
-			</TagFormProvider>
-		</PendingCorrectionBoundary>
+				</div>
+				<FormActionBar
+					submitting={isSubmitting()}
+					disabled={isSubmitting()}
+				/>
+			</Form>
+		</TagFormProvider>
 	)
 }

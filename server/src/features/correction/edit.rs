@@ -4,7 +4,7 @@ use axum::response::IntoResponse;
 use correction_core::SubmissionRef;
 use correction_core::catalog::{EditData, Snapshot};
 use entity::correction_submission;
-use entity::enums::{CorrectionStatus, EntityType};
+use entity::enums::EntityType;
 use infra_db::DatabaseTransaction;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -12,12 +12,12 @@ use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use super::repo::find_pending;
 use super::shared::{EntityTypePath, repo};
 use super::{CorrectionDiffEntry, SubmissionError, submission};
 use crate::adapter::inbound::rest::state::ArcAppState;
 use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
 use crate::features::user::User;
-use crate::infra::database::error::DatabaseResultExt;
 use crate::shared::error::InternalError;
 use crate::shared::http::api_response::Data;
 
@@ -115,16 +115,12 @@ async fn load_pending_submission(
         return Ok(None);
     };
 
-    let correction = correction_core::find_by_id(tx, correction_id)
-        .await
-        .db_context("load correction for editing")?
+    let correction = find_pending(tx, entity_type, entity_id, correction_id)
+        .await?
         .ok_or(SubmissionError::NotFound)?;
 
     submission::ensure_can_edit(tx, user, &correction, entity_type, entity_id)
         .await?;
-    if correction.status != CorrectionStatus::Pending {
-        return Err(SubmissionError::NotFound);
-    }
 
     Ok(Some(submission::latest(tx, correction_id).await?))
 }

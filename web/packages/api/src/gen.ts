@@ -31,22 +31,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/{entity_type}/{id}/pending-correction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["pending_correction"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/{entity_type}/{id}/tag-vote": {
         parameters: {
             query?: never;
@@ -1951,14 +1935,11 @@ export type components = {
             /** Format: date-time */
             submitted_at: string;
         };
-        /** @enum {string} */
-        CorrectionSubmitKind: "Submitted" | "Conflict";
         CorrectionSubmitResult: {
             /** Format: int32 */
             correction_id: number;
             /** Format: int32 */
             entity_id: number;
-            kind: components["schemas"]["CorrectionSubmitKind"];
         };
         /** @enum {string} */
         CorrectionType: "Create" | "Update" | "Delete";
@@ -2330,7 +2311,6 @@ export type components = {
                 correction_id: number;
                 /** Format: int32 */
                 entity_id: number;
-                kind: components["schemas"]["CorrectionSubmitKind"];
             };
             /** @enum {string} */
             status: "Ok";
@@ -2347,11 +2327,6 @@ export type components = {
                 uploaded_at: string;
                 uploaded_by: components["schemas"]["UserSummary"];
             };
-            /** @enum {string} */
-            status: "Ok";
-        };
-        Data_Option_i32: {
-            data: null | number;
             /** @enum {string} */
             status: "Ok";
         };
@@ -4058,7 +4033,6 @@ export type CorrectionRole = components['schemas']['CorrectionRole'];
 export type CorrectionSortField = components['schemas']['CorrectionSortField'];
 export type CorrectionStatus = components['schemas']['CorrectionStatus'];
 export type CorrectionSubmissionSummary = components['schemas']['CorrectionSubmissionSummary'];
-export type CorrectionSubmitKind = components['schemas']['CorrectionSubmitKind'];
 export type CorrectionSubmitResult = components['schemas']['CorrectionSubmitResult'];
 export type CorrectionType = components['schemas']['CorrectionType'];
 export type CreateCorrectionRequestNewArtist = components['schemas']['CreateCorrectionRequest_NewArtist'];
@@ -4093,7 +4067,6 @@ export type DataCorrectionEditData = components['schemas']['Data_CorrectionEditD
 export type DataCorrectionSubmitResult = components['schemas']['Data_CorrectionSubmitResult'];
 export type DataI32 = components['schemas']['Data_i32'];
 export type DataOptionCurrentImageMetadata = components['schemas']['Data_Option_CurrentImageMetadata'];
-export type DataOptionI32 = components['schemas']['Data_Option_i32'];
 export type DataRatingSummary = components['schemas']['Data_RatingSummary'];
 export type DataVecCorrectionHistoryItem = components['schemas']['Data_Vec_CorrectionHistoryItem'];
 export type DataVecCorrectionSubmissionSummary = components['schemas']['Data_Vec_CorrectionSubmissionSummary'];
@@ -4404,50 +4377,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Data_Vec_CorrectionHistoryItem"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        message: string;
-                        /** @enum {string} */
-                        status: "Err";
-                    };
-                    "text/plain": string;
-                };
-            };
-        };
-    };
-    pending_correction: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entity_type: "artist" | "label" | "release" | "song" | "tag" | "event" | "song-lyrics" | "credit-role";
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Data_Option_i32"];
                 };
             };
             /** @description Too Many Requests */
@@ -10910,7 +10839,6 @@ export enum ApiPaths {
     verify_reset_code = "/verify-reset-code",
     entity_user_collections = "/{entity_type}/{id}/collections",
     entity_corrections = "/{entity_type}/{id}/corrections",
-    pending_correction = "/{entity_type}/{id}/pending-correction",
     vote_tag = "/{entity_type}/{id}/tag-vote",
     delete_vote = "/{entity_type}/{id}/tag-vote",
     get_tags = "/{entity_type}/{id}/tags",

@@ -1,4 +1,3 @@
-use entity::correction::{Column, Entity};
 use entity::enums::{CorrectionStatus, EntityType};
 use entity::{correction, correction_submission};
 use fastrace::prelude::LocalSpan;
@@ -7,10 +6,9 @@ use infra_db::error::{
     BrokenEntityReference, DatabaseError, DatabaseResultExt,
 };
 use sea_orm::ActiveValue::{NotSet, Set};
-use sea_orm::sea_query::{Expr, OnConflict, Query};
 use sea_orm::{
-    ActiveEnum, ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
-    QueryFilter, QueryOrder, QuerySelect,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
+    QueryOrder, QuerySelect,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -37,11 +35,6 @@ pub async fn latest_submission(
             id: correction_id,
         })
         .db_context("resolve latest correction submission")
-}
-
-pub enum CreateResult {
-    Created { correction_id: i32 },
-    Conflict { correction_id: i32 },
 }
 
 pub struct NewSubmission {
@@ -117,58 +110,21 @@ impl NewSubmission {
         tx: &DatabaseTransaction,
         entity_type: EntityType,
         entity_id: i32,
-    ) -> Result<CreateResult, DatabaseError> {
-        let statement = {
-            let query = Query::insert()
-                .into_table(Entity)
-                .columns([
-                    Column::Status,
-                    Column::Type,
-                    Column::EntityType,
-                    Column::EntityId,
-                    Column::AuthorId,
-                ])
-                .values_panic([
-                    CorrectionStatus::Pending.as_enum(),
-                    entity::enums::CorrectionType::Update.as_enum(),
-                    entity_type.as_enum(),
-                    Expr::value(entity_id),
-                    Expr::value(self.author_id),
-                ])
-                .on_conflict(
-                    OnConflict::columns([Column::EntityType, Column::EntityId])
-                        .target_and_where(Expr::cust(
-                            r#""status" = 'Pending'::"CorrectionStatus""#,
-                        ))
-                        .value(
-                            Column::EntityId,
-                            Expr::column((Entity, Column::EntityId)),
-                        )
-                        .to_owned(),
-                )
-                .returning(
-                    Query::returning().exprs([
-                        Expr::column(Column::Id),
-                        Expr::cust("old.id"),
-                    ]),
-                )
-                .to_owned();
-            tx.get_database_backend().build(&query)
-        };
-        let (correction_id, previous_correction_id): (i32, Option<i32>) = tx
-            .query_one(statement)
-            .await
-            .db_context("insert correction")?
-            .expect("the insert and conflict update should both return the correction ID")
-            .try_get_many_by_index()
-            .db_context("decode inserted correction")?;
-
-        if let Some(correction_id) = previous_correction_id {
-            return Ok(CreateResult::Conflict { correction_id });
+    ) -> Result<i32, DatabaseError> {
+        let correction = correction::ActiveModel {
+            status: Set(CorrectionStatus::Pending),
+            r#type: Set(entity::enums::CorrectionType::Update),
+            entity_type: Set(entity_type),
+            entity_id: Set(entity_id),
+            author_id: Set(self.author_id),
+            ..Default::default()
         }
+        .insert(tx)
+        .await
+        .db_context("insert pending correction")?;
 
-        self.insert(tx, correction_id).await?;
-        Ok(CreateResult::Created { correction_id })
+        self.insert(tx, correction.id).await?;
+        Ok(correction.id)
     }
 }
 

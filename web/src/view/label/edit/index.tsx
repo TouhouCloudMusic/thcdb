@@ -13,10 +13,7 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
-import {
-	createEntityFormSubmit,
-	PendingCorrectionBoundary,
-} from "~/view/correction/pendingCorrection"
+import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { LabelDateFields } from "./comp/LabelDateFields"
 import { LabelFormDesc } from "./comp/LabelFormDesc"
@@ -82,56 +79,53 @@ export function EditLabelPage(props: Props): JSX.Element {
 
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
-		createEntityFormSubmit({
-			form,
-			entityType: "Label",
-			target: props,
-			mutation: LabelMutation.getInstance(),
-			onCreateSuccess(client) {
-				void client.invalidateQueries({
-					queryKey: [LabelQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
-				})
-			},
-		})
+	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
+		form,
+		entityType: "Label",
+		target: props,
+		mutation: LabelMutation.getInstance(),
+		onCreateSuccess(client) {
+			void client.invalidateQueries({
+				queryKey: [LabelQueryOption.QUERY_KEYS.DETAIL_KEYWORD],
+			})
+		},
+	})
 
 	return (
 		<PageLayout styles={styles.page}>
 			<PageHeader type={props.type} />
-			<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
-				<LabelFormProvider
-					value={{
-						get label() {
-							if (props.type === "edit") return props.entity
-						},
-						formStore: form,
-					}}
+			<LabelFormProvider
+				value={{
+					get label() {
+						if (props.type === "edit") return props.entity
+					},
+					formStore: form,
+				}}
+			>
+				<Form
+					of={form}
+					onSubmit={handleSubmit}
 				>
-					<Form
-						of={form}
-						onSubmit={handleSubmit}
-					>
-						<div {...stylex.attrs(styles.form)}>
-							<LabelNameField styles={styles.fieldPlacement} />
-							<LabelDateFields styles={styles.fieldPlacement} />
-							<LabelLocalizedNamesField styles={styles.fieldPlacement} />
-							<LabelFoundersField styles={styles.fieldPlacement} />
-							<ExternalLinksField
-								field={links}
-								styles={styles.fieldPlacement}
-							/>
-							<LabelFormDesc
-								styles={styles.fieldPlacement}
-								mutation={mutation}
-							/>
-						</div>
-						<FormActionBar
-							submitting={isSubmitting()}
-							disabled={isSubmitting()}
+					<div {...stylex.attrs(styles.form)}>
+						<LabelNameField styles={styles.fieldPlacement} />
+						<LabelDateFields styles={styles.fieldPlacement} />
+						<LabelLocalizedNamesField styles={styles.fieldPlacement} />
+						<LabelFoundersField styles={styles.fieldPlacement} />
+						<ExternalLinksField
+							field={links}
+							styles={styles.fieldPlacement}
 						/>
-					</Form>
-				</LabelFormProvider>
-			</PendingCorrectionBoundary>
+						<LabelFormDesc
+							styles={styles.fieldPlacement}
+							mutation={mutation}
+						/>
+					</div>
+					<FormActionBar
+						submitting={isSubmitting()}
+						disabled={isSubmitting()}
+					/>
+				</Form>
+			</LabelFormProvider>
 		</PageLayout>
 	)
 }

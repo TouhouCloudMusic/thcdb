@@ -223,9 +223,6 @@ import type {
 	ModerateImageQueueData,
 	ModerateImageQueueErrors,
 	ModerateImageQueueResponses,
-	PendingCorrectionData,
-	PendingCorrectionErrors,
-	PendingCorrectionResponses,
 	PendingImageQueueCountData,
 	PendingImageQueueCountErrors,
 	PendingImageQueueCountResponses,
@@ -2333,19 +2330,6 @@ export const entityCorrections = <ThrowOnError extends boolean = false>(
 		EntityCorrectionsErrors,
 		ThrowOnError
 	>({ url: "/{entity_type}/{id}/corrections", ...options })
-
-export const pendingCorrection = <ThrowOnError extends boolean = false>(
-	options: Options<PendingCorrectionData, ThrowOnError>,
-): RequestResult<
-	PendingCorrectionResponses,
-	PendingCorrectionErrors,
-	ThrowOnError
-> =>
-	(options.client ?? client).get<
-		PendingCorrectionResponses,
-		PendingCorrectionErrors,
-		ThrowOnError
-	>({ url: "/{entity_type}/{id}/pending-correction", ...options })
 
 export const deleteVote = <ThrowOnError extends boolean = false>(
 	options: Options<DeleteVoteData, ThrowOnError>,

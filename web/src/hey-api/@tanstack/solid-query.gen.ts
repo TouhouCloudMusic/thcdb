@@ -82,7 +82,6 @@ import {
 	moderateCorrection,
 	moderateImageQueue,
 	type Options,
-	pendingCorrection,
 	pendingImageQueue,
 	pendingImageQueueCount,
 	profile,
@@ -355,9 +354,6 @@ import type {
 	ModerateImageQueueData,
 	ModerateImageQueueError,
 	ModerateImageQueueResponse,
-	PendingCorrectionData,
-	PendingCorrectionError,
-	PendingCorrectionResponse,
 	PendingImageQueueCountData,
 	PendingImageQueueCountError,
 	PendingImageQueueCountResponse,
@@ -5226,31 +5222,6 @@ export const entityCorrectionsOptions = (
 			return data
 		},
 		queryKey: entityCorrectionsQueryKey(options),
-	})
-
-export const pendingCorrectionQueryKey = (
-	options: Options<PendingCorrectionData>,
-) => createQueryKey("pendingCorrection", options, false, ["Correction"])
-
-export const pendingCorrectionOptions = (
-	options: Options<PendingCorrectionData>,
-) =>
-	queryOptions<
-		PendingCorrectionResponse,
-		PendingCorrectionError,
-		PendingCorrectionResponse,
-		ReturnType<typeof pendingCorrectionQueryKey>
-	>({
-		queryFn: async ({ queryKey, signal }) => {
-			const { data } = await pendingCorrection({
-				...options,
-				...queryKey[0],
-				signal,
-				throwOnError: true,
-			})
-			return data
-		},
-		queryKey: pendingCorrectionQueryKey(options),
 	})
 
 export const deleteVoteMutationKey = (

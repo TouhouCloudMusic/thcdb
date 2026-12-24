@@ -14,8 +14,10 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::{ArcAppState, CurrentUser, router};
-use crate::features::correction::router as correction_router;
 use crate::features::correction::test_support::{self, open_editor};
+use crate::features::correction::{
+    ModerationError, router as correction_router,
+};
 use crate::features::user::User;
 use crate::infra::integration_test::fixture::MockSong;
 use crate::infra::integration_test::test_state;
@@ -81,6 +83,17 @@ async fn post_edit(
         body["submission_id"] = submission["submission_id"].clone();
     }
     post(app, author, path, body, expected_status).await
+}
+
+fn assert_submission_response(response: &Value, lyrics_id: i32) -> Result<i32> {
+    let data = &response["data"];
+    let correction_id: i32 =
+        serde_json::from_value(data["correction_id"].clone())?;
+    assert_eq!(
+        data,
+        &json!({"correction_id": correction_id, "entity_id": lyrics_id}),
+    );
+    Ok(correction_id)
 }
 
 async fn create_lyrics(
@@ -262,8 +275,7 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
         StatusCode::OK,
     )
     .await?;
-    let correction_id: i32 =
-        serde_json::from_value(result["data"]["correction_id"].clone())?;
+    let correction_id = assert_submission_response(&result, id)?;
     let path = format!("{path}/correction/{correction_id}");
     let draft =
         open_editor(&app, &author, "song-lyrics", id, Some(correction_id))
@@ -367,9 +379,7 @@ async fn resubmitted_lyrics_edit_switches_the_main_lyric_only_on_approval()
         StatusCode::OK,
     )
     .await?;
-    assert_eq!(pending["data"]["kind"], "Submitted");
-    let correction_id: i32 =
-        serde_json::from_value(pending["data"]["correction_id"].clone())?;
+    let correction_id = assert_submission_response(&pending, lyrics_id)?;
     assert_eq!(live().await?, before);
 
     let resubmit_path = format!("{edit_path}/correction/{correction_id}");
@@ -431,7 +441,7 @@ async fn resubmitted_lyrics_edit_switches_the_main_lyric_only_on_approval()
 }
 
 #[tokio::test]
-async fn conflicting_lyrics_edits_leave_the_pending_proposal_unchanged()
+async fn approving_one_lyrics_edit_makes_other_edits_from_the_same_baseline_outdated()
 -> Result<()> {
     let (state, _images) = test_state().await?;
     let state = ArcAppState::new(Arc::new(state));
@@ -450,6 +460,10 @@ async fn conflicting_lyrics_edits_leave_the_pending_proposal_unchanged()
         create_lyrics(&app, &author, song_id, JAPANESE, "Original lyric", true)
             .await?;
     let edit_path = format!("/song-lyrics/{lyrics_id}");
+    let other_editor =
+        open_editor(&app, &other_author, "song-lyrics", lyrics_id, None)
+            .await?;
+    assert_eq!(other_editor["kind"], "New");
     let correction_id = test_support::submit_edit(
         &app,
         &author,
@@ -457,6 +471,110 @@ async fn conflicting_lyrics_edits_leave_the_pending_proposal_unchanged()
         lyrics_id,
         None,
         json!({"content": "Pending edit", "is_main": true}),
+    )
+    .await?;
+
+    for user in [&author, &other_author] {
+        assert_eq!(
+            open_editor(&app, user, "song-lyrics", lyrics_id, None).await?,
+            other_editor,
+        );
+    }
+
+    let submit_other = async |content: &str| -> Result<i32> {
+        let result = post_edit(
+            &app,
+            &other_author,
+            &edit_path,
+            &other_editor,
+            json!({"content": content, "is_main": true}),
+            StatusCode::OK,
+        )
+        .await?;
+        assert_submission_response(&result, lyrics_id)
+    };
+    let other_id = submit_other("Other edit").await?;
+    assert_ne!(other_id, correction_id);
+
+    let first = open_editor(
+        &app,
+        &author,
+        "song-lyrics",
+        lyrics_id,
+        Some(correction_id),
+    )
+    .await?;
+    let open_other = |id| {
+        open_editor(&app, &other_author, "song-lyrics", lyrics_id, Some(id))
+    };
+    let second = open_other(other_id).await?;
+    for (editor, id, content) in [
+        (&first, correction_id, "Pending edit"),
+        (&second, other_id, "Other edit"),
+    ] {
+        assert_eq!(editor["kind"], "Edit");
+        assert_eq!(editor["submission"]["correction_id"], id);
+        assert_eq!(
+            editor["baseline_snapshot"],
+            other_editor["baseline_snapshot"]
+        );
+        assert_eq!(editor["candidate"]["content"], content);
+    }
+
+    let approver = test_support::moderator(conn, "lyrics_approver").await?;
+    let error = test_support::approval_conflict_after_waiting(
+        &state,
+        approver,
+        correction_id,
+        other_id,
+    )
+    .await?;
+    assert!(matches!(error, ModerationError::Conflict(_)));
+    assert_lyric_state(conn, lyrics_id, "Pending edit", true).await?;
+
+    let late_id = submit_other("Late edit").await?;
+    assert_ne!(late_id, other_id);
+    for (id, content) in [(other_id, "Other edit"), (late_id, "Late edit")] {
+        let outdated = open_other(id).await?;
+        assert_eq!(outdated["kind"], "Outdated");
+        assert_eq!(outdated["submission"]["correction_id"], id);
+        assert_eq!(outdated["basis"]["content"], "Pending edit");
+        assert_eq!(
+            outdated["proposed_changes"],
+            json!([{"path": "content", "before": "Original lyric", "after": content}]),
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn only_authorized_users_can_edit_pending_corrections_for_the_requested_lyrics()
+-> Result<()> {
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let conn = &state.database;
+    let song_id = MockSong::titled("Correction edit access")
+        .insert(conn)
+        .await?
+        .id;
+    let author = MockUser::with_label("lyrics_author")
+        .insert(conn)
+        .await?
+        .into();
+    let other_author: User = MockUser::with_label("other_lyrics_author")
+        .insert(conn)
+        .await?
+        .into();
+    let app = lyrics_correction_router(state.clone());
+    let (original_id, lyrics_id) =
+        create_original_lyrics(&app, &author, song_id).await?;
+    let correction_id = test_support::submit_edit(
+        &app,
+        &author,
+        "song-lyrics",
+        lyrics_id,
+        None,
+        json!({"content": "Pending edit", "is_main": false}),
     )
     .await?;
     let open = || {
@@ -468,37 +586,12 @@ async fn conflicting_lyrics_edits_leave_the_pending_proposal_unchanged()
             Some(correction_id),
         )
     };
-    let before = open().await?;
-    assert_eq!(before["candidate"]["content"], "Pending edit");
-    let other_editor =
-        open_editor(&app, &other_author, "song-lyrics", lyrics_id, None)
-            .await?;
-
-    let conflict = post_edit(
-        &app,
-        &other_author,
-        &edit_path,
-        &other_editor,
-        json!({"content": "Conflicting new edit", "is_main": true}),
-        StatusCode::OK,
-    )
-    .await?;
-    assert_eq!(
-        conflict["data"],
-        json!({"kind": "Conflict", "correction_id": correction_id, "entity_id": lyrics_id}),
-    );
-    let resubmit_path = format!("{edit_path}/correction/{correction_id}");
-    request(
-        &app,
-        Request::get(format!("/correction/edit/song-lyrics/{lyrics_id}?correction_id={correction_id}"))
-            .extension(CurrentUser(other_author.clone()))
-            .body(Body::empty())?,
-        StatusCode::FORBIDDEN,
-    )
-    .await?;
-    let mut stale_editor = before.clone();
+    let editor = open().await?;
+    let resubmit_path =
+        format!("/song-lyrics/{lyrics_id}/correction/{correction_id}");
+    let mut stale_editor = editor.clone();
     stale_editor["submission"]["submission_id"] = json!(0);
-    for editor in [&before, &stale_editor] {
+    for editor in [&editor, &stale_editor] {
         post_edit(
             &app,
             &other_author,
@@ -512,15 +605,14 @@ async fn conflicting_lyrics_edits_leave_the_pending_proposal_unchanged()
     post_edit(
         &app,
         &author,
-        &format!("/song-lyrics/{}/correction/{correction_id}", lyrics_id + 1),
+        &format!("/song-lyrics/{original_id}/correction/{correction_id}"),
         &stale_editor,
         json!({"content": "Wrong target", "is_main": true}),
         StatusCode::NOT_FOUND,
     )
     .await?;
 
-    let after = open().await?;
-    assert_eq!(after, before);
+    assert_eq!(open().await?, editor);
     assert!(
         correction_subscription::Entity::find_by_id((
             other_author.id,
@@ -530,6 +622,34 @@ async fn conflicting_lyrics_edits_leave_the_pending_proposal_unchanged()
         .await?
         .is_none()
     );
+
+    let check_status = async |lyrics_id, expected_status| {
+        request(
+            &app,
+            Request::get(format!(
+                "/correction/edit/song-lyrics/{lyrics_id}?correction_id={correction_id}"
+            ))
+            .extension(CurrentUser(other_author.clone()))
+            .body(Body::empty())?,
+            expected_status,
+        )
+        .await
+    };
+    check_status(lyrics_id, StatusCode::FORBIDDEN).await?;
+    check_status(original_id, StatusCode::NOT_FOUND).await?;
+
+    let approver = test_support::moderator(conn, "lyrics_approver").await?;
+    approve(&app, &approver, correction_id, &editor, StatusCode::OK).await?;
+    check_status(lyrics_id, StatusCode::NOT_FOUND).await?;
+    post_edit(
+        &app,
+        &author,
+        &resubmit_path,
+        &editor,
+        json!({"content": "Already approved", "is_main": false}),
+        StatusCode::NOT_FOUND,
+    )
+    .await?;
     Ok(())
 }
 
@@ -659,9 +779,7 @@ async fn approval_requires_rebase_when_the_main_lyric_changes_after_opening_the_
         StatusCode::OK,
     )
     .await?;
-    assert_eq!(pending["data"]["kind"], "Submitted");
-    let correction_id: i32 =
-        serde_json::from_value(pending["data"]["correction_id"].clone())?;
+    let correction_id = assert_submission_response(&pending, lyrics_id)?;
     let rebase = open(Some(correction_id)).await?;
     let first_submission =
         correction_core::latest_submission(conn, correction_id).await?;

@@ -20,7 +20,6 @@ import { formLayout } from "~/style/formLayout"
 import {
 	CorrectionSubmissionError,
 	createEntityFormSubmit,
-	PendingCorrectionBoundary,
 } from "~/view/correction/pendingCorrection"
 
 import { SongArtistsField } from "./comp/SongArtistsField"
@@ -51,68 +50,65 @@ function FormContent(props: Props) {
 		})
 	}
 
-	const { handleSubmit, isSubmitting, mutation, pendingCorrectionId } =
-		createEntityFormSubmit({
-			form,
-			entityType: "Song",
-			target: props,
-			mutation: SongMutation.getInstance(),
-		})
+	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
+		form,
+		entityType: "Song",
+		target: props,
+		mutation: SongMutation.getInstance(),
+	})
 
 	return (
-		<PendingCorrectionBoundary correctionId={pendingCorrectionId()}>
-			<Form
-				of={form}
-				onSubmit={handleSubmit}
-			>
-				<div {...stylex.attrs(formLayout.grid)}>
-					<SongTitleField
-						of={form}
-						styles={formLayout.main}
-					/>
-					<div {...stylex.attrs(formLayout.main, formLayout.fields)}>
-						<SongArtistsField of={form} />
-						<SongLanguagesField of={form} />
-						<SongLocalizedTitlesField of={form} />
-						<SongCreditsField of={form} />
-						<ExternalLinksField field={links} />
-					</div>
-					<SongRelationsField
-						of={form}
-						currentSongId={props.type === "edit" ? props.entity.id : undefined}
-						styles={formLayout.side}
-					/>
-					<Show when={props.type === "edit"}>
-						<Field
-							of={form}
-							path={["description"]}
-						>
-							{(field) => (
-								<InputField.Root styles={formLayout.full}>
-									<InputField.Label>{t`Correction Description`}</InputField.Label>
-									<InputField.Textarea
-										{...field.props}
-										value={field.input}
-									/>
-									<InputField.Error>{field.errors?.[0]}</InputField.Error>
-								</InputField.Root>
-							)}
-						</Field>
-					</Show>
-					<CorrectionSubmissionError mutation={mutation} />
-				</div>
-				<FormActionBar
-					submitting={isSubmitting()}
-					disabled={isSubmitting()}
-					onSubmit={() => {
-						if (import.meta.env.DEV) {
-							const errs = getDeepErrors(form)
-							console.log(errs)
-						}
-					}}
+		<Form
+			of={form}
+			onSubmit={handleSubmit}
+		>
+			<div {...stylex.attrs(formLayout.grid)}>
+				<SongTitleField
+					of={form}
+					styles={formLayout.main}
 				/>
-			</Form>
-		</PendingCorrectionBoundary>
+				<div {...stylex.attrs(formLayout.main, formLayout.fields)}>
+					<SongArtistsField of={form} />
+					<SongLanguagesField of={form} />
+					<SongLocalizedTitlesField of={form} />
+					<SongCreditsField of={form} />
+					<ExternalLinksField field={links} />
+				</div>
+				<SongRelationsField
+					of={form}
+					currentSongId={props.type === "edit" ? props.entity.id : undefined}
+					styles={formLayout.side}
+				/>
+				<Show when={props.type === "edit"}>
+					<Field
+						of={form}
+						path={["description"]}
+					>
+						{(field) => (
+							<InputField.Root styles={formLayout.full}>
+								<InputField.Label>{t`Correction Description`}</InputField.Label>
+								<InputField.Textarea
+									{...field.props}
+									value={field.input}
+								/>
+								<InputField.Error>{field.errors?.[0]}</InputField.Error>
+							</InputField.Root>
+						)}
+					</Field>
+				</Show>
+				<CorrectionSubmissionError mutation={mutation} />
+			</div>
+			<FormActionBar
+				submitting={isSubmitting()}
+				disabled={isSubmitting()}
+				onSubmit={() => {
+					if (import.meta.env.DEV) {
+						const errs = getDeepErrors(form)
+						console.log(errs)
+					}
+				}}
+			/>
+		</Form>
 	)
 }
 

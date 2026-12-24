@@ -91,7 +91,7 @@ pub(crate) async fn submit_edit(
         body["submission_id"] = editor["submission"]["submission_id"].clone();
     }
     let response = post(app, user, &submit_path, body).await?;
-    assert_eq!(response["kind"], "Submitted");
+    assert_eq!(response["entity_id"], entity_id);
     Ok(serde_json::from_value(response["correction_id"].clone())?)
 }
 

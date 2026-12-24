@@ -402,7 +402,6 @@ msgid "Author"
 msgstr "Author"
 
 #: src/component/form/FormActionBar.tsx
-#: src/view/correction/pendingCorrection.tsx
 msgid "Back"
 msgstr "Back"
 
@@ -2019,10 +2018,6 @@ msgstr "Password too weak"
 msgid "Pending"
 msgstr "Pending"
 
-#: src/view/correction/pendingCorrection.tsx
-msgid "Pending correction exists"
-msgstr "Pending correction exists"
-
 #: src/domain/artist/constants.ts
 msgid "Place formed"
 msgstr "Place formed"
@@ -2750,10 +2745,6 @@ msgstr "This cannot be undone."
 msgid "This collection is empty"
 msgstr "This collection is empty"
 
-#: src/view/correction/pendingCorrection.tsx
-msgid "This entity already has a pending correction. You can review that correction or go back."
-msgstr "This entity already has a pending correction. You can review that correction or go back."
-
 #: src/component/route.tsx
 msgid "This page requires an authenticated account."
 msgstr "This page requires an authenticated account."
@@ -3005,10 +2996,6 @@ msgstr "View"
 #: src/view/correction/ReleaseCorrectionHistoryPage.tsx
 msgid "View changes by {0}"
 msgstr "View changes by {0}"
-
-#: src/view/correction/pendingCorrection.tsx
-msgid "View correction"
-msgstr "View correction"
 
 #: src/view/correction/CorrectionHistorySection.tsx
 msgid "View diff"

@@ -486,7 +486,7 @@ async fn approval_rejects_foreign_ids_in_the_baseline_without_changing_either_re
         }),
     )
     .await?;
-    assert_eq!(submitted["kind"], "Submitted");
+    assert_eq!(submitted["entity_id"], id);
     let correction_id =
         serde_json::from_value(submitted["correction_id"].clone())?;
     let result = correction::service::approve_submission(

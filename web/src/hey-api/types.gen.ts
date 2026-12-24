@@ -255,10 +255,7 @@ export type CorrectionSubmissionSummary = {
 	description: string
 }
 
-export type CorrectionSubmitKind = "Submitted" | "Conflict"
-
 export type CorrectionSubmitResult = {
-	kind: CorrectionSubmitKind
 	correction_id: number
 	entity_id: number
 }
@@ -930,7 +927,6 @@ export type DataCorrectionEditData = {
 export type DataCorrectionSubmitResult = {
 	status: "Ok"
 	data: {
-		kind: CorrectionSubmitKind
 		correction_id: number
 		entity_id: number
 	}
@@ -942,11 +938,6 @@ export type DataOptionCurrentImageMetadata = {
 		uploaded_at: string
 		uploaded_by: UserSummary
 	}
-}
-
-export type DataOptionI32 = {
-	status: "Ok"
-	data: null | number
 }
 
 export type DataRatingSummary = {
@@ -6395,45 +6386,6 @@ export type EntityCorrectionsResponses = {
 
 export type EntityCorrectionsResponse =
 	EntityCorrectionsResponses[keyof EntityCorrectionsResponses]
-
-export type PendingCorrectionData = {
-	body?: never
-	path: {
-		entity_type:
-			| "artist"
-			| "label"
-			| "release"
-			| "song"
-			| "tag"
-			| "event"
-			| "song-lyrics"
-			| "credit-role"
-		id: number
-	}
-	query?: never
-	url: "/{entity_type}/{id}/pending-correction"
-}
-
-export type PendingCorrectionErrors = {
-	/**
-	 * Too Many Requests
-	 */
-	429: string
-	default: {
-		status: "Err"
-		message: string
-	}
-}
-
-export type PendingCorrectionError =
-	PendingCorrectionErrors[keyof PendingCorrectionErrors]
-
-export type PendingCorrectionResponses = {
-	200: DataOptionI32
-}
-
-export type PendingCorrectionResponse =
-	PendingCorrectionResponses[keyof PendingCorrectionResponses]
 
 export type DeleteVoteData = {
 	body: DeleteVoteBody
