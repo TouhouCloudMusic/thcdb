@@ -332,12 +332,7 @@ msgstr "确定要删除此收藏吗？此操作无法撤销。"
 msgid "Are you sure you want to delete this comment?"
 msgstr "确定要删除这条评论吗？"
 
-#: src/view/artist/edit/index.tsx
-#: src/view/event/edit/index.tsx
-#: src/view/label/edit/index.tsx
-#: src/view/release/edit/index.tsx
-#: src/view/song/edit/index.tsx
-#: src/view/tag/edit/index.tsx
+#: src/view/correction/pendingCorrection.tsx
 msgid "Are you sure you want to leave this page? Your changes will be lost."
 msgstr "您确定要离开此页面吗？您的更改将丢失。"
 
@@ -1526,6 +1521,7 @@ msgstr "正在加载角色选项…"
 #: src/view/collection/CollectionLoadMore.tsx
 #: src/view/collection/EntityCollectionsTab.tsx
 #: src/view/comment/CommentThread.tsx
+#: src/view/correction/CorrectionEditBoundary.tsx
 #: src/view/correction/CorrectionHistorySection.tsx
 #: src/view/correction/Detail.tsx
 #: src/view/entity_tags/EntityTags.tsx
@@ -2085,8 +2081,8 @@ msgstr "艺术家图片"
 msgid "Proposed"
 msgstr "提交版本"
 
+#: src/view/correction/CorrectionEditBoundary.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/pendingCorrection.tsx
 msgid "Proposed changes"
 msgstr "提交的改动"
 
@@ -2099,8 +2095,8 @@ msgstr "省"
 msgid "Public"
 msgstr "公开"
 
+#: src/view/correction/CorrectionEditBoundary.tsx
 #: src/view/correction/Detail.tsx
-#: src/view/correction/pendingCorrection.tsx
 msgid "Published data compared with the submission baseline"
 msgstr "正式资料与提交基线的差异"
 
@@ -2717,7 +2713,7 @@ msgstr "变更或正式资料已更新，请核对最新改动。"
 msgid "The published data differs from the submission baseline. Review and resubmit this correction before approval."
 msgstr "正式资料与提交基线不一致。需先核对并重新提交变更，才能批准。"
 
-#: src/view/correction/pendingCorrection.tsx
+#: src/view/correction/CorrectionEditBoundary.tsx
 msgid "The published data differs from the submission baseline. This form starts from the latest published values. Review the previous proposal and reapply the changes you want to keep."
 msgstr "正式资料与提交基线不一致。表单已填入最新资料。请对照上次提交的内容，重新填写要保留的改动。"
 
@@ -3040,6 +3036,10 @@ msgstr "介绍一下自己吧！"
 #: src/component/form/DateWithPrecision/index.tsx
 msgid "Year"
 msgstr "年"
+
+#: src/view/correction/CorrectionEditBoundary.tsx
+msgid "You do not have permission to edit this correction."
+msgstr "没有编辑这条变更的权限。"
 
 #: src/view/user/Profile.tsx
 msgid "You haven't created any collections yet"

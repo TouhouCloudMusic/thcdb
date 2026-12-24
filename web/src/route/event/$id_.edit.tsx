@@ -1,32 +1,29 @@
 import { createFileRoute } from "@tanstack/solid-router"
 
-import { SessionGuard } from "~/component/route"
 import { correctionEditRouteOptions } from "~/route/-correctionEdit"
-import { QUERY_CLIENT } from "~/state/tanstack"
-import { CorrectionEditBoundary } from "~/view/correction/pendingCorrection"
+import { CorrectionEditBoundary } from "~/view/correction/CorrectionEditBoundary"
 import { EditEventPage } from "~/view/event/edit"
-import { loadEventEdit } from "~/view/event/edit/load"
+import { createEventEditor } from "~/view/event/edit/load"
 
 export const Route = createFileRoute("/event/$id_/edit")({
-	component: RouteComponent,
 	...correctionEditRouteOptions,
-	loader: ({ context, deps }) =>
-		loadEventEdit(QUERY_CLIENT, context.entityId, deps.correctionId),
+	component: RouteComponent,
 })
 
 function RouteComponent() {
-	const state = Route.useLoaderData()
+	const context = Route.useRouteContext()
+	const search = Route.useSearch()
 
 	return (
-		<SessionGuard>
-			<CorrectionEditBoundary state={state()}>
-				{(ready) => (
-					<EditEventPage
-						type="edit"
-						{...ready}
-					/>
-				)}
-			</CorrectionEditBoundary>
-		</SessionGuard>
+		<CorrectionEditBoundary
+			editor={createEventEditor(context().entityId, search().correctionId)}
+		>
+			{(form) => (
+				<EditEventPage
+					type="edit"
+					{...form}
+				/>
+			)}
+		</CorrectionEditBoundary>
 	)
 }

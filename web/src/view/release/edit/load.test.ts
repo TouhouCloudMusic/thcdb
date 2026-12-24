@@ -3,38 +3,19 @@ import { describe, expect, it } from "vitest"
 
 import { createMockSongReference } from "~/mock/reference"
 import { createMockRelease } from "~/mock/release"
-import {
-	mockCorrectionEdit,
-	mockEditorReferences,
-} from "~/view/entity/test/editor"
+import { createEntityEdit } from "~/view/correction/model"
+import { createEditReferences } from "~/view/entity/references"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 
-import { ReleaseFormSchema } from "../schema"
-import {
-	prepareReleaseEdit,
-	useReleaseFormInitialValues,
-} from "./useFormInitialValues"
+import { prepareReleaseEdit } from "./load"
+import { ReleaseFormSchema } from "./schema"
 
 describe("release form initialization", () => {
-	it("new releases start with one unnamed disc", () => {
-		expect(
-			useReleaseFormInitialValues({ type: "new" }).data?.discs,
-		).toStrictEqual([{ name: "" }])
-	})
-
-	it("tracks retain their disc when disc and track orders differ", async () => {
+	it("tracks retain their disc when disc and track orders differ", () => {
 		expect.hasAssertions()
 		const firstSong = createMockSongReference(1001)
 		const secondSong = createMockSongReference(1002)
-		const release = createMockRelease(1, {
-			discs: [
-				{ id: 1, name: "Disc A" },
-				{ id: 2, name: "Disc B" },
-			],
-			tracks: [
-				{ id: 101, disc_id: 2, song: firstSong, artists: [] },
-				{ id: 102, disc_id: 1, song: secondSong, artists: [] },
-			],
-		})
+		const release = createMockRelease(1)
 		const candidate = {
 			title: release.title,
 			release_type: release.release_type,
@@ -50,19 +31,17 @@ describe("release form initialization", () => {
 			credits: [],
 			links: [],
 		}
-		const initialData = await prepareReleaseEdit(
+		const edit = mockCorrectionEdit(candidate, {
+			songs: [secondSong, firstSong],
+		})
+		const initialData = prepareReleaseEdit(
 			candidate,
-			release,
-			mockEditorReferences(),
+			createEditReferences(edit.references),
 		)
 		const form = createForm({
 			schema: ReleaseFormSchema,
-			initialInput: useReleaseFormInitialValues({
-				type: "edit",
-				entity: release,
-				edit: mockCorrectionEdit(candidate),
-				initialData,
-			}),
+			initialInput: createEntityEdit(release.id, edit, initialData)
+				.initialInput,
 		})
 
 		expect(getInput(form).data.tracks).toMatchObject([

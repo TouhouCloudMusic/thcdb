@@ -4,13 +4,14 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { TagMutation, TagQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
-import { Show } from "solid-js"
+import { Show, untrack } from "solid-js"
 
 import { FormActionBar } from "~/component/form"
 import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
+import type { EntityFormProps } from "~/view/correction/model"
 import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { TagFormAltNamesField } from "./comp/TagAltNames"
@@ -21,9 +22,8 @@ import { TagFormRelationsField } from "./comp/TagRelationsField"
 import { TagFormShortDescriptionField } from "./comp/TagShortDescription"
 import { TagFormTypeField } from "./comp/TagTypeField"
 import { TagFormProvider } from "./context"
-import { toTagFormInitValue } from "./hook/init"
-import type { TagFormProps as Props } from "./hook/init"
 import { TagFormSchema } from "./schema"
+import type { TagFormInput } from "./schema"
 
 const styles = stylex.create({
 	page: { display: "grid", gridTemplateRows: "auto 1fr auto" },
@@ -59,6 +59,8 @@ const styles = stylex.create({
 	},
 })
 
+type Props = EntityFormProps<TagFormInput["data"]>
+
 export function EditTagPage(props: Props): JSX.Element {
 	return (
 		<PageLayout styles={styles.page}>
@@ -87,11 +89,11 @@ function PageHeader(props: { type: Props["type"] }) {
 }
 
 function FormContent(props: Props) {
-	const initialValues = toTagFormInitValue(props)
-
 	const form = createForm({
 		schema: TagFormSchema,
-		initialInput: initialValues,
+		initialInput: untrack(() =>
+			props.type === "edit" ? props.initialInput : undefined,
+		) ?? { data: { alt_names: [], relations: [] } },
 	})
 
 	const { handleSubmit, isSubmitting, mutation } = createEntityFormSubmit({
@@ -109,10 +111,8 @@ function FormContent(props: Props) {
 	return (
 		<TagFormProvider
 			value={{
-				get tag() {
-					if (props.type === "edit") {
-						return props.entity
-					}
+				get tagId() {
+					return props.type === "edit" ? props.entityId : undefined
 				},
 				formStore: form,
 			}}

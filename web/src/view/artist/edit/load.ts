@@ -1,42 +1,42 @@
-import type { QueryClient } from "@tanstack/solid-query"
-import { notFound } from "@tanstack/solid-router"
-import { ArtistQueryOption } from "@thc/query"
-import { Option as O } from "effect"
 import * as v from "valibot"
 
+import { DateWithPrecision } from "~/domain/shared"
+import type { NewArtist } from "~/hey-api"
 import { vNewArtist } from "~/hey-api/valibot.gen"
-import { languageListQueryOptions } from "~/state/language"
-import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
-import { createReferenceLoader } from "~/view/entity/references"
+import { defineCorrectionEditor } from "~/view/correction/editor"
+import { localizedNames } from "~/view/entity/references"
+import type { EditReferences } from "~/view/entity/references"
 import { StoredLinks } from "~/view/entity/schema"
 
-import { prepareArtistEdit } from "./hook/useFormInitialValues"
+import type { ArtistFormInput } from "./schema"
+
+export function prepareArtistEdit(
+	data: NewArtist,
+	references: EditReferences,
+): ArtistFormInput["data"] {
+	return {
+		...data,
+		localized_names: localizedNames(data.localized_names, references.language),
+		aliases: (data.aliases ?? []).map(references.artist),
+		memberships: (data.memberships ?? []).map((membership) => ({
+			artist: references.artist(membership.artist_id),
+			roles: membership.roles.map(references.role),
+			tenure: membership.tenure,
+		})),
+		text_aliases: data.text_aliases ?? [],
+		start_date: DateWithPrecision.toInput(data.start_date),
+		end_date: DateWithPrecision.toInput(data.end_date),
+		links: data.links ?? [],
+	}
+}
 
 const ArtistEditSchema = v.object({
 	...vNewArtist.entries,
 	links: v.nullish(StoredLinks),
 })
 
-export async function loadArtistEdit(
-	client: QueryClient,
-	artistId: number,
-	correctionId: number | undefined,
-) {
-	void client.prefetchQuery(languageListQueryOptions())
-
-	const artist = await client.ensureQueryData(
-		ArtistQueryOption.findById(artistId),
-	)
-	if (O.isNone(artist)) throw notFound()
-
-	return loadCorrectionEdit(
-		{
-			entityType: "Artist",
-			entity: artist.value,
-			revisionCorrectionId: correctionId,
-		},
-		ArtistEditSchema,
-		(candidate) =>
-			prepareArtistEdit(candidate, artist.value, createReferenceLoader(client)),
-	)
-}
+export const createArtistEditor = defineCorrectionEditor(
+	"Artist",
+	ArtistEditSchema,
+	prepareArtistEdit,
+)

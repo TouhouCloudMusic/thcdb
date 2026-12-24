@@ -1,4 +1,3 @@
-import type { Tag } from "@thc/api"
 import { createContext, untrack } from "solid-js"
 import type { ParentProps } from "solid-js"
 
@@ -8,7 +7,7 @@ import type { TagFormStore } from "./comp/types"
 
 export type TagEditFormContextValue = {
 	formStore: TagFormStore
-	tag?: Tag
+	tagId?: number
 }
 
 const TagEditFormContext = createContext<TagEditFormContextValue>()

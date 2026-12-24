@@ -1883,13 +1883,13 @@ export type components = {
             baseline_snapshot: {
                 [key: string]: unknown;
             };
-            basis: unknown;
+            initial: unknown;
+            references: components["schemas"]["CorrectionEditReferences"];
         };
         CorrectionEditMode: {
             /** @enum {string} */
             kind: "New";
         } | {
-            candidate: unknown;
             description: string;
             /** @enum {string} */
             kind: "Edit";
@@ -1901,6 +1901,15 @@ export type components = {
             proposed_changes: components["schemas"]["CorrectionDiffEntry"][];
             submission: components["schemas"]["SubmissionRef"];
             upstream_changes: components["schemas"]["CorrectionDiffEntry"][];
+        };
+        CorrectionEditReferences: {
+            artists: components["schemas"]["NamedReference"][];
+            events: components["schemas"]["NamedReference"][];
+            labels: components["schemas"]["NamedReference"][];
+            languages: components["schemas"]["Language"][];
+            roles: components["schemas"]["NamedReference"][];
+            songs: components["schemas"]["SongRef"][];
+            tags: components["schemas"]["NamedReference"][];
         };
         CorrectionHistoryItem: {
             author: components["schemas"]["UserSummary"];
@@ -2300,7 +2309,8 @@ export type components = {
                 baseline_snapshot: {
                     [key: string]: unknown;
                 };
-                basis: unknown;
+                initial: unknown;
+                references: components["schemas"]["CorrectionEditReferences"];
             };
             /** @enum {string} */
             status: "Ok";
@@ -2883,6 +2893,11 @@ export type components = {
             message: string;
             /** @enum {string} */
             status: "Ok";
+        };
+        NamedReference: {
+            /** Format: int32 */
+            id: number;
+            name: string;
         };
         NewArtist: {
             /** @description List of id of artist aliases */
@@ -4026,6 +4041,7 @@ export type CorrectionDiff = components['schemas']['CorrectionDiff'];
 export type CorrectionDiffEntry = components['schemas']['CorrectionDiffEntry'];
 export type CorrectionEditData = components['schemas']['CorrectionEditData'];
 export type CorrectionEditMode = components['schemas']['CorrectionEditMode'];
+export type CorrectionEditReferences = components['schemas']['CorrectionEditReferences'];
 export type CorrectionHistoryItem = components['schemas']['CorrectionHistoryItem'];
 export type CorrectionModerationAction = components['schemas']['CorrectionModerationAction'];
 export type CorrectionParticipant = components['schemas']['CorrectionParticipant'];
@@ -4177,6 +4193,7 @@ export type MarkReadRequest = components['schemas']['MarkReadRequest'];
 export type MarkUnreadRequest = components['schemas']['MarkUnreadRequest'];
 export type Membership = components['schemas']['Membership'];
 export type Message = components['schemas']['Message'];
+export type NamedReference = components['schemas']['NamedReference'];
 export type NewArtist = components['schemas']['NewArtist'];
 export type NewCorrectionNewArtist = components['schemas']['NewCorrection_NewArtist'];
 export type NewCorrectionNewCreditRole = components['schemas']['NewCorrection_NewCreditRole'];

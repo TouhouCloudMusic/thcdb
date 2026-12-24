@@ -1,4 +1,3 @@
-import type { Label } from "@thc/api"
 import { createContext, untrack } from "solid-js"
 import type { ParentProps } from "solid-js"
 
@@ -8,7 +7,6 @@ import type { LabelFormStore } from "./comp/types"
 
 type LabelEditFormContextValue = {
 	formStore: LabelFormStore
-	label?: Label
 }
 
 const LabelEditFormContext = createContext<LabelEditFormContextValue>()

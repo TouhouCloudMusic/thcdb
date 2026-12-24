@@ -258,13 +258,13 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
         &author,
         &path,
         &editor,
-        editor["basis"].clone(),
+        editor["initial"].clone(),
         StatusCode::BAD_REQUEST,
     )
     .await?;
     assert_eq!(error["kind"], "EmptyProposal");
 
-    let mut candidate = editor["basis"].clone();
+    let mut candidate = editor["initial"].clone();
     candidate["content"] = json!("Corrected");
     let result = post_edit(
         &app,
@@ -284,8 +284,8 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
     assert_eq!(draft["submission"]["correction_id"], correction_id);
     assert_eq!(draft["baseline_snapshot"], editor["baseline_snapshot"]);
     for (data, kind) in [
-        (&draft["candidate"], "DuplicateSubmission"),
-        (&editor["basis"], "EmptyProposal"),
+        (&draft["initial"], "DuplicateSubmission"),
+        (&editor["initial"], "EmptyProposal"),
     ] {
         let error = post_edit(
             &app,
@@ -303,7 +303,7 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
         &author,
         &path,
         json!({
-            "data": draft["candidate"],
+            "data": draft["initial"],
             "description": "Typo in the first verse",
             "baseline_snapshot": draft["baseline_snapshot"],
             "submission_id": draft["submission"]["submission_id"],
@@ -315,7 +315,7 @@ async fn unchanged_lyrics_cannot_be_submitted_but_a_pending_edit_can_be_explaine
     let revised =
         open_editor(&app, &author, "song-lyrics", id, Some(correction_id))
             .await?;
-    assert_eq!(revised["candidate"], candidate);
+    assert_eq!(revised["initial"], candidate);
     assert_eq!(revised["description"], "Typo in the first verse");
     assert_ne!(
         revised["submission"]["submission_id"],
@@ -384,7 +384,7 @@ async fn resubmitted_lyrics_edit_switches_the_main_lyric_only_on_approval()
 
     let resubmit_path = format!("{edit_path}/correction/{correction_id}");
     let first = open(Some(correction_id)).await?;
-    assert_eq!(first["candidate"]["content"], "Draft");
+    assert_eq!(first["initial"]["content"], "Draft");
     for (path, draft) in [(&edit_path, &first), (&resubmit_path, &editor)] {
         post_edit(
             &app,
@@ -410,7 +410,7 @@ async fn resubmitted_lyrics_edit_switches_the_main_lyric_only_on_approval()
     let updated = resubmit(latest.clone(), StatusCode::OK).await?;
     assert_eq!(updated, pending);
 
-    for data in [&first["candidate"], &editor["basis"], &latest] {
+    for data in [&first["initial"], &editor["initial"], &latest] {
         let conflict = resubmit(data.clone(), StatusCode::CONFLICT).await?;
         assert_eq!(conflict["status"], "Err");
         assert_eq!(conflict["kind"], "SubmissionChanged");
@@ -425,7 +425,7 @@ async fn resubmitted_lyrics_edit_switches_the_main_lyric_only_on_approval()
         editor["submission"]["submission_id"],
         first["submission"]["submission_id"]
     );
-    assert_eq!(editor["candidate"], latest);
+    assert_eq!(editor["initial"], latest);
 
     approve(&app, &approver, correction_id, &editor, StatusCode::OK).await?;
     let (original, translation) = live().await?;
@@ -518,7 +518,7 @@ async fn approving_one_lyrics_edit_makes_other_edits_from_the_same_baseline_outd
             editor["baseline_snapshot"],
             other_editor["baseline_snapshot"]
         );
-        assert_eq!(editor["candidate"]["content"], content);
+        assert_eq!(editor["initial"]["content"], content);
     }
 
     let approver = test_support::moderator(conn, "lyrics_approver").await?;
@@ -538,7 +538,7 @@ async fn approving_one_lyrics_edit_makes_other_edits_from_the_same_baseline_outd
         let outdated = open_other(id).await?;
         assert_eq!(outdated["kind"], "Outdated");
         assert_eq!(outdated["submission"]["correction_id"], id);
-        assert_eq!(outdated["basis"]["content"], "Pending edit");
+        assert_eq!(outdated["initial"]["content"], "Pending edit");
         assert_eq!(
             outdated["proposed_changes"],
             json!([{"path": "content", "before": "Original lyric", "after": content}]),
@@ -717,10 +717,9 @@ fn assert_rebase_editor(
     assert_eq!(rebase["kind"], "Outdated");
     assert_eq!(rebase["submission"]["correction_id"], correction_id);
     assert_eq!(
-        rebase["basis"],
+        rebase["initial"],
         json!({"content": "Original lyric", "is_main": false}),
     );
-    assert!(rebase.get("candidate").is_none());
     assert_eq!(
         rebase["proposed_changes"],
         json!([{
@@ -757,7 +756,7 @@ async fn approval_requires_rebase_when_the_main_lyric_changes_after_opening_the_
             .await?;
     let open = |id| open_editor(&app, &author, "song-lyrics", lyrics_id, id);
     let editor = open(None).await?;
-    assert_eq!(editor["basis"]["is_main"], true);
+    assert_eq!(editor["initial"]["is_main"], true);
     assert_eq!(
         editor["baseline_snapshot"],
         japanese_lyric_snapshot(song_id, "Original lyric", lyrics_id),
@@ -821,9 +820,9 @@ async fn approval_requires_rebase_when_the_main_lyric_changes_after_opening_the_
     .await?;
     let updated = open(Some(correction_id)).await?;
     assert_eq!(updated["kind"], "Edit");
-    assert_eq!(updated["basis"], rebase["basis"]);
+    assert_eq!(updated["baseline_snapshot"], rebase["baseline_snapshot"]);
     assert_eq!(
-        updated["candidate"],
+        updated["initial"],
         json!({"content": "Revised lyric", "is_main": false}),
     );
     approve(&app, &approver, correction_id, &updated, StatusCode::OK).await?;

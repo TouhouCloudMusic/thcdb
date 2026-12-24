@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use catalog_model::diagnostics::warn_invalid_ident;
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
@@ -23,6 +25,12 @@ pub struct EditData {
     short_description: String,
     description: String,
     super_roles: SortedVec<i32>,
+}
+
+impl EditData {
+    pub fn super_role_ids(&self) -> HashSet<i32> {
+        self.super_roles.iter().copied().collect()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

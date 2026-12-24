@@ -1,106 +1,50 @@
-import type { QueryClient } from "@tanstack/solid-query"
-
 import type {
 	ArtistCredit,
+	CorrectionEditReferences,
+	Language,
+	NamedReference,
 	NewLocalizedName,
-	SimpleArtist,
-	SongRef,
 } from "~/hey-api"
-import {
-	findArtistByIdOptions,
-	findCreditRoleByIdOptions,
-	findEventByIdOptions,
-	findLabelByIdOptions,
-	findSongByIdOptions,
-	findTagByIdOptions,
-} from "~/hey-api/@tanstack/solid-query.gen"
-import { languageListQueryOptions } from "~/state/language"
 
-function requireReference<T>(value: T | null | undefined, id: number) {
-	if (value == null) throw new Error(`Missing correction reference #${id}`)
-	return value
-}
-
-type NamedReference = Pick<SimpleArtist, "id" | "name">
-
-function namedReferenceLoader(
-	refs: NamedReference[],
-	load: (id: number) => Promise<{ data: NamedReference | null }>,
-) {
-	const known = new Map(refs.map((ref) => [ref.id, ref.name]))
-	return async (id: number) => {
-		const name = known.get(id)
-		if (name !== undefined) return { id, name }
-		const { data } = await load(id)
-		return { id, name: requireReference(data, id).name }
+function createResolver<T extends { id: number }>(references: T[]) {
+	const byId = new Map(references.map((reference) => [reference.id, reference]))
+	return (id: number) => {
+		const reference = byId.get(id)
+		if (!reference) throw new Error(`Missing correction reference #${id}`)
+		return reference
 	}
 }
 
-export function createReferenceLoader(client: QueryClient) {
+export function createEditReferences(references: CorrectionEditReferences) {
 	return {
-		artist: (refs: NamedReference[]) =>
-			namedReferenceLoader(refs, (id) =>
-				client.ensureQueryData(findArtistByIdOptions({ path: { id } })),
-			),
-		role: (refs: NamedReference[]) =>
-			namedReferenceLoader(refs, (id) =>
-				client.ensureQueryData(findCreditRoleByIdOptions({ path: { id } })),
-			),
-		event: (refs: NamedReference[]) =>
-			namedReferenceLoader(refs, (id) =>
-				client.ensureQueryData(findEventByIdOptions({ path: { id } })),
-			),
-		label: (refs: NamedReference[]) =>
-			namedReferenceLoader(refs, (id) =>
-				client.ensureQueryData(findLabelByIdOptions({ path: { id } })),
-			),
-		tag: (refs: NamedReference[]) =>
-			namedReferenceLoader(refs, (id) =>
-				client.ensureQueryData(findTagByIdOptions({ path: { id } })),
-			),
-		song: (refs: SongRef[]) => {
-			const known = new Map(refs.map((ref) => [ref.id, ref.title]))
-			return async (id: number) => {
-				const title = known.get(id)
-				if (title !== undefined) return { id, title }
-				const { data } = await client.ensureQueryData(
-					findSongByIdOptions({ path: { id } }),
-				)
-				return { id, title: requireReference(data, id).title }
-			}
-		},
-		language: async (id: number) => {
-			const { data } = await client.ensureQueryData(languageListQueryOptions())
-			return requireReference(
-				data.find((language) => language.id === id),
-				id,
-			)
-		},
+		artist: createResolver(references.artists),
+		role: createResolver(references.roles),
+		song: createResolver(references.songs),
+		language: createResolver(references.languages),
+		label: createResolver(references.labels),
+		event: createResolver(references.events),
+		tag: createResolver(references.tags),
 	}
 }
 
-export type ReferenceLoader = ReturnType<typeof createReferenceLoader>
+export type EditReferences = ReturnType<typeof createEditReferences>
 
-export async function localizedNames(
+export function localizedNames(
 	names: NewLocalizedName[] | null | undefined,
-	refs: ReferenceLoader,
+	resolveLanguage: (id: number) => Language,
 ) {
-	return Promise.all(
-		(names ?? []).map(async ({ language_id, name }) => ({
-			language: await refs.language(language_id),
-			name,
-		})),
-	)
+	return (names ?? []).map(({ language_id, name }) => ({
+		language: resolveLanguage(language_id),
+		name,
+	}))
 }
 
-export async function creditedArtists(
+export function creditedArtists(
 	credits: ArtistCredit[],
-	findArtist: ReturnType<ReferenceLoader["artist"]>,
+	resolveArtist: (id: number) => NamedReference,
 ) {
-	return Promise.all(
-		credits.map(async ({ artist_id, ...credit }) => ({
-			...(await findArtist(artist_id)),
-			...credit,
-		})),
-	)
+	return credits.map(({ artist_id, ...credit }) => ({
+		...resolveArtist(artist_id),
+		...credit,
+	}))
 }

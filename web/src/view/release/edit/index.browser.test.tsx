@@ -10,15 +10,14 @@ import {
 	createMockSongReference,
 } from "~/mock/reference"
 import { createMockRelease } from "~/mock/release"
+import { createEntityEdit } from "~/view/correction/model"
+import { createEditReferences } from "~/view/entity/references"
 import { renderEditor } from "~/view/entity/test/edit_form"
-import {
-	mockCorrectionEdit,
-	mockEditorReferences,
-} from "~/view/entity/test/editor"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 import { getCapturedForm } from "~/view/entity/test/form_mock"
 import { EditReleasePage } from "~/view/release/edit"
 
-import { prepareReleaseEdit } from "./hook/useFormInitialValues"
+import { prepareReleaseEdit } from "./load"
 import { ReleaseFormSchema } from "./schema"
 
 await vi.hoisted(() => import("~/view/entity/test/form_mock"))
@@ -30,38 +29,17 @@ const song = createMockSongReference(5)
 
 const release = createMockRelease(7, {
 	release_type: "Album",
-	localized_titles: [{ language, title: "アルバム" }],
 	release_date: { value: "2020-01-02", precision: "Day" },
 	recording_date_start: { value: "2019-05-01", precision: "Month" },
 	recording_date_end: { value: "2019-01-01", precision: "Year" },
-	artists: [relatedArtist],
-	events: [{ id: 8, name: "Convention" }],
-	catalog_nums: [
-		{ catalog_number: "CAT-001", label: { id: 9, name: "Label" } },
-	],
-	credits: [{ artist: relatedArtist, role, on: [0] }],
-	discs: [{ id: 10, name: "Main disc" }],
-	tracks: [
-		{
-			id: 11,
-			disc_id: 10,
-			song,
-			display_title: "Track title",
-			track_number: "A1",
-			duration: 185_123,
-			artists: [relatedArtist],
-		},
-	],
-	links: ["https://example.com/release"],
 })
 
-async function renderExistingRelease(
-	fields: Partial<NewRelease>,
-	album = release,
-) {
+const otherArtist = createMockNamedReference(8)
+
+async function renderExistingRelease(fields: Partial<NewRelease>) {
 	const candidate: NewRelease = {
-		title: album.title,
-		release_type: album.release_type,
+		title: release.title,
+		release_type: release.release_type,
 		artists: [{ artist_id: relatedArtist.id }],
 		discs: [{}],
 		tracks: [],
@@ -72,18 +50,26 @@ async function renderExistingRelease(
 		links: [],
 		...fields,
 	}
-	const initialData = await prepareReleaseEdit(
+	const edit = mockCorrectionEdit(candidate, {
+		artists: [relatedArtist, otherArtist],
+		roles: [role],
+		events: [
+			{ id: 8, name: "Convention" },
+			{ id: 6, name: "Festival" },
+		],
+		labels: [{ id: 9, name: "Label" }],
+		songs: [song],
+		languages: [language],
+	})
+	const initialData = prepareReleaseEdit(
 		candidate,
-		album,
-		mockEditorReferences([language]),
+		createEditReferences(edit.references),
 	)
 	await renderEditor(
 		() => (
 			<EditReleasePage
 				type="edit"
-				entity={album}
-				edit={mockCorrectionEdit(candidate)}
-				initialData={initialData}
+				{...createEntityEdit(release.id, edit, initialData)}
 			/>
 		),
 		[language],
@@ -101,6 +87,14 @@ function submittedArtists() {
 }
 
 describe("release editor", () => {
+	it("new releases start with one unnamed disc", async () => {
+		expect.hasAssertions()
+		await renderEditor(() => <EditReleasePage type="new" />, [language])
+		expect(getInput(getCapturedForm())).toMatchObject({
+			data: { discs: [{ name: "" }] },
+		})
+	})
+
 	it("opening an existing release preserves its editable values", async () => {
 		expect.hasAssertions()
 		await renderExistingRelease({
@@ -140,7 +134,6 @@ describe("release editor", () => {
 		})
 
 		expect(getInput(getCapturedForm())).toStrictEqual({
-			type: "Update",
 			description: "",
 			data: {
 				title: release.title,
@@ -195,14 +188,7 @@ describe("release editor", () => {
 
 	it("moving an event changes its position on screen and in the submission data", async () => {
 		expect.hasAssertions()
-		const album = {
-			...release,
-			events: [
-				{ id: 8, name: "Convention" },
-				{ id: 6, name: "Festival" },
-			],
-		}
-		await renderExistingRelease({ events: [6, 8] }, album)
+		await renderExistingRelease({ events: [6, 8] })
 
 		const event = screen.getByText("Festival").closest("li")
 		assert(event)
@@ -285,17 +271,9 @@ describe("release editor", () => {
 
 	it("moving an artist keeps the credit name and exact join phrase with that artist", async () => {
 		expect.hasAssertions()
-		const otherArtist = createMockNamedReference(8)
-		const album = { ...release, artists: [relatedArtist, otherArtist] }
-		await renderExistingRelease(
-			{
-				artists: [
-					{ artist_id: relatedArtist.id },
-					{ artist_id: otherArtist.id },
-				],
-			},
-			album,
-		)
+		await renderExistingRelease({
+			artists: [{ artist_id: relatedArtist.id }, { artist_id: otherArtist.id }],
+		})
 
 		const guest = artistRow(otherArtist.name)
 		await userEvent.fill(

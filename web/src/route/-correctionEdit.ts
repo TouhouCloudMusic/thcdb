@@ -8,9 +8,6 @@ import { loadEntityId } from "./-entityId"
 
 export const correctionEditRouteOptions = {
 	beforeLoad: loadEntityId,
-	loaderDeps: ({ search }: { search: { correctionId?: number } }) => ({
-		correctionId: search.correctionId,
-	}),
 	validateSearch: v.object({ correctionId: v.optional(EntityId) }),
 	notFoundComponent: NotFound,
 	onError(error: unknown) {

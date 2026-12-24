@@ -16,6 +16,10 @@ use tag_repo::correction as tag;
 
 use crate::ModerationError;
 
+mod references;
+
+pub use references::CorrectionEditReferences;
+
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum EditData {

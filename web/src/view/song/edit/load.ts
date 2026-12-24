@@ -1,39 +1,47 @@
-import type { QueryClient } from "@tanstack/solid-query"
-import { notFound } from "@tanstack/solid-router"
-import { SongQueryOption } from "@thc/query"
 import * as v from "valibot"
 
+import type { NewSong } from "~/hey-api"
 import { vNewSong } from "~/hey-api/valibot.gen"
-import { languageListQueryOptions } from "~/state/language"
-import { loadCorrectionEdit } from "~/view/correction/pendingCorrection"
-import { createReferenceLoader } from "~/view/entity/references"
+import { defineCorrectionEditor } from "~/view/correction/editor"
+import { creditedArtists, localizedNames } from "~/view/entity/references"
+import type { EditReferences } from "~/view/entity/references"
 import { StoredLinks } from "~/view/entity/schema"
 
-import { prepareSongEdit } from "./hook/useFormInitialValues"
+import type { SongFormInput } from "./schema"
+
+export function prepareSongEdit(
+	data: NewSong,
+	references: EditReferences,
+): SongFormInput["data"] {
+	return {
+		...data,
+		artists: creditedArtists(data.artists ?? [], references.artist),
+		languages: (data.languages ?? []).map(references.language),
+		localized_titles: localizedNames(
+			data.localized_titles,
+			references.language,
+		),
+		credits: (data.credits ?? []).map(({ artist_id, role_id }) => ({
+			artist: references.artist(artist_id),
+			role: role_id == null ? undefined : references.role(role_id),
+		})),
+		relations: (data.relations ?? []).map((relation) => ({
+			description: relation.description,
+			direction: relation.direction,
+			relation_type: relation.relation_type,
+			song: references.song(relation.related_song_id),
+		})),
+		links: data.links ?? [],
+	}
+}
 
 const SongEditSchema = v.object({
 	...vNewSong.entries,
 	links: v.nullish(StoredLinks),
 })
 
-export async function loadSongEdit(
-	client: QueryClient,
-	songId: number,
-	correctionId: number | undefined,
-) {
-	void client.prefetchQuery(languageListQueryOptions())
-
-	const song = await client.ensureQueryData(SongQueryOption.findById(songId))
-	if (song === null) throw notFound()
-
-	return loadCorrectionEdit(
-		{
-			entityType: "Song",
-			entity: song,
-			revisionCorrectionId: correctionId,
-		},
-		SongEditSchema,
-		(candidate) =>
-			prepareSongEdit(candidate, song, createReferenceLoader(client)),
-	)
-}
+export const createSongEditor = defineCorrectionEditor(
+	"Song",
+	SongEditSchema,
+	prepareSongEdit,
+)

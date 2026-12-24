@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use catalog_model::diagnostics::warn_invalid_ident;
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
@@ -30,6 +32,15 @@ pub struct EditData {
     description: String,
     alt_names: Vec<String>,
     relations: NewTagRelations,
+}
+
+impl EditData {
+    pub fn related_tag_ids(&self) -> HashSet<i32> {
+        self.relations
+            .iter()
+            .map(|relation| relation.related_tag_id)
+            .collect()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -91,7 +91,6 @@ function renderRelations(
 		form = createForm({
 			schema: TagFormSchema,
 			initialInput: {
-				type: tag ? "Update" : "Create",
 				data: {
 					relations: initialRelations,
 				},
@@ -101,7 +100,7 @@ function renderRelations(
 		return (
 			<QueryClientProvider client={queryClient}>
 				<I18NProvider initialLocale="en">
-					<TagFormProvider value={{ formStore: form, tag }}>
+					<TagFormProvider value={{ formStore: form, tagId: tag?.id }}>
 						<TagFormRelationsField />
 					</TagFormProvider>
 				</I18NProvider>

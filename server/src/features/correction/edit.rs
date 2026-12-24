@@ -2,7 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::header::CACHE_CONTROL;
 use axum::response::IntoResponse;
 use correction_core::SubmissionRef;
-use correction_core::catalog::{EditData, Snapshot};
+use correction_core::catalog::{CorrectionEditReferences, EditData, Snapshot};
 use entity::correction_submission;
 use entity::enums::EntityType;
 use infra_db::DatabaseTransaction;
@@ -15,9 +15,8 @@ use utoipa_axum::routes;
 use super::repo::find_pending;
 use super::shared::{EntityTypePath, repo};
 use super::{CorrectionDiffEntry, SubmissionError, submission};
-use crate::adapter::inbound::rest::state::ArcAppState;
+use crate::adapter::inbound::rest::state::{self, ArcAppState};
 use crate::adapter::inbound::rest::{AppRouter, CurrentUser};
-use crate::features::user::User;
 use crate::shared::error::InternalError;
 use crate::shared::http::api_response::Data;
 
@@ -42,8 +41,6 @@ enum CorrectionEditMode {
     Edit {
         submission: SubmissionRef,
         description: String,
-        #[schema(value_type = Value)]
-        candidate: Box<EditData>,
     },
     Outdated {
         submission: SubmissionRef,
@@ -54,19 +51,23 @@ enum CorrectionEditMode {
 }
 
 impl CorrectionEditMode {
-    fn from_submission(
-        latest: correction_submission::Model,
+    fn initial_snapshot(
+        published: Snapshot,
+        baseline: &Value,
         entity_type: EntityType,
-        entity_id: i32,
-        current: &Value,
-    ) -> Result<Self, InternalError> {
+        latest: Option<correction_submission::Model>,
+    ) -> Result<(Snapshot, Self), InternalError> {
+        let Some(latest) = latest else {
+            return Ok((published, Self::New));
+        };
+
         let submission = SubmissionRef {
             correction_id: latest.correction_id,
             submission_id: latest.id,
         };
 
-        if latest.baseline_snapshot != *current {
-            return Ok(Self::Outdated {
+        if latest.baseline_snapshot != *baseline {
+            let mode = Self::Outdated {
                 submission,
                 description: latest.description,
                 proposed_changes: repo::diff_snapshots(
@@ -75,54 +76,61 @@ impl CorrectionEditMode {
                 ),
                 upstream_changes: repo::diff_snapshots(
                     &latest.baseline_snapshot,
-                    current,
+                    baseline,
                 ),
-            });
+            };
+            return Ok((published, mode));
         }
 
         let proposed = Snapshot::decode(entity_type, latest.proposed_snapshot)
             .map_err(InternalError::new)?;
-        let candidate = proposed
-            .into_edit_data(entity_id)
-            .map_err(InternalError::new)?;
-
-        Ok(Self::Edit {
+        let mode = Self::Edit {
             submission,
             description: latest.description,
-            candidate: Box::new(candidate),
-        })
+        };
+        Ok((proposed, mode))
     }
 }
 
 #[derive(Serialize, ToSchema)]
 struct CorrectionEditData {
     #[schema(value_type = Value)]
-    basis: EditData,
-    #[schema(value_type = std::collections::HashMap<String, Value>, additional_properties)]
+    initial: EditData,
+    references: CorrectionEditReferences,
+    #[schema(value_type = std::collections::HashMap<String, Value>)]
     baseline_snapshot: Value,
     #[serde(flatten)]
     mode: CorrectionEditMode,
 }
 
-async fn load_pending_submission(
-    tx: &DatabaseTransaction,
-    user: &User,
-    correction_id: Option<i32>,
-    entity_type: EntityType,
-    entity_id: i32,
-) -> Result<Option<correction_submission::Model>, SubmissionError> {
-    let Some(correction_id) = correction_id else {
-        return Ok(None);
-    };
+impl CorrectionEditData {
+    async fn load(
+        tx: &DatabaseTransaction,
+        current: Snapshot,
+        entity_type: EntityType,
+        entity_id: i32,
+        latest: Option<correction_submission::Model>,
+    ) -> Result<Self, SubmissionError> {
+        let baseline_snapshot =
+            serde_json::to_value(&current).map_err(InternalError::new)?;
 
-    let correction = find_pending(tx, entity_type, entity_id, correction_id)
-        .await?
-        .ok_or(SubmissionError::NotFound)?;
-
-    submission::ensure_can_edit(tx, user, &correction, entity_type, entity_id)
-        .await?;
-
-    Ok(Some(submission::latest(tx, correction_id).await?))
+        let (initial, mode) = CorrectionEditMode::initial_snapshot(
+            current,
+            &baseline_snapshot,
+            entity_type,
+            latest,
+        )?;
+        let initial = initial
+            .into_edit_data(entity_id)
+            .map_err(InternalError::new)?;
+        let references = CorrectionEditReferences::load(tx, &initial).await?;
+        Ok(Self {
+            initial,
+            references,
+            baseline_snapshot,
+            mode,
+        })
+    }
 }
 
 #[utoipa::path(
@@ -136,7 +144,7 @@ async fn load_pending_submission(
 )]
 async fn get_correction_edit_data(
     CurrentUser(user): CurrentUser,
-    State(state): State<ArcAppState>,
+    State(repo): State<state::SeaOrmRepository>,
     Path(EditPath {
         entity_type,
         entity_id,
@@ -144,47 +152,40 @@ async fn get_correction_edit_data(
     Query(EditQuery { correction_id }): Query<EditQuery>,
 ) -> Result<impl IntoResponse, SubmissionError> {
     let entity_type = EntityType::from(entity_type);
-    let (current, latest) = state
-        .sea_orm_repo
+    let data = repo
         .conn
         .with_read_transaction(async |tx| -> Result<_, SubmissionError> {
-            let latest = load_pending_submission(
-                tx,
-                &user,
-                correction_id,
-                entity_type,
-                entity_id,
-            )
-            .await?;
             let current = Snapshot::load(tx, entity_type, entity_id)
                 .await?
                 .ok_or(SubmissionError::NotFound)?;
+            let latest = if let Some(id) = correction_id {
+                let correction = find_pending(tx, entity_type, entity_id, id)
+                    .await?
+                    .ok_or(SubmissionError::NotFound)?;
+                submission::ensure_can_edit(
+                    tx,
+                    &user,
+                    &correction,
+                    entity_type,
+                    entity_id,
+                )
+                .await?;
+                Some(submission::latest(tx, id).await?)
+            } else {
+                None
+            };
 
-            Ok((current, latest))
+            CorrectionEditData::load(
+                tx,
+                current,
+                entity_type,
+                entity_id,
+                latest,
+            )
+            .await
         })
         .await?;
 
-    let baseline_snapshot =
-        serde_json::to_value(&current).map_err(InternalError::new)?;
-    let basis = current
-        .into_edit_data(entity_id)
-        .map_err(InternalError::new)?;
-
-    let mode = match latest {
-        Some(latest) => CorrectionEditMode::from_submission(
-            latest,
-            entity_type,
-            entity_id,
-            &baseline_snapshot,
-        )?,
-        None => CorrectionEditMode::New,
-    };
-
-    let data = CorrectionEditData {
-        basis,
-        baseline_snapshot,
-        mode,
-    };
     let headers = [(CACHE_CONTROL, "no-store")];
     Ok((headers, Data::from(data)))
 }

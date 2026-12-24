@@ -9,14 +9,13 @@ import { createMockArtist } from "~/mock/artist"
 import { createMockNamedReference } from "~/mock/reference"
 import { worker } from "~/test/browser"
 import { EditArtistPage } from "~/view/artist/edit"
+import { createEntityEdit } from "~/view/correction/model"
+import { createEditReferences } from "~/view/entity/references"
 import { renderEditor } from "~/view/entity/test/edit_form"
-import {
-	mockCorrectionEdit,
-	mockEditorReferences,
-} from "~/view/entity/test/editor"
+import { mockCorrectionEdit } from "~/view/entity/test/editor"
 import { getCapturedForm } from "~/view/entity/test/form_mock"
 
-import { prepareArtistEdit } from "./hook/useFormInitialValues"
+import { prepareArtistEdit } from "./load"
 
 await vi.hoisted(() => import("~/view/entity/test/form_mock"))
 
@@ -29,21 +28,11 @@ const otherRole = createMockNamedReference(6)
 
 const artist = createMockArtist(1, {
 	artist_type: "Solo",
-	localized_names: [{ language, name: "アーティスト" }],
-	aliases: [alias],
 	text_aliases: ["Another name"],
 	start_date: { value: "1990-04-01", precision: "Month" },
 	end_date: { value: "2025-01-01", precision: "Year" },
 	start_location: { country: "Japan", province: "Kyoto", city: "Uji" },
 	current_location: { country: "Germany", province: "Bavaria", city: "Munich" },
-	memberships: [
-		{
-			artist: relatedArtist,
-			roles: [role],
-			tenure: [{ join_year: 2010, leave_year: 2020 }],
-		},
-		{ artist: otherArtist, roles: [otherRole] },
-	],
 	links: ["https://example.com/artist"],
 })
 
@@ -70,18 +59,20 @@ async function renderExistingArtist(
 		],
 		...order,
 	}
-	const initialData = await prepareArtistEdit(
+	const edit = mockCorrectionEdit(candidate, {
+		artists: [relatedArtist, alias, otherArtist],
+		roles: [role, otherRole],
+		languages: [language],
+	})
+	const initialData = prepareArtistEdit(
 		candidate,
-		artist,
-		mockEditorReferences([language]),
+		createEditReferences(edit.references),
 	)
 	await renderEditor(
 		() => (
 			<EditArtistPage
 				type="edit"
-				entity={artist}
-				edit={mockCorrectionEdit(candidate)}
-				initialData={initialData}
+				{...createEntityEdit(artist.id, edit, initialData)}
 			/>
 		),
 		[language],
@@ -252,7 +243,6 @@ describe("artist editor", () => {
 		expect.hasAssertions()
 		await renderExistingArtist()
 		const expected = {
-			type: "Update",
 			description: "",
 			data: {
 				name: artist.name,

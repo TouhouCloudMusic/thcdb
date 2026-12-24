@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
 use catalog_model::snapshot::LocalizedName;
 use domain::date::DateWithPrecision;
@@ -25,6 +27,34 @@ pub struct EditData {
     start_location: Option<Location>,
     current_location: Option<Location>,
     memberships: Vec<NewMembership>,
+}
+
+impl EditData {
+    pub fn artist_ids(&self) -> HashSet<i32> {
+        self.aliases
+            .iter()
+            .copied()
+            .chain(
+                self.memberships
+                    .iter()
+                    .map(|membership| membership.artist_id),
+            )
+            .collect()
+    }
+
+    pub fn role_ids(&self) -> HashSet<i32> {
+        self.memberships
+            .iter()
+            .flat_map(|membership| membership.roles.iter().copied())
+            .collect()
+    }
+
+    pub fn language_ids(&self) -> HashSet<i32> {
+        self.localized_names
+            .iter()
+            .map(|name| name.language_id)
+            .collect()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

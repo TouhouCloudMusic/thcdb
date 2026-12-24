@@ -342,7 +342,7 @@ async fn approval_keeps_the_submitted_release_order_and_existing_disc_and_track_
     let mut input: NewRelease =
         serde_json::from_value(
             test_support::open_editor(&app, &author, "release", id, None)
-                .await?["basis"]
+                .await?["initial"]
                 .take(),
         )?;
     input.events.reverse();
@@ -384,7 +384,7 @@ async fn approval_keeps_the_submitted_release_order_and_existing_disc_and_track_
     input.tracks[0].id = Some(after.tracks[0].id);
     let updated =
         test_support::open_editor(&app, &author, "release", id, None).await?;
-    assert_eq!(updated["basis"], json!(input));
+    assert_eq!(updated["initial"], json!(input));
     Ok(())
 }
 
@@ -409,6 +409,39 @@ async fn create_release_for_edit(
 }
 
 #[tokio::test]
+async fn editing_a_release_proposal_only_returns_songs_on_its_tracklist()
+-> Result<()> {
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let app = release_correction_router(&state);
+    let conn = &state.sea_orm_repo.conn;
+    let author = MockUser::with_label("release_editor")
+        .insert(conn)
+        .await?
+        .into();
+    let old = MockSong::titled("Original").insert(conn).await?;
+    let first = MockSong::titled("Intro").insert(conn).await?;
+    let second = MockSong::titled("Finale").insert(conn).await?;
+    let (id, mut editor) =
+        create_release_for_edit(&app, &author, "Album", old.id).await?;
+    let mut data = editor["initial"].take();
+    data["tracks"][0]["song_id"] = json!(first.id);
+    data["tracks"][1]["song_id"] = json!(second.id);
+    let proposal =
+        test_support::submit_edit(&app, &author, "release", id, None, data)
+            .await?;
+
+    let pending =
+        test_support::open_editor(&app, &author, "release", id, Some(proposal))
+            .await?;
+    assert_eq!(
+        pending["references"]["songs"],
+        json!([{"id": first.id, "title": "Intro"}, {"id": second.id, "title": "Finale"}])
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn release_edits_reject_duplicate_or_unknown_disc_and_track_ids()
 -> Result<()> {
     let (state, _images) = test_state().await?;
@@ -426,11 +459,11 @@ async fn release_edits_reject_duplicate_or_unknown_disc_and_track_ids()
         create_release_for_edit(&app, &author, "Other", song.id).await?;
     for field in ["discs", "tracks"] {
         for invalid in [
-            &editor["basis"][field][1]["id"],
-            &foreign["basis"][field][0]["id"],
+            &editor["initial"][field][1]["id"],
+            &foreign["initial"][field][0]["id"],
             &json!(-1),
         ] {
-            let mut input = editor["basis"].clone();
+            let mut input = editor["initial"].clone();
             input["title"] = json!("Updated");
             input[field][0]["id"] = invalid.clone();
             let submission = Submission {
@@ -468,10 +501,10 @@ async fn approval_rejects_foreign_ids_in_the_baseline_without_changing_either_re
         create_release_for_edit(&app, &author, "Target", song.id).await?;
     let (other_id, other) =
         create_release_for_edit(&app, &author, "Other", song.id).await?;
-    let mut data = editor["basis"].clone();
+    let mut data = editor["initial"].clone();
     let mut baseline = editor["baseline_snapshot"].clone();
     for field in ["discs", "tracks"] {
-        let foreign_id = &other["basis"][field][0]["id"];
+        let foreign_id = &other["initial"][field][0]["id"];
         data[field][0]["id"] = foreign_id.clone();
         baseline[field][0]["id"] = foreign_id.clone();
     }
@@ -500,11 +533,25 @@ async fn approval_rejects_foreign_ids_in_the_baseline_without_changing_either_re
         result,
         Err(correction::ModerationError::Conflict(_))
     ));
-    for (release_id, before) in [(id, editor), (other_id, other)] {
+    for (release_id, before, correction_id) in
+        [(id, editor, Some(correction_id)), (other_id, other, None)]
+    {
         let after = test_support::open_editor(
-            &app, &author, "release", release_id, None,
+            &app,
+            &author,
+            "release",
+            release_id,
+            correction_id,
         )
         .await?;
+        assert_eq!(
+            after["kind"],
+            if correction_id.is_some() {
+                "Outdated"
+            } else {
+                "New"
+            }
+        );
         assert_eq!(after["baseline_snapshot"], before["baseline_snapshot"]);
     }
     Ok(())
@@ -540,7 +587,7 @@ async fn approving_edits_updates_artist_order_and_credit_names_on_releases_and_t
     let mut input = test_support::open_editor(
         &app, &author, "release", id, None,
     )
-    .await?["basis"]
+    .await?["initial"]
         .take();
     input["artists"] =
         json!([{"artist_id": second.id}, {"artist_id": first.id}]);

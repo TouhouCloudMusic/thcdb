@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
 use catalog_model::snapshot::LocalizedName;
 use domain::correction::{
@@ -30,6 +32,17 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn founder_ids(&self) -> HashSet<i32> {
+        self.founders.iter().copied().collect()
+    }
+
+    pub fn language_ids(&self) -> HashSet<i32> {
+        self.localized_names
+            .iter()
+            .map(|name| name.language_id)
+            .collect()
+    }
+
     #[infra_db::observe("label.correction.snapshot")]
     pub async fn load(
         db: &impl ConnectionTrait,

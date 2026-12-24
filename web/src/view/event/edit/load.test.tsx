@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest"
 import { NewEventCorrection } from "~/domain/event"
 import { createMockEvent } from "~/mock/event"
 import { createMockNamedReference } from "~/mock/reference"
+import { createEntityEdit } from "~/view/correction/model"
 import { mockCorrectionEdit } from "~/view/entity/test/editor"
 
-import { prepareEventEdit, toEventFormInitValue } from "./init"
+import { prepareEventEdit } from "./load"
 
 describe("event form initialization", () => {
 	it("maps event fields for edit form", () => {
@@ -33,17 +34,15 @@ describe("event form initialization", () => {
 		const initialData = prepareEventEdit(candidate)
 		const form = createForm({
 			schema: NewEventCorrection,
-			initialInput: toEventFormInitValue({
-				type: "edit",
-				entity: event,
-				edit: mockCorrectionEdit(candidate),
+			initialInput: createEntityEdit(
+				event.id,
+				mockCorrectionEdit(candidate),
 				initialData,
-			}),
+			).initialInput,
 		})
 		const result = getInput(form)
 
 		expect({
-			type: result.type,
 			description: result.description,
 			name: result.data.name,
 			shortDescription: result.data.short_description,
@@ -54,7 +53,6 @@ describe("event form initialization", () => {
 			endDate: result.data.end_date,
 			links: result.data.links,
 		}).toStrictEqual({
-			type: "Update",
 			description: "",
 			name: event.name,
 			shortDescription: event.short_description,

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use catalog_model::snapshot::{ArtistCredit, LocalizedName, LocalizedTitle};
 use domain::correction::{
@@ -226,6 +226,38 @@ pub struct EditData {
     localized_titles: Vec<LocalizedName>,
     links: Vec<String>,
     relations: Vec<NewSongRelation>,
+}
+
+impl EditData {
+    pub fn artist_ids(&self) -> HashSet<i32> {
+        self.artists
+            .iter()
+            .map(|artist| artist.artist_id)
+            .chain(self.credits.iter().map(|credit| credit.artist_id))
+            .collect()
+    }
+
+    pub fn role_ids(&self) -> HashSet<i32> {
+        self.credits
+            .iter()
+            .filter_map(|credit| credit.role_id)
+            .collect()
+    }
+
+    pub fn related_song_ids(&self) -> HashSet<i32> {
+        self.relations
+            .iter()
+            .map(|relation| relation.related_song_id)
+            .collect()
+    }
+
+    pub fn language_ids(&self) -> HashSet<i32> {
+        self.languages
+            .iter()
+            .copied()
+            .chain(self.localized_titles.iter().map(|title| title.language_id))
+            .collect()
+    }
 }
 
 #[derive(Deserialize, Serialize)]

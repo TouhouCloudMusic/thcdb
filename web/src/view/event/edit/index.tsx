@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { EventMutation, EventQueryOption } from "@thc/query"
 import type { JSX } from "solid-js"
-import { createEffect, Show } from "solid-js"
+import { createEffect, Show, untrack } from "solid-js"
 
 import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
@@ -13,6 +13,7 @@ import { PageLayout } from "~/layout/PageLayout"
 import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
+import type { EntityFormProps } from "~/view/correction/model"
 import { createEntityFormSubmit } from "~/view/correction/pendingCorrection"
 
 import { EventAlternativeNamesField } from "./comp/EventAlternativeNamesField"
@@ -23,8 +24,6 @@ import { EventLocationField } from "./comp/EventLocationField"
 import { EventNameField } from "./comp/EventNameField"
 import { EventShortDescriptionField } from "./comp/EventShortDescriptionField"
 import { EventFormProvider } from "./context"
-import { toEventFormInitValue } from "./hook/init"
-import type { EventFormProps as Props } from "./hook/init"
 
 const styles = stylex.create({
 	page: { display: "grid", gridTemplateRows: "auto 1fr auto" },
@@ -52,6 +51,8 @@ const styles = stylex.create({
 		gridColumnEnd: { default: "-1", "@media (min-width: 64rem)": "7" },
 	},
 })
+
+type Props = EntityFormProps<NewEventCorrection["data"]>
 
 export function EditEventPage(props: Props): JSX.Element {
 	return (
@@ -81,11 +82,11 @@ function PageHeader(props: { type: Props["type"] }) {
 }
 
 function FormContent(props: Props) {
-	const initialValues = toEventFormInitValue(props)
-
 	const form = createForm({
 		schema: NewEventCorrection,
-		initialInput: initialValues,
+		initialInput: untrack(() =>
+			props.type === "edit" ? props.initialInput : undefined,
+		) ?? { data: { alternative_names: [], links: [] } },
 	})
 
 	const links = useArrayField(form, { path: ["data", "links"] })
@@ -110,16 +111,7 @@ function FormContent(props: Props) {
 	})
 
 	return (
-		<EventFormProvider
-			value={{
-				get event() {
-					if (props.type === "edit") {
-						return props.entity
-					}
-				},
-				formStore: form,
-			}}
-		>
+		<EventFormProvider value={{ formStore: form }}>
 			<Form
 				of={form}
 				onSubmit={handleSubmit}

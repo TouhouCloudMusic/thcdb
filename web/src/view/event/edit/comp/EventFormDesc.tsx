@@ -49,24 +49,6 @@ export function EventFormDesc(props: Props) {
 				)}
 			</Field>
 
-			<Field
-				of={formStore}
-				path={["type"]}
-			>
-				{(field) => (
-					<InputField.Root>
-						<InputField.Input
-							{...field.props}
-							type="hidden"
-							value={field.input}
-						/>
-						<For each={field.errors}>
-							{(error) => <InputField.Error>{error}</InputField.Error>}
-						</For>
-					</InputField.Root>
-				)}
-			</Field>
-
 			<div {...stylex.attrs(styles.field)}>
 				<CorrectionSubmissionError
 					mutation={props.mutation}
