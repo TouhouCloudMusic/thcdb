@@ -73,6 +73,8 @@ jobs:
       run:
         working-directory: server
     env:
+      CARGO_PROFILE_TEST_OPT_LEVEL: "0"
+      CARGO_PROFILE_TEST_BUILD_OVERRIDE_OPT_LEVEL: "0"
       TEST_DATABASE_URL: postgres://testuser:testpass@127.0.0.1:55432/testdb
       TEST_REDIS_URL: redis://127.0.0.1:56379
       TEST_DB_PORT: 55432
