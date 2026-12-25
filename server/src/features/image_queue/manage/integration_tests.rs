@@ -20,6 +20,17 @@ use crate::infra::integration_test::fixture::{
 };
 use crate::infra::integration_test::test_connection;
 
+async fn revoke_moderation(
+    conn: &impl ConnectionTrait,
+    user_id: i32,
+) -> Result<()> {
+    // Concurrent tests may already have selected this user for review notifications.
+    user_role::Entity::delete_by_id((user_id, UserRoleEnum::Moderator.into()))
+        .exec(conn)
+        .await?;
+    Ok(())
+}
+
 async fn insert_pending_queue(
     conn: &impl ConnectionTrait,
     user_id: i32,
@@ -107,11 +118,7 @@ async fn rejecting_pending_queue_preserves_image_reference() -> Result<()> {
         .await?;
     image::Entity::delete_by_id(image.id).exec(&conn).await?;
     artist::Entity::delete_by_id(artist.id).exec(&conn).await?;
-    user_role::Entity::delete_many()
-        .filter(user_role::Column::UserId.eq(user.id))
-        .exec(&conn)
-        .await?;
-    user::Entity::delete_by_id(user.id).exec(&conn).await?;
+    revoke_moderation(&conn, user.id).await?;
     Ok(())
 }
 
@@ -195,11 +202,7 @@ async fn approving_a_queue_entry_publishes_the_image() -> Result<()> {
         .await?;
     image::Entity::delete_by_id(image.id).exec(&conn).await?;
     artist::Entity::delete_by_id(artist.id).exec(&conn).await?;
-    user_role::Entity::delete_many()
-        .filter(user_role::Column::UserId.eq(user.id))
-        .exec(&conn)
-        .await?;
-    user::Entity::delete_by_id(user.id).exec(&conn).await?;
+    revoke_moderation(&conn, user.id).await?;
     Ok(())
 }
 
