@@ -1,4 +1,6 @@
-use std::task::{Context, Poll};
+use std::future::poll_fn;
+use std::pin::pin;
+use std::task::{Context, Poll, ready};
 use std::time::Instant;
 
 use apalis::prelude::{Context as WorkerContext, Worker};
@@ -100,12 +102,21 @@ where
             let _parent = span.set_local_parent();
             self.inner.call(request)
         };
-        future
-            .inspect(|result| {
-                record_outcome(result);
+        async move {
+            let mut future = pin!(future);
+            // fastrace 0.7.17's in_span closes the root span before the local
+            // guard submits the final poll's properties. Keep the root alive
+            // until the guard drops so the collector receives the outcome.
+            // https://github.com/fast/fastrace/pull/176
+            poll_fn(|cx| {
+                let _parent = span.set_local_parent();
+                let result = ready!(future.as_mut().poll(cx));
+                record_outcome(&result);
+                Poll::Ready(result)
             })
-            .in_span(span)
-            .boxed()
+            .await
+        }
+        .boxed()
     }
 }
 
