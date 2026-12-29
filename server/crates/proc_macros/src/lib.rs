@@ -19,14 +19,22 @@ mod merged_fields;
 mod observe;
 mod utils;
 
-/// Observes a database operation named by one string literal.
+/// Traces a database operation and attaches its name to database errors.
 ///
-/// Supports async functions and synchronous functions whose body is a single
-/// async block or a direct call returning a future. Synchronous functions
-/// construct the observed future immediately, before it is polled.
+/// Place `#[infra_db::observe("tag.find_by_id")]` on an async function to
+/// run its body through `::infra_db::observe`. The body must produce a
+/// `Result<T, DatabaseFailure>`.
 ///
-/// `crate = some::module` selects the runtime crate path, defaulting to `::infra_db`.
-/// Use `crate = crate` when invoking the macro inside that crate.
+/// A synchronous function's body must be a single direct function call
+/// such as `load_tag(id)`. Method calls such as `repo.load_tag(id)` are
+/// unsupported. The call runs immediately, before the returned future is
+/// polled. Errors from that future must convert into `DatabaseFailure`.
+///
+/// In both forms, the error type exposed to callers must implement
+/// `From<DatabaseError>`.
+///
+/// Use `crate = path` to select the module that provides `observe`. Inside
+/// `infra_db`, write `#[crate::observe("tag.find_by_id", crate = crate)]`.
 #[proc_macro_attribute]
 pub fn observe(args: TokenStream, input: TokenStream) -> TokenStream {
     let args = parse_macro_input!(args as observe::Args);
