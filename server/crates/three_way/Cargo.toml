@@ -1,0 +1,16 @@
+[package]
+edition = "2024"
+name    = "thcdb-three-way"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "three_way"
+path = "src/lib.rs"
+
+[dev-dependencies]
+hegel.workspace     = true
+itertools.workspace = true
