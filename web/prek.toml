@@ -20,7 +20,7 @@ types_or = [
     "tsx",
     "yaml",
 ]
-stages = [ "pre-commit", "pre-push" ]
+stages = [ "pre-push" ]
 
 [[repos.hooks]]
 id             = "web-check"
@@ -29,4 +29,4 @@ entry          = "just check"
 language       = "system"
 pass_filenames = true
 types_or       = [ "javascript", "jsx", "ts", "tsx" ]
-stages         = [ "pre-commit", "pre-push" ]
+stages         = [ "pre-push" ]
