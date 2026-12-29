@@ -2,12 +2,12 @@ use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
-use domain::date::{DatePrecision, DateWithPrecision};
+use domain::date::{DatePrecision, DateRange, DateWithPrecision};
 use domain::location::Location;
 use entity::{event, event_alternative_name, event_link};
-use infra_db::error::{
-    DatabaseError, DatabaseFailure, DatabaseResultExt, MutationError,
-};
+use event_core::EventDates;
+pub use event_core::Snapshot;
+use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
 use infra_db::{AlternativeNameRow, DatabaseTransaction, OrderedRowChanges};
 use infra_error::BoxedError;
 use libfp::EmptyExt;
@@ -17,121 +17,80 @@ use sea_orm::{
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Statement,
 };
 use sea_query::LockType;
-use serde::{Deserialize, Serialize};
 
 use crate::mutation::{NewEvent, apply_links};
 
-#[derive(Serialize, Deserialize)]
-pub struct Snapshot {
-    name: String,
-    description: String,
-    short_description: String,
-    start_date: Option<DateWithPrecision>,
-    end_date: Option<DateWithPrecision>,
-    location: Option<Location>,
-    alternative_names: Vec<String>,
-    links: Vec<String>,
-}
+#[infra_db::observe("event.correction.snapshot")]
+pub async fn load(
+    db: &impl ConnectionTrait,
+    id: i32,
+) -> Result<Option<Snapshot>, DatabaseError> {
+    let Some(event) = event::Entity::find_by_id(id).one(db).await? else {
+        return Ok(None);
+    };
 
-impl Snapshot {
-    #[infra_db::observe("event.correction.snapshot")]
-    pub async fn load(
-        db: &impl ConnectionTrait,
-        id: i32,
-    ) -> Result<Option<Self>, DatabaseError> {
-        let Some(event) = event::Entity::find_by_id(id).one(db).await? else {
-            return Ok(None);
-        };
+    let alternative_names = load_alternative_names(db, id).await?;
 
-        let alternative_names = load_alternative_names(db, id).await?;
+    let links = event_link::Entity::find()
+        .filter(event_link::Column::EventId.eq(id))
+        .order_by_asc(event_link::Column::Position)
+        .all(db)
+        .await?;
 
-        let links = event_link::Entity::find()
-            .filter(event_link::Column::EventId.eq(id))
-            .order_by_asc(event_link::Column::Position)
-            .all(db)
-            .await?;
+    warn_invalid_ident("event", id, "name", &event.name);
+    let alternative_names = alternative_names
+        .into_iter()
+        .map(|AlternativeNameRow { name, .. }| {
+            warn_invalid_ident("event", id, "alternative_names", &name);
+            name
+        })
+        .collect();
 
-        Ok(Some(Self::from_storage(event, alternative_names, links)))
+    let location = Location::new_unchecked(
+        event.location_country,
+        event.location_province,
+        event.location_city,
+    );
+
+    let links = links
+        .into_iter()
+        .enumerate()
+        .map(|(index, link)| {
+            warn_invalid_link("event", id, index, &link.url);
+            link.url
+        })
+        .collect();
+
+    let dates = DateRange {
+        start: DateWithPrecision::from_option(
+            event.start_date,
+            event.start_date_precision,
+        ),
+        end: DateWithPrecision::from_option(
+            event.end_date,
+            event.end_date_precision,
+        ),
     }
+    .into_option()
+    .map(EventDates::try_from)
+    .transpose()
+    .map_err(|error| {
+        DatabaseFailure::internal(format!(
+            "invalid dates for event #{id}: {error}"
+        ))
+    })?;
 
-    fn from_storage(
-        event: event::Model,
-        alternative_names: Vec<AlternativeNameRow>,
-        links: Vec<event_link::Model>,
-    ) -> Self {
-        let id = event.id;
-        warn_invalid_ident("event", id, "name", &event.name);
-        let alternative_names = alternative_names
-            .into_iter()
-            .map(|AlternativeNameRow { name, .. }| {
-                warn_invalid_ident("event", id, "alternative_names", &name);
-                name
-            })
-            .collect();
-
-        let location = Location::new_unchecked(
-            event.location_country,
-            event.location_province,
-            event.location_city,
-        )
-        .into_option();
-
-        let links = links
-            .into_iter()
-            .enumerate()
-            .map(|(index, link)| {
-                warn_invalid_link("event", id, index, &link.url);
-                link.url
-            })
-            .collect();
-
-        Self {
-            name: event.name,
-            description: event.description,
-            short_description: event.short_description,
-            start_date: DateWithPrecision::from_option(
-                event.start_date,
-                event.start_date_precision,
-            ),
-            end_date: DateWithPrecision::from_option(
-                event.end_date,
-                event.end_date_precision,
-            ),
-            location,
-            alternative_names,
-            links,
-        }
-    }
-}
-
-impl From<NewEvent> for Snapshot {
-    fn from(
-        NewEvent {
-            name,
-            short_description,
-            description,
-            location,
-            start_date,
-            end_date,
-            alternative_names,
-            links,
-        }: NewEvent,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            description: description.unwrap_or_default(),
-            short_description: short_description.unwrap_or_default(),
-            start_date,
-            end_date,
-            location: location.and_then(Location::into_option),
-            alternative_names: alternative_names
-                .unwrap_or_default()
-                .into_iter()
-                .map(String::from)
-                .collect(),
-            links: links.unwrap_or_default().into(),
-        }
-    }
+    Ok(Some(
+        Snapshot::builder()
+            .name(event.name)
+            .description(event.description)
+            .short_description(event.short_description)
+            .dates(dates)
+            .location(location)
+            .alternative_names(alternative_names)
+            .links(links)
+            .build(),
+    ))
 }
 
 async fn load_alternative_names(
@@ -153,7 +112,7 @@ pub async fn proposal(
     db: &impl ConnectionTrait,
     id: i32,
     input: NewEvent,
-) -> Result<Option<Snapshot>, MutationError> {
+) -> Result<Option<Snapshot>, DatabaseError> {
     if !event::Entity::find_by_id(id)
         .exists(db)
         .await
@@ -162,8 +121,7 @@ pub async fn proposal(
         return Ok(None);
     }
 
-    input.validate()?;
-    Ok(Some(input.into()))
+    Ok(Some(Snapshot::from(input)))
 }
 
 #[infra_db::observe("event.correction.lock")]
@@ -234,29 +192,27 @@ async fn write_changes(
         id: Unchanged(id),
         ..Default::default()
     };
-    if baseline.name != proposed.name {
-        event.name = Set(proposed.name);
+    if baseline.name() != proposed.name() {
+        event.name = Set(proposed.name().to_owned());
     }
-    if baseline.short_description != proposed.short_description {
-        event.short_description = Set(proposed.short_description);
+    if baseline.short_description() != proposed.short_description() {
+        event.short_description = Set(proposed.short_description().to_owned());
     }
-    if baseline.description != proposed.description {
-        event.description = Set(proposed.description);
+    if baseline.description() != proposed.description() {
+        event.description = Set(proposed.description().to_owned());
     }
-    if baseline.start_date != proposed.start_date {
-        event.start_date = Set(proposed.start_date.map(|date| date.value));
-        event.start_date_precision = Set(proposed
-            .start_date
-            .map_or(DatePrecision::Day, |date| date.precision));
+    if baseline.dates() != proposed.dates() {
+        let start = proposed.dates().map(|dates| dates.start());
+        let end = proposed.dates().and_then(|dates| dates.end());
+        event.start_date = Set(start.map(|date| date.value));
+        event.start_date_precision =
+            Set(start.map_or(DatePrecision::Day, |date| date.precision));
+        event.end_date = Set(end.map(|date| date.value));
+        event.end_date_precision =
+            Set(end.map_or(DatePrecision::Day, |date| date.precision));
     }
-    if baseline.end_date != proposed.end_date {
-        event.end_date = Set(proposed.end_date.map(|date| date.value));
-        event.end_date_precision = Set(proposed
-            .end_date
-            .map_or(DatePrecision::Day, |date| date.precision));
-    }
-    if baseline.location != proposed.location {
-        let location = proposed.location.unwrap_or_default();
+    if baseline.location() != proposed.location() {
+        let location = proposed.location().clone();
         event.location_country = Set(location.country.map(Into::into));
         event.location_province = Set(location.province.map(Into::into));
         event.location_city = Set(location.city.map(Into::into));
@@ -265,11 +221,11 @@ async fn write_changes(
         event.update(tx).await?;
     }
 
-    if baseline.alternative_names != proposed.alternative_names {
-        apply_alternative_names(tx, id, &proposed.alternative_names).await?;
+    if baseline.alternative_names() != proposed.alternative_names() {
+        apply_alternative_names(tx, id, proposed.alternative_names()).await?;
     }
 
-    apply_links(tx, id, &baseline.links, &proposed.links).await?;
+    apply_links(tx, id, baseline.links(), proposed.links()).await?;
     Ok(())
 }
 
@@ -291,7 +247,7 @@ pub async fn apply(
             return Ok(ApplyOutcome::NotFound);
         }
 
-        let Some(current) = Snapshot::load(tx, id).await? else {
+        let Some(current) = load(tx, id).await? else {
             return Ok(ApplyOutcome::NotFound);
         };
         if !matches_baseline(current, &baseline_snapshot)? {

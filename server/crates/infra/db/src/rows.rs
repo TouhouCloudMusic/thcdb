@@ -1,69 +1,47 @@
 use std::collections::{BTreeMap, VecDeque};
 
+use list_diff::ListDiff;
+
 use crate::error::DatabaseFailure;
 
 #[cfg(test)]
 mod tests;
 
-pub struct ListEdit {
-    /// `None` for a new item.
-    pub old_index: Option<usize>,
-    pub new_index: usize,
+/// `removed` is a separate list of values to delete.
+/// `values` contains only inserted or moved values. Each `positions[i]`
+/// gives the final position of `values[i]`.
+pub struct PositionColumns<T> {
+    pub removed: Vec<T>,
+    pub values: Vec<T>,
+    pub positions: Vec<i32>,
 }
 
-pub struct ListDiff<'a, T> {
-    pub removed: Vec<&'a T>,
-    pub changed: Vec<ListEdit>,
-}
-
-impl<'a, T> ListDiff<'a, T> {
-    /// Constructs a diff between `before` and `after` using the keys
-    /// extracted by the given closure.
-    ///
-    /// Equal keys identify the same item across lists. Keys must be unique
-    /// within each list. The diff lists new, moved, and edited items in
-    /// the order they appear in `after`.
-    pub fn by_key<K: Ord>(
-        before: &'a [T],
-        after: &'a [T],
-        key: impl Fn(&'a T) -> K,
-    ) -> Self
-    where
-        T: PartialEq,
-    {
-        if before == after {
-            return Self {
-                removed: Vec::new(),
-                changed: Vec::new(),
-            };
+impl<T: Ord + Clone> PositionColumns<T> {
+    /// Each value must be unique within each list. Returns `None` when
+    /// both membership and order are unchanged.
+    pub fn between(
+        before: &[T],
+        after: &[T],
+    ) -> Result<Option<Self>, DatabaseFailure> {
+        let changes = ListDiff::by_value(before, after);
+        if changes.is_empty() {
+            return Ok(None);
         }
 
-        let mut previous: BTreeMap<_, _> = before
-            .iter()
-            .enumerate()
-            .map(|(index, item)| (key(item), index))
-            .collect();
-
-        let mut changed = Vec::new();
-
-        for (new_index, item) in after.iter().enumerate() {
-            let old_index = previous.remove(&key(item));
-            if old_index == Some(new_index) && &before[new_index] == item {
-                continue;
-            }
-            changed.push(ListEdit {
-                old_index,
-                new_index,
-            });
+        let removed = changes.removed().cloned().collect();
+        let upserts = changes.changed();
+        let mut values = Vec::with_capacity(upserts.len());
+        let mut positions = Vec::with_capacity(upserts.len());
+        for item in upserts {
+            values.push(item.value.clone());
+            positions.push(i32::try_from(item.position)?);
         }
 
-        Self {
-            removed: previous
-                .into_values()
-                .map(|index| &before[index])
-                .collect(),
-            changed,
-        }
+        Ok(Some(Self {
+            removed,
+            values,
+            positions,
+        }))
     }
 }
 

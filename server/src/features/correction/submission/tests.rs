@@ -1,10 +1,13 @@
 use anyhow::Result;
+use catalog_model::input::Edit;
 use correction_core::catalog::Snapshot;
 use entity::enums::EntityType;
 use serde_json::{Value, from_value as decode, json, to_value as encode};
 
 use super::SubmissionError;
-use super::proposal::validate_baseline;
+use super::proposal::validate_baseline_round_trip;
+use crate::features::release::ReleaseInput;
+use crate::features::tag::TagInput;
 
 fn edit_data(
     entity_type: EntityType,
@@ -22,11 +25,11 @@ fn event_baselines_preserve_alternative_name_order_and_blank_values()
         let input: event_repo::mutation::NewEvent = decode(json!({
             "name": "Event", "alternative_names": ["Beta", "Alpha", "Beta"]
         }))?;
-        encode(event_repo::correction::Snapshot::from(input))?
+        encode(event_core::Snapshot::from(input))?
     };
     assert_eq!(basis["alternative_names"], json!(["Beta", "Alpha", "Beta"]));
     basis["alternative_names"][0] = json!("  ");
-    validate_baseline::<event_repo::correction::Snapshot>(&basis)?;
+    validate_baseline_round_trip::<event_core::Snapshot>(&basis)?;
     assert_eq!(edit_data(EntityType::Event, 1, basis.clone())?, basis);
     Ok(())
 }
@@ -37,12 +40,30 @@ fn only_new_label_input_normalizes_links() -> Result<()> {
         let input: label_repo::mutation::NewLabel = decode(json!({
             "name": "Label", "links": ["HTTPS://EXAMPLE.COM:443"]
         }))?;
-        encode(label_repo::correction::Snapshot::from(input))?
+        encode(label_core::Snapshot::try_from(input)?)?
     };
     assert_eq!(basis["links"], json!(["https://example.com/"]));
     basis["links"][0] = json!("HTTPS://EXAMPLE.COM:443");
-    validate_baseline::<label_repo::correction::Snapshot>(&basis)?;
+    validate_baseline_round_trip::<label_core::Snapshot>(&basis)?;
     assert_eq!(edit_data(EntityType::Label, 1, basis.clone())?, basis);
+    Ok(())
+}
+
+#[test]
+fn label_baselines_require_null_for_an_empty_date_range() -> Result<()> {
+    let canonical = json!({
+        "name": "Label", "dates": null, "founders": [],
+        "localized_names": [], "links": []
+    });
+    validate_baseline_round_trip::<label_core::Snapshot>(&canonical)?;
+
+    let mut basis = canonical.clone();
+    basis["dates"] = json!({"start": null, "end": null});
+    assert!(matches!(
+        validate_baseline_round_trip::<label_core::Snapshot>(&basis),
+        Err(SubmissionError::Validation(_))
+    ));
+    assert_eq!(edit_data(EntityType::Label, 1, basis)?, canonical);
     Ok(())
 }
 
@@ -67,86 +88,59 @@ fn resubmitting_a_song_preserves_localized_titles_and_relation_directions()
             {"source_id": 1, "derived_id": 2, "relation_type": "Cover", "description": "outgoing"}
         ]
     });
-    let input = decode::<song_repo::mutation::NewSong>(edit_data(
+    let input = decode::<song_core::SongForm>(edit_data(
         EntityType::Song,
         1,
         snapshot.clone(),
     )?)?;
-    input.validate(Some(1))?;
-    assert_eq!(
-        encode(song_repo::correction::Snapshot::new(1, input))?,
-        snapshot
-    );
-    Ok(())
-}
-
-#[test]
-fn song_baseline_relations_must_include_the_target_exactly_once() -> Result<()>
-{
-    let mut basis = json!({
-        "title": "Song", "artists": [], "credits": [], "languages": [],
-        "localized_titles": [], "links": [],
-        "relations": [
-            {"source_id": 2, "derived_id": 1, "relation_type": "Cover", "description": ""},
-            {"source_id": 1, "derived_id": 3, "relation_type": "Remix", "description": ""}
-        ]
-    });
-    let snapshot = decode::<song_repo::correction::Snapshot>(basis.clone())?;
-    assert!(snapshot.relations_match_song(1));
-
-    for (source, derived) in [(2, 3), (1, 1)] {
-        basis["relations"][1]["source_id"] = json!(source);
-        basis["relations"][1]["derived_id"] = json!(derived);
-        let snapshot =
-            decode::<song_repo::correction::Snapshot>(basis.clone())?;
-        assert!(!snapshot.relations_match_song(1));
-    }
+    let draft: song_core::SongDraft = Edit { id: 1, input }.try_into()?;
+    assert_eq!(encode(song_core::Snapshot::from(draft))?, snapshot);
     Ok(())
 }
 
 #[test]
 fn resubmitting_a_release_keeps_catalog_numbers_events_and_track_credits()
 -> Result<()> {
-    let snapshot = {
-        let input: release_repo::mutation::NewRelease = decode(json!({
-            "title": "Release", "release_type": "Album", "artists": [{"artist_id": 4}],
-            "catalog_nums": [{"catalog_number": "A01", "label_id": 5}],
-            "events": [6, 3], "localized_titles": [{"language_id": 7, "title": "Title"}],
-            "links": ["https://EXAMPLE.COM:8443", "https://a.example.com/", "https://example.com:8443/"],
-            "discs": [{"id": 4}], "tracks": [
-                {"id": 12, "song_id": 8, "disc_index": 0, "artists": [
-                    {"artist_id": 7, "credit_name": "Guest", "join_phrase": " & "},
-                    {"artist_id": 4}
-                ]},
-                {"id": 10, "song_id": 9, "disc_index": 0, "artists": []},
-                {"id": 11, "song_id": 10, "disc_index": 0, "artists": []}
-            ],
-            "credits": [{"artist_id": 4, "role_id": 9, "on": [2, 0, 2]}]
-        }))?;
-        release_repo::correction::Snapshot::from(input)
-    };
-    let mut basis = encode(&snapshot)?;
-    assert_eq!(
-        basis["links"],
-        json!(["https://example.com:8443/", "https://a.example.com/"])
-    );
-    assert_eq!(
-        basis["tracks"][0]["artists"],
-        json!([
-            {"artist_id": 7, "credit_name": "Guest", "join_phrase": " & "},
-            {"artist_id": 4, "credit_name": null, "join_phrase": null}
-        ])
-    );
-    validate_baseline::<release_repo::correction::Snapshot>(&basis)?;
-    assert_eq!(basis["credits"][0]["on"], json!([0, 2]));
-    assert_eq!(basis["release_events"], json!([6, 3]));
-    let data: release_repo::mutation::NewRelease =
-        decode(edit_data(EntityType::Release, 1, basis.clone())?)?;
-    assert_eq!(release_repo::correction::Snapshot::from(data), snapshot);
+    let mut basis = json!({
+        "title": "Release", "release_type": "Album", "release_date": null,
+        "recording_period": {
+            "start": null, "end": {"value": "2026-01-01", "precision": "Year"}
+        },
+        "artists": [{"artist_id": 4, "credit_name": null, "join_phrase": null}],
+        "catalog_numbers": [{"catalog_number": "A01", "label_id": 5}],
+        "release_events": [6, 3], "localized_titles": [{"language_id": 7, "title": "Title"}],
+        "links": ["https://example.com:8443/", "https://a.example.com/"],
+        "discs": [{"id": 4, "name": null}],
+        "tracks": [
+            {"id": 12, "song_id": 8, "disc_index": 0, "track_number": null,
+             "duration": null, "display_title": null, "artists": [
+                {"artist_id": 7, "credit_name": "Guest", "join_phrase": " & "},
+                {"artist_id": 4, "credit_name": null, "join_phrase": null}
+            ]},
+            {"id": 10, "song_id": 9, "disc_index": 0, "track_number": null,
+             "duration": null, "display_title": null, "artists": []},
+            {"id": 11, "song_id": 10, "disc_index": 0, "track_number": null,
+             "duration": null, "display_title": null, "artists": []}
+        ],
+        "credits": [{"artist_id": 4, "role_id": 9, "on": [0, 2]}]
+    });
+    let snapshot =
+        validate_baseline_round_trip::<release_core::Snapshot>(&basis)?;
+    let mut data = edit_data(EntityType::Release, 1, basis.clone())?;
+    assert_eq!(data, basis);
+    data["links"] = json!([
+        "https://EXAMPLE.COM:8443",
+        "https://a.example.com/",
+        "https://example.com:8443/"
+    ]);
+    data["credits"][0]["on"] = json!([2, 0, 2]);
+    let input = decode::<ReleaseInput>(data)?;
+    let proposed = snapshot.from_draft(input.try_into()?)?;
+    assert_eq!(encode(proposed)?, basis);
 
     basis["tracks"][0]["artists"][1] = json!({"artist_id": 4});
     assert!(matches!(
-        validate_baseline::<release_repo::correction::Snapshot>(&basis),
+        validate_baseline_round_trip::<release_core::Snapshot>(&basis),
         Err(SubmissionError::Validation(_))
     ));
     Ok(())
@@ -163,10 +157,10 @@ fn tag_baselines_reject_duplicate_targets_even_if_the_relation_types_differ()
             {"related_tag_id": 11, "type": "Derive"}
         ]
     });
-    validate_baseline::<tag_repo::correction::Snapshot>(&basis)?;
+    validate_baseline_round_trip::<tag_core::Snapshot>(&basis)?;
     basis["relations"][1]["related_tag_id"] = json!(2);
     assert!(matches!(
-        validate_baseline::<tag_repo::correction::Snapshot>(&basis),
+        validate_baseline_round_trip::<tag_core::Snapshot>(&basis),
         Err(SubmissionError::Validation(_))
     ));
     Ok(())
@@ -182,11 +176,11 @@ fn resubmitting_a_tag_keeps_alternative_names_and_relations() -> Result<()> {
             {"related_tag_id": 2, "type": "Derive"}
         ]
     });
-    let data: tag_repo::mutation::NewTag =
-        decode(edit_data(EntityType::Tag, 1, snapshot.clone())?)?;
-    assert_eq!(
-        encode(tag_repo::correction::Snapshot::from(data))?,
-        snapshot
-    );
+    let initial = edit_data(EntityType::Tag, 1, snapshot.clone())?;
+    assert_eq!(initial, snapshot);
+    let input: tag_repo::mutation::NewTag =
+        decode::<TagInput>(initial)?.try_into()?;
+    let proposed: tag_core::Snapshot = Edit { id: 1, input }.try_into()?;
+    assert_eq!(encode(proposed)?, snapshot);
     Ok(())
 }

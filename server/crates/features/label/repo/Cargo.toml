@@ -12,6 +12,7 @@ name = "label_repo"
 path = "src/lib.rs"
 
 [dependencies]
+label_core.workspace    = true
 catalog_model.workspace = true
 artist_repo.workspace   = true
 chrono.workspace        = true

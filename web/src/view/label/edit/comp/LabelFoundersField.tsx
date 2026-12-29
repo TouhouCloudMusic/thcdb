@@ -11,12 +11,13 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import type { Artist } from "@thc/api"
-import { Cross1Icon, PlusIcon } from "@thc/icons/radix"
+import { Cross1Icon, Pencil1Icon, PlusIcon } from "@thc/icons/radix"
 import { For } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { FieldArrayFallback } from "~/component/form"
+import { ReferenceValue } from "~/component/form/ReferenceValue"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { ArtistSearchDialog } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
@@ -72,7 +73,12 @@ type Props = {
 	styles?: StyleXStyles
 }
 
-function FounderRow(props: { index: number; count: number }) {
+function FounderRow(props: {
+	index: number
+	count: number
+	filter: (artist: Artist) => boolean
+}) {
+	const { t } = useLingui()
 	const { formStore } = useLabelForm()
 
 	const field = useField(formStore, () => ({
@@ -87,12 +93,31 @@ function FounderRow(props: { index: number; count: number }) {
 
 	return (
 		<li {...stylex.attrs(rowStyles.founder)}>
-			<div {...stylex.attrs(rowStyles.founderDetails)}>
-				<span {...stylex.attrs(rowStyles.founderName)}>
-					{field.input?.name}
-				</span>
-				<span {...stylex.attrs(rowStyles.founderId)}>#{field.input?.id}</span>
-			</div>
+			<ReferenceValue
+				group="artists"
+				value={field.input}
+				invalidAction={
+					<ArtistSearchDialog
+						onSelect={field.onInput}
+						filter={props.filter}
+						icon={
+							<Pencil1Icon
+								aria-label={t`Search Artist`}
+								{...stylex.attrs(styles.icon)}
+							/>
+						}
+					/>
+				}
+			>
+				{(artist) => (
+					<div {...stylex.attrs(rowStyles.founderDetails)}>
+						<span {...stylex.attrs(rowStyles.founderName)}>
+							{artist().name}
+						</span>
+						<span {...stylex.attrs(rowStyles.founderId)}>#{artist().id}</span>
+					</div>
+				)}
+			</ReferenceValue>
 			<ReorderButtons
 				index={props.index}
 				count={props.count}
@@ -101,6 +126,7 @@ function FounderRow(props: { index: number; count: number }) {
 				}
 			/>
 			<Button
+				aria-label={t`Remove`}
 				onClick={removeFounder}
 				appearance="ghost"
 				tone="gray"
@@ -155,6 +181,7 @@ export function LabelFoundersField(props: Props) {
 				>
 					{(_, index) => (
 						<FounderRow
+							filter={isAvailableArtist}
 							index={index()}
 							count={founderArray.items.length}
 						/>

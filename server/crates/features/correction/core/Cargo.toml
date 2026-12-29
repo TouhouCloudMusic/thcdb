@@ -12,24 +12,33 @@ name = "correction_core"
 path = "src/lib.rs"
 
 [dependencies]
+catalog_model.workspace    = true
+artist_core.workspace      = true
 artist_repo.workspace      = true
 auth_core.workspace        = true
 chrono.workspace           = true
+credit_role_core.workspace = true
 credit_role_repo.workspace = true
 derive_more.workspace      = true
 domain.workspace           = true
 entity.workspace           = true
+event_core.workspace       = true
 event_repo.workspace       = true
 fastrace.workspace         = true
 infra_db.workspace         = true
 infra_error.workspace      = true
+label_core.workspace       = true
 label_repo.workspace       = true
 log                        = { workspace = true, features = [ "kv" ] }
+release_core.workspace     = true
 release_repo.workspace     = true
 sea-orm.workspace          = true
 serde.workspace            = true
 serde_json.workspace       = true
+song_lyrics_core.workspace = true
 song_lyrics_repo.workspace = true
+song_core.workspace        = true
 song_repo.workspace        = true
+tag_core.workspace         = true
 tag_repo.workspace         = true
 utoipa.workspace           = true

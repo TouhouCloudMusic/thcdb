@@ -1,4 +1,5 @@
 use artist_repo::correction::InvalidMembershipReference;
+use correction_core::catalog::InvalidReference;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -21,6 +22,9 @@ pub struct CorrectionParticipant {
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "kind")]
 pub enum ReviewIssue {
+    InvalidReference {
+        reference: InvalidReference,
+    },
     InvalidMembershipReference {
         reference: InvalidMembershipReference,
     },

@@ -43,13 +43,13 @@ type Context = {
 
 const Context = createContext<Context>()
 
-type RootProps = PolymorphicProps<
-	"div" | "li",
-	TextFieldRootProps<"div" | "li">
-> & { styles?: StyleXStyles }
+type RootProps = SafeOmit<
+	PolymorphicProps<"div" | "li", TextFieldRootProps<"div" | "li">>,
+	"validationState"
+> & { styles?: StyleXStyles; invalid?: boolean }
 
 export function Root(props: RootProps) {
-	const [local, others] = splitProps(props, ["styles"])
+	const [local, others] = splitProps(props, ["styles", "invalid"])
 
 	const [contextStore, setContextStore] = createStore<ContextStore>({
 		valid: true,
@@ -84,8 +84,10 @@ export function Root(props: RootProps) {
 	return (
 		<Context.Provider value={contextValue}>
 			<K_TextField.Root<"div" | "li">
-				validationState={contextStore.valid ? "valid" : "invalid"}
 				{...others}
+				validationState={
+					(local.invalid ?? !contextStore.valid) ? "invalid" : "valid"
+				}
 				{...stylex.attrs(styles.root, local.styles)}
 			/>
 		</Context.Provider>

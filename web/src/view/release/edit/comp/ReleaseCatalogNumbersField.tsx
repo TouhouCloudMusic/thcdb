@@ -3,11 +3,12 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import { Cross1Icon, Pencil1Icon, PlusIcon } from "@thc/icons/radix"
-import { For, Show } from "solid-js"
+import { For } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { InputField } from "~/component/atomic/form/Input"
 import { FieldArrayFallback } from "~/component/form"
+import { ReferenceValue } from "~/component/form/ReferenceValue"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { LabelSearchDialog } from "~/component/form/SearchDialog"
 import { formStyles } from "~/style/primitives"
@@ -69,19 +70,19 @@ function CatalogNumberRow(props: {
 	const catalogNumber = useField(
 		() => props.of,
 		() => ({
-			path: ["data", "catalog_nums", props.index, "catalog_number"],
+			path: ["data", "catalog_numbers", props.index, "catalog_number"],
 		}),
 	)
 
 	const label = useField(
 		() => props.of,
 		() => ({
-			path: ["data", "catalog_nums", props.index, "label"],
+			path: ["data", "catalog_numbers", props.index, "label"],
 		}),
 	)
 	const removeCatalogNumber = () =>
 		remove(props.of, {
-			path: ["data", "catalog_nums"],
+			path: ["data", "catalog_numbers"],
 			at: props.index,
 		})
 
@@ -95,23 +96,35 @@ function CatalogNumberRow(props: {
 				/>
 				<InputField.Error>{catalogNumber.errors?.[0]}</InputField.Error>
 			</InputField.Root>
-			<Show
-				when={label.input}
-				fallback={
+			<ReferenceValue
+				group="labels"
+				value={label.input}
+				empty={
 					<span
 						{...stylex.attrs(rowStyles.placeholder)}
 					>{t`No label selected`}</span>
 				}
+				invalidAction={
+					<Button
+						appearance="ghost"
+						tone="gray"
+						size="sm"
+						onClick={() => label.onInput(undefined)}
+					>
+						{t`Clear label`}
+					</Button>
+				}
 			>
-				<span {...stylex.attrs(entityInfoStyles.name)}>
-					{label.input?.name}
-				</span>
-			</Show>
+				{(value) => (
+					<span {...stylex.attrs(entityInfoStyles.name)}>{value().name}</span>
+				)}
+			</ReferenceValue>
 			<LabelSearchDialog
 				onSelect={label.onInput}
 				icon={<Pencil1Icon />}
 			/>
 			<Button
+				aria-label={t`Remove catalog number`}
 				onClick={removeCatalogNumber}
 				appearance="ghost"
 				tone="gray"
@@ -126,7 +139,7 @@ function CatalogNumberRow(props: {
 				index={props.index}
 				count={props.count}
 				onMove={(from, to) =>
-					move(props.of, { path: ["data", "catalog_nums"], from, to })
+					move(props.of, { path: ["data", "catalog_numbers"], from, to })
 				}
 			/>
 		</li>
@@ -140,7 +153,7 @@ export function ReleaseCatalogNumbersField(props: {
 	const { t } = useLingui()
 
 	const catalogNumbers = useFieldArray(() => props.of, {
-		path: ["data", "catalog_nums"],
+		path: ["data", "catalog_numbers"],
 	})
 
 	const addCatalogNumber = () => {

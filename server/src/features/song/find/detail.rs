@@ -1,6 +1,3 @@
-#[cfg(all(test, feature = "integration-test"))]
-mod integration_tests;
-
 use std::collections::HashMap;
 
 use artist_repo::model::{CreditedArtist, SimpleArtist};
@@ -13,7 +10,7 @@ use infra_error::{BoxedError, ResultExt};
 use rating_core::{RatingTarget, RatingTargetKind};
 use sea_orm::{EntityTrait, Select};
 use song_lyrics_repo::SongLyrics;
-use song_repo::correction::Snapshot;
+use song_repo::correction::{EditData, Snapshot};
 use song_repo::read::{
     load_artist_credit_references, load_detail_rows, load_languages,
     load_snapshot_relations, load_song_relations, select_by_keyword,
@@ -23,8 +20,11 @@ use super::references::LanguageReferences;
 use crate::features::correction;
 use crate::features::song::model::{Song, SongDetail};
 use crate::infra::database::error::{
-    BrokenEntityReference, DatabaseError, DatabaseResultExt,
+    BrokenEntityReference, DatabaseError, DatabaseFailure, DatabaseResultExt,
 };
+
+#[cfg(all(test, feature = "integration-test"))]
+mod integration_tests;
 
 fn build_song_lyrics(
     lyrics: Vec<song_lyrics::Model>,
@@ -140,7 +140,24 @@ async fn find_many_impl(
 #[infra_db::observe("song.load_pending_song_snapshot")]
 async fn load_pending_song_snapshot(
     song: &mut Song,
-    Snapshot {
+    snapshot: Snapshot,
+    db: &DatabaseTransaction,
+) -> Result<(), DatabaseError> {
+    let artist_ids = snapshot.artist_ids();
+    let role_ids = snapshot.role_ids();
+    let language_ids = snapshot.language_ids();
+    let edit = snapshot
+        .into_edit_data(song.id)
+        .map_err(DatabaseFailure::broken_reference)
+        .db_context("resolve pending song relations")?;
+    let credit_references =
+        load_artist_credit_references(artist_ids, role_ids, HashMap::new(), db)
+            .await?;
+
+    let language_references =
+        LanguageReferences(load_languages(language_ids, db).await?);
+
+    let EditData {
         title,
         artists,
         credits,
@@ -148,27 +165,7 @@ async fn load_pending_song_snapshot(
         localized_titles,
         relations,
         links,
-    }: Snapshot,
-    db: &DatabaseTransaction,
-) -> Result<(), DatabaseError> {
-    let artist_ids = artists
-        .iter()
-        .map(|artist| artist.artist_id)
-        .chain(credits.iter().map(|credit| credit.artist_id))
-        .collect();
-    let role_ids = credits.iter().filter_map(|credit| credit.role_id).collect();
-    let credit_references =
-        load_artist_credit_references(artist_ids, role_ids, HashMap::new(), db)
-            .await?;
-
-    let language_ids = languages
-        .iter()
-        .copied()
-        .chain(localized_titles.iter().map(|title| title.language_id))
-        .collect();
-    let language_references =
-        LanguageReferences(load_languages(language_ids, db).await?);
-
+    } = edit;
     let snapshot_artists = artists
         .into_iter()
         .map(|credit| {
@@ -197,12 +194,11 @@ async fn load_pending_song_snapshot(
     let snapshot_localized_titles = localized_titles
         .into_iter()
         .map(|title| {
-            language_references.localized_title(title.language_id, title.title)
+            language_references.localized_title(title.language_id, title.name)
         })
         .collect::<Result<_, BrokenEntityReference>>()
         .db_context("resolve pending song localized titles")?;
-    let snapshot_relations =
-        load_snapshot_relations(song.id, relations, db).await?;
+    let snapshot_relations = load_snapshot_relations(relations, db).await?;
 
     song.title = title;
     song.artists = snapshot_artists;

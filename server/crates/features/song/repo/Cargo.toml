@@ -31,6 +31,5 @@ sorted_vec.workspace    = true
 tokio.workspace         = true
 tracing.workspace       = true
 utoipa.workspace        = true
-
-[dev-dependencies]
-hegel.workspace = true
+song_core.workspace     = true
+list_diff.workspace     = true

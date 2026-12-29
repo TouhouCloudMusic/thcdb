@@ -18,7 +18,7 @@ const styles = stylex.create({
 	},
 })
 
-type DateFieldKey = "start_date" | "end_date"
+type DateFieldKey = "start" | "end"
 
 type DateFieldDescriptor = {
 	key: DateFieldKey
@@ -31,13 +31,13 @@ export function ArtistFormDateFields(props: { styles?: StyleXStyles }) {
 
 	const fields: DateFieldDescriptor[] = [
 		{
-			key: "start_date",
+			key: "start",
 			get label() {
 				return t`Start date`
 			},
 		},
 		{
-			key: "end_date",
+			key: "end",
 			get label() {
 				return t`End date`
 			},
@@ -49,7 +49,7 @@ export function ArtistFormDateFields(props: { styles?: StyleXStyles }) {
 			{(descriptor) => (
 				<Field
 					of={formStore}
-					path={["data", descriptor.key]}
+					path={["data", "dates", descriptor.key]}
 				>
 					{(field) => (
 						<div {...stylex.attrs(props.styles)}>

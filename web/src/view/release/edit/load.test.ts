@@ -4,10 +4,9 @@ import { describe, expect, it } from "vitest"
 import { createMockSongReference } from "~/mock/reference"
 import { createMockRelease } from "~/mock/release"
 import { createEntityEdit } from "~/view/correction/model"
-import { createEditReferences } from "~/view/entity/references"
-import { mockCorrectionEdit } from "~/view/entity/test/editor"
+import { foundReference, mockBaselineEdit } from "~/view/entity/test/editor"
 
-import { prepareReleaseEdit } from "./load"
+import { createReleaseEditor } from "./load"
 import { ReleaseFormSchema } from "./schema"
 
 describe("release form initialization", () => {
@@ -16,9 +15,11 @@ describe("release form initialization", () => {
 		const firstSong = createMockSongReference(1001)
 		const secondSong = createMockSongReference(1002)
 		const release = createMockRelease(1)
-		const candidate = {
+		const baseline = {
 			title: release.title,
 			release_type: release.release_type,
+			release_date: null,
+			recording_period: null,
 			discs: [{ name: "Disc A" }, { name: "Disc B" }],
 			tracks: [
 				{ disc_index: 1, song_id: firstSong.id, artists: [] },
@@ -26,22 +27,18 @@ describe("release form initialization", () => {
 			],
 			localized_titles: [],
 			artists: [],
-			events: [],
-			catalog_nums: [],
+			release_events: [],
+			catalog_numbers: [],
 			credits: [],
 			links: [],
 		}
-		const edit = mockCorrectionEdit(candidate, {
-			songs: [secondSong, firstSong],
+		const edit = mockBaselineEdit(baseline, {
+			songs: [secondSong, firstSong].map(foundReference),
 		})
-		const initialData = prepareReleaseEdit(
-			candidate,
-			createEditReferences(edit.references),
-		)
+		const { data } = createReleaseEditor(release.id, undefined).prepare(edit)
 		const form = createForm({
 			schema: ReleaseFormSchema,
-			initialInput: createEntityEdit(release.id, edit, initialData)
-				.initialInput,
+			initialInput: createEntityEdit(release.id, edit, data).initialInput,
 		})
 
 		expect(getInput(form).data.tracks).toMatchObject([

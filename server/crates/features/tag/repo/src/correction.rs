@@ -1,18 +1,12 @@
-use std::collections::HashSet;
-
 use catalog_model::diagnostics::warn_invalid_ident;
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
-use entity::sea_orm_active_enums::TagType;
 use entity::{tag, tag_alternative_name, tag_relation};
-use infra_db::error::{
-    DatabaseError, DatabaseFailure, DatabaseResultExt, MutationError,
-};
-use infra_db::{
-    AlternativeNameRow, DatabaseTransaction, ListDiff, OrderedRowChanges,
-};
+use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
+use infra_db::{AlternativeNameRow, DatabaseTransaction, OrderedRowChanges};
 use infra_error::BoxedError;
+use list_diff::ListDiff;
 use sea_orm::ActiveValue::{NotSet, Set, Unchanged};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait,
@@ -20,128 +14,54 @@ use sea_orm::{
     Statement,
 };
 use sea_query::{Alias, CommonTableExpression, LockType};
-use serde::{Deserialize, Serialize};
+pub use tag_core::Snapshot;
 
-use crate::mutation::{self, NewTag, NewTagRelation, NewTagRelations};
+use crate::mutation::{NewTagRelation, NewTagRelations};
 
-#[derive(Serialize)]
-pub struct EditData {
-    name: String,
-    r#type: TagType,
-    short_description: String,
-    description: String,
-    alt_names: Vec<String>,
-    relations: NewTagRelations,
-}
+#[infra_db::observe("tag.correction.snapshot")]
+pub async fn load(
+    db: &impl ConnectionTrait,
+    id: i32,
+) -> Result<Option<Snapshot>, DatabaseError> {
+    let Some(tag) = tag::Entity::find_by_id(id).one(db).await? else {
+        return Ok(None);
+    };
 
-impl EditData {
-    pub fn related_tag_ids(&self) -> HashSet<i32> {
-        self.relations
-            .iter()
-            .map(|relation| relation.related_tag_id)
-            .collect()
-    }
-}
+    let alternative_names = load_alternative_names(db, id).await?;
+    let relations = tag_relation::Entity::find()
+        .filter(tag_relation::Column::TagId.eq(id))
+        .order_by_asc(tag_relation::Column::Position)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|row| NewTagRelation {
+            related_tag_id: row.related_tag_id,
+            r#type: row.r#type,
+        })
+        .collect::<Vec<_>>();
+    let relations = NewTagRelations::try_from(relations).expect(
+        "the tag_relation primary key should make related tags unique per tag",
+    );
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Snapshot {
-    name: String,
-    r#type: TagType,
-    short_description: String,
-    description: String,
-    alternative_names: Vec<String>,
-    relations: NewTagRelations,
-}
+    warn_invalid_ident("tag", tag.id, "name", &tag.name);
+    let alternative_names = alternative_names
+        .into_iter()
+        .map(|AlternativeNameRow { name, .. }| {
+            warn_invalid_ident("tag", tag.id, "alternative_names", &name);
+            name
+        })
+        .collect();
 
-impl Snapshot {
-    #[infra_db::observe("tag.correction.snapshot")]
-    pub async fn load(
-        db: &impl ConnectionTrait,
-        id: i32,
-    ) -> Result<Option<Self>, DatabaseError> {
-        let Some(tag) = tag::Entity::find_by_id(id).one(db).await? else {
-            return Ok(None);
-        };
-
-        let alternative_names = load_alternative_names(db, id).await?;
-        let relations = tag_relation::Entity::find()
-            .filter(tag_relation::Column::TagId.eq(id))
-            .order_by_asc(tag_relation::Column::Position)
-            .all(db)
-            .await?
-            .into_iter()
-            .map(|row| NewTagRelation {
-                related_tag_id: row.related_tag_id,
-                r#type: row.r#type,
-            })
-            .collect::<Vec<_>>();
-        let relations = NewTagRelations::try_from(relations).expect(
-            "the tag_relation primary key should make related tags unique per tag",
-        );
-
-        Ok(Some(Self::from_storage(tag, alternative_names, relations)))
-    }
-
-    fn from_storage(
-        tag: tag::Model,
-        alternative_names: Vec<AlternativeNameRow>,
-        relations: NewTagRelations,
-    ) -> Self {
-        warn_invalid_ident("tag", tag.id, "name", &tag.name);
-        let alternative_names = alternative_names
-            .into_iter()
-            .map(|AlternativeNameRow { name, .. }| {
-                warn_invalid_ident("tag", tag.id, "alternative_names", &name);
-                name
-            })
-            .collect();
-
-        Self {
-            name: tag.name,
-            r#type: tag.r#type,
-            short_description: tag.short_description,
-            description: tag.description,
-            alternative_names,
-            relations,
-        }
-    }
-
-    pub fn into_edit_data(self) -> EditData {
-        EditData {
-            name: self.name,
-            r#type: self.r#type,
-            short_description: self.short_description,
-            description: self.description,
-            alt_names: self.alternative_names,
-            relations: self.relations,
-        }
-    }
-}
-
-impl From<NewTag> for Snapshot {
-    fn from(
-        NewTag {
-            name,
-            r#type,
-            short_description,
-            description,
-            alt_names,
-            relations,
-        }: NewTag,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            r#type,
-            short_description: short_description.unwrap_or_default(),
-            description: description.unwrap_or_default(),
-            alternative_names: alt_names
-                .unwrap_or_default()
-                .into_iter()
-                .map(String::from)
-                .collect(),
-            relations: relations.unwrap_or_default(),
-        }
-    }
+    Ok(Some(
+        Snapshot::builder()
+            .name(tag.name)
+            .r#type(tag.r#type)
+            .short_description(tag.short_description)
+            .description(tag.description)
+            .alternative_names(alternative_names)
+            .relations(relations)
+            .build(),
+    ))
 }
 
 async fn load_alternative_names(
@@ -159,22 +79,14 @@ async fn load_alternative_names(
         .await
 }
 
-pub async fn proposal(
+pub async fn target_exists(
     db: &impl ConnectionTrait,
     id: i32,
-    input: NewTag,
-) -> Result<Option<Snapshot>, MutationError> {
-    if !tag::Entity::find_by_id(id)
+) -> Result<bool, DatabaseError> {
+    tag::Entity::find_by_id(id)
         .exists(db)
         .await
-        .db_context("check tag correction target")?
-    {
-        return Ok(None);
-    }
-
-    input.validate(id)?;
-    mutation::validate_references(db, &input).await?;
-    Ok(Some(input.into()))
+        .db_context("check tag correction target")
 }
 
 #[infra_db::observe("tag.correction.lock")]
@@ -237,16 +149,16 @@ async fn apply_relations(
         relation.related_tag_id
     });
     let mut added = Vec::new();
-    for edit in diff.changed {
+    for edit in diff.changed() {
         let NewTagRelation {
             related_tag_id,
             r#type,
-        } = proposed[edit.new_index];
-        let Some(old_index) = edit.old_index else {
+        } = *edit.value;
+        let Some(previous) = edit.previous else {
             added.push(tag_relation::ActiveModel {
                 tag_id: Set(id),
                 related_tag_id: Set(related_tag_id),
-                position: Set(i32::try_from(edit.new_index)?),
+                position: Set(i32::try_from(edit.position)?),
                 r#type: Set(r#type),
             });
             continue;
@@ -258,10 +170,10 @@ async fn apply_relations(
             position: NotSet,
             r#type: NotSet,
         };
-        if old_index != edit.new_index {
-            relation.position = Set(i32::try_from(edit.new_index)?);
+        if previous.position != edit.position {
+            relation.position = Set(i32::try_from(edit.position)?);
         }
-        if baseline[old_index].r#type != r#type {
+        if previous.value.r#type != r#type {
             relation.r#type = Set(r#type);
         }
         relation.update(tx).await?;
@@ -269,11 +181,9 @@ async fn apply_relations(
 
     let no_additions = added.is_empty();
     let mut insert = tag_relation::Entity::insert_many(added);
-    if !diff.removed.is_empty() {
-        let ids = diff
-            .removed
-            .into_iter()
-            .map(|relation| relation.related_tag_id);
+    let removed = diff.removed();
+    if removed.len() > 0 {
+        let ids = removed.map(|relation| relation.related_tag_id);
         let delete = tag_relation::Entity::delete_many()
             .filter(tag_relation::Column::TagId.eq(id))
             .filter(tag_relation::Column::RelatedTagId.is_in(ids));
@@ -305,27 +215,27 @@ async fn write_changes(
         id: Unchanged(id),
         ..Default::default()
     };
-    if baseline.name != proposed.name {
-        tag.name = Set(proposed.name);
+    if baseline.name() != proposed.name() {
+        tag.name = Set(proposed.name().to_owned());
     }
-    if baseline.r#type != proposed.r#type {
-        tag.r#type = Set(proposed.r#type);
+    if baseline.r#type() != proposed.r#type() {
+        tag.r#type = Set(proposed.r#type());
     }
-    if baseline.short_description != proposed.short_description {
-        tag.short_description = Set(proposed.short_description);
+    if baseline.short_description() != proposed.short_description() {
+        tag.short_description = Set(proposed.short_description().to_owned());
     }
-    if baseline.description != proposed.description {
-        tag.description = Set(proposed.description);
+    if baseline.description() != proposed.description() {
+        tag.description = Set(proposed.description().to_owned());
     }
     if tag.is_changed() {
         tag.update(tx).await?;
     }
 
-    if baseline.alternative_names != proposed.alternative_names {
-        apply_alternative_names(tx, id, &proposed.alternative_names).await?;
+    if baseline.alternative_names() != proposed.alternative_names() {
+        apply_alternative_names(tx, id, proposed.alternative_names()).await?;
     }
 
-    apply_relations(tx, id, &baseline.relations, &proposed.relations).await?;
+    apply_relations(tx, id, baseline.relations(), proposed.relations()).await?;
 
     Ok(())
 }
@@ -348,7 +258,7 @@ pub async fn apply(
             return Ok(ApplyOutcome::NotFound);
         }
 
-        let Some(current) = Snapshot::load(tx, id).await? else {
+        let Some(current) = load(tx, id).await? else {
             return Ok(ApplyOutcome::NotFound);
         };
         if !matches_baseline(current, &baseline_snapshot)? {

@@ -1,7 +1,8 @@
 mod input;
 
 use axum::extract::{Path, State};
-use song_repo::mutation::NewSong;
+pub(crate) use input::SongInput;
+use song_core::SongForm;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -33,7 +34,7 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
     post,
     tag = TAG,
     path = "/song",
-    request_body = NewCorrectionRequest<NewSong>,
+    request_body = NewCorrectionRequest<SongForm>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
         (status = 400, body = SubmissionValidationError),
@@ -53,7 +54,7 @@ async fn create_song(
     post,
     tag = TAG,
     path = "/song/{id}",
-    request_body = CreateCorrectionRequest<NewSong>,
+    request_body = CreateCorrectionRequest<SongForm>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
         (status = 400, body = SubmissionValidationError),
@@ -67,7 +68,7 @@ async fn update_song(
         CreateCorrectionRequest<input::SongInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = dto.try_into_submission::<NewSong>(id)?;
+    let submission = dto.try_into_submission::<SongForm>(id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
@@ -81,7 +82,7 @@ async fn update_song(
         ("id" = i32, Path, description = "Song id"),
         ("correction_id" = i32, Path, description = "Pending correction id"),
     ),
-    request_body = UpdateCorrectionRequest<NewSong>,
+    request_body = UpdateCorrectionRequest<SongForm>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
         (status = 400, body = SubmissionValidationError),
@@ -96,7 +97,7 @@ async fn update_song_pending_correction(
         UpdateCorrectionRequest<input::SongInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = dto.try_into_submission::<NewSong>(id, correction_id)?;
+    let submission = dto.try_into_submission::<SongForm>(id, correction_id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))

@@ -1,8 +1,11 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { For, Show } from "solid-js"
+import * as v from "valibot"
 
-import type { CorrectionDiffEntry } from "~/hey-api"
+import { DateWithPrecision } from "~/domain/shared"
+import type { CorrectionDiffEntry, EntityType } from "~/hey-api"
+import { vDateRange } from "~/hey-api/valibot.gen"
 import { palette } from "~/style/color/palette.stylex"
 import {
 	radius,
@@ -13,7 +16,10 @@ import {
 	px,
 } from "~/style/tokens.stylex"
 
+import { datesLabel, RECORDING_PERIOD } from "./dateLabels"
+
 const styles = stylex.create({
+	container: { containerType: "inline-size" },
 	fieldChild: {
 		marginBlockEnd: { default: null, ":not(:last-child)": px[4] },
 	},
@@ -36,7 +42,7 @@ const styles = stylex.create({
 		fontWeight: 500,
 		letterSpacing: ".025em",
 		color: colors.textTertiary,
-		display: { default: null, "@media (min-width: 48rem)": "none" },
+		display: { default: null, "@container (min-width: 48rem)": "none" },
 	},
 	value: {
 		marginTop: 0,
@@ -62,22 +68,23 @@ const styles = stylex.create({
 		fontSize: fontSizes.xs,
 		lineHeight: "1.25rem",
 		whiteSpace: "pre-wrap",
+		overflowWrap: "anywhere",
 		color: palette.slate[800],
 	},
 	diffColumns: {
 		borderBottomWidth: "1px",
 		borderBottomStyle: "solid",
-		display: { default: "none", "@media (min-width: 48rem)": "grid" },
+		display: { default: "none", "@container (min-width: 48rem)": "grid" },
 		borderColor: palette.slate[200],
 		gridTemplateColumns: {
 			default: null,
-			"@media (min-width: 48rem)": "12rem 1fr 1fr",
+			"@container (min-width: 48rem)": "12rem 1fr 1fr",
 		},
-		gap: { default: null, "@media (min-width: 48rem)": px[12] },
-		paddingLeft: { default: null, "@media (min-width: 48rem)": px[16] },
-		paddingRight: { default: null, "@media (min-width: 48rem)": px[16] },
-		paddingTop: { default: null, "@media (min-width: 48rem)": px[8] },
-		paddingBottom: { default: null, "@media (min-width: 48rem)": px[8] },
+		gap: { default: null, "@container (min-width: 48rem)": px[12] },
+		paddingLeft: { default: null, "@container (min-width: 48rem)": px[16] },
+		paddingRight: { default: null, "@container (min-width: 48rem)": px[16] },
+		paddingTop: { default: null, "@container (min-width: 48rem)": px[8] },
+		paddingBottom: { default: null, "@container (min-width: 48rem)": px[8] },
 	},
 	columnLabel: {
 		fontSize: fontSizes.xs,
@@ -95,9 +102,12 @@ const styles = stylex.create({
 		paddingBottom: px[12],
 		gridTemplateColumns: {
 			default: null,
-			"@media (min-width: 48rem)": "12rem 1fr 1fr",
+			"@container (min-width: 48rem)": "12rem 1fr 1fr",
 		},
-		alignItems: { default: null, "@media (min-width: 48rem)": "flex-start" },
+		alignItems: {
+			default: null,
+			"@container (min-width: 48rem)": "flex-start",
+		},
 	},
 	fieldNameCell: { minWidth: 0 },
 	fieldName: {
@@ -109,6 +119,7 @@ const styles = stylex.create({
 		lineHeight: lineHeights.xs,
 		color: colors.textSecondary,
 	},
+	dateFieldName: { whiteSpace: "normal" },
 	diffStatus: {
 		paddingLeft: px[16],
 		paddingRight: px[16],
@@ -126,6 +137,7 @@ const DIFF_TONE = {
 }
 
 type DiffValueProps = {
+	dateRange: boolean
 	label: string
 	value: CorrectionDiffEntry["before" | "after"]
 	variant: "before" | "after"
@@ -133,6 +145,15 @@ type DiffValueProps = {
 
 function DiffValue(props: DiffValueProps) {
 	const { t } = useLingui()
+	const text = () => {
+		if (props.value === undefined) return t`None`
+		if (!props.dateRange) return JSON.stringify(props.value, null, 2)
+		if (props.value === null) return t`None`
+		const { start, end } = v.parse(vDateRange, props.value)
+		const from = DateWithPrecision.display(start) ?? t`None`
+		const to = DateWithPrecision.display(end) ?? t`None`
+		return `${from} – ${to}`
+	}
 
 	return (
 		<div>
@@ -146,15 +167,14 @@ function DiffValue(props: DiffValueProps) {
 					styles.fieldChild,
 				)}
 			>
-				{props.value === undefined
-					? t`None`
-					: JSON.stringify(props.value, null, 2)}
+				{text()}
 			</pre>
 		</div>
 	)
 }
 
 type DiffEntriesProps = {
+	entityType: EntityType
 	changes: CorrectionDiffEntry[]
 }
 
@@ -170,7 +190,7 @@ export function DiffEntries(props: DiffEntriesProps) {
 				>{t`No changes detected.`}</div>
 			}
 		>
-			<div>
+			<div {...stylex.attrs(styles.container)}>
 				<div {...stylex.attrs(styles.diffColumns)}>
 					<div {...stylex.attrs(styles.columnLabel)}>{t`Field`}</div>
 					<div {...stylex.attrs(styles.columnLabel)}>{t`Before`}</div>
@@ -178,28 +198,41 @@ export function DiffEntries(props: DiffEntriesProps) {
 				</div>
 				<ul>
 					<For each={props.changes}>
-						{(entry) => (
-							<li {...stylex.attrs(styles.listChild, styles.item)}>
-								<div {...stylex.attrs(styles.fieldNameCell)}>
-									<div
-										{...stylex.attrs(styles.fieldName)}
-										title={entry.path}
-									>
-										{entry.path}
+						{(entry) => {
+							const dateLabel =
+								entry.path === "dates"
+									? datesLabel(props.entityType)
+									: entry.path === "recording_period"
+										? RECORDING_PERIOD
+										: undefined
+							return (
+								<li {...stylex.attrs(styles.listChild, styles.item)}>
+									<div {...stylex.attrs(styles.fieldNameCell)}>
+										<div
+											{...stylex.attrs(
+												styles.fieldName,
+												dateLabel && styles.dateFieldName,
+											)}
+											title={entry.path}
+										>
+											{dateLabel ? t(dateLabel) : entry.path}
+										</div>
 									</div>
-								</div>
-								<DiffValue
-									label={t`Before`}
-									value={entry.before}
-									variant="before"
-								/>
-								<DiffValue
-									label={t`After`}
-									value={entry.after}
-									variant="after"
-								/>
-							</li>
-						)}
+									<DiffValue
+										dateRange={dateLabel !== undefined}
+										label={t`Before`}
+										value={entry.before}
+										variant="before"
+									/>
+									<DiffValue
+										dateRange={dateLabel !== undefined}
+										label={t`After`}
+										value={entry.after}
+										variant="after"
+									/>
+								</li>
+							)
+						}}
 					</For>
 				</ul>
 			</div>

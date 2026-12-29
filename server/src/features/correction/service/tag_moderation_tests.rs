@@ -28,14 +28,14 @@ async fn approving_a_tag_edit_preserves_retained_alias_ids_in_the_submitted_orde
     let approver = test_support::moderator(conn, "tag_approver").await?;
     let mut data = json!({
         "name": "Tag", "type": "Genre",
-        "alt_names": ["Beta", "Alpha", "Beta", "Removed"]
+        "alternative_names": ["Beta", "Alpha", "Beta", "Removed"]
     });
     let id = test_support::create(&app, &author, "tag", data.clone()).await?;
     let before = tag_repo::find_by_id(conn, id)
         .await?
         .context("the created tag should exist")?
         .alt_names;
-    data["alt_names"] = json!(["Beta", "Beta", "New", "Alpha"]);
+    data["alternative_names"] = json!(["Beta", "Beta", "New", "Alpha"]);
     let correction_id =
         test_support::submit_edit(&app, &author, "tag", id, None, data).await?;
     let latest =
@@ -60,7 +60,7 @@ async fn approving_a_tag_edit_preserves_retained_alias_ids_in_the_submitted_orde
     assert_eq!(after[0].id, before[0].id);
     assert_eq!(after[1].id, before[2].id);
     assert_eq!(after[3].id, before[1].id);
-    let snapshot = tag_repo::correction::Snapshot::load(conn, id).await?;
+    let snapshot = tag_repo::correction::load(conn, id).await?;
     assert_eq!(serde_json::to_value(snapshot)?, latest.proposed_snapshot);
     Ok(())
 }
@@ -112,7 +112,8 @@ async fn reordering_parent_tags_preserves_their_order_in_the_editor_and_details(
     test_support::approve_latest(&state, pending, approver).await?;
     let editor =
         test_support::open_editor(&app, &author, "tag", id, None).await?;
-    assert_eq!(editor["initial"]["relations"], data["relations"]);
+    assert!(editor.get("initial").is_none());
+    assert_eq!(editor["baseline_snapshot"]["relations"], data["relations"]);
     let detail = tag_repo::find_by_id(db, id)
         .await?
         .context("the approved tag should exist")?;

@@ -1,56 +1,12 @@
-use domain::validation::ValidationError;
 use entity::{language, song, song_lyrics};
 use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseResultExt, MutationError};
 use infra_db::query::{lock_rows, references_exist};
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter};
-use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
+pub use song_lyrics_core::{NewSongLyrics, NewSongLyricsEdit};
 
 use super::correction;
-
-fn content_errors(content: &str) -> Vec<String> {
-    if content.trim().is_empty() {
-        vec!["Content is empty".to_owned()]
-    } else {
-        Vec::new()
-    }
-}
-
-#[derive(Clone, Debug, Deserialize, ToSchema)]
-pub struct NewSongLyrics {
-    pub song_id: i32,
-    pub language_id: i32,
-    pub content: String,
-    pub is_main: bool,
-}
-
-impl NewSongLyrics {
-    fn validation_reasons(&self) -> Vec<String> {
-        let mut reasons = content_errors(&self.content);
-        if self.song_id <= 0 {
-            reasons.push(format!("Invalid Song Id: {}", self.song_id));
-        }
-        if self.language_id <= 0 {
-            reasons.push(format!("Invalid Language Id: {}", self.language_id));
-        }
-        reasons
-    }
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct NewSongLyricsEdit {
-    pub content: String,
-    pub is_main: bool,
-}
-
-impl NewSongLyricsEdit {
-    pub(crate) fn validate(&self) -> Result<(), ValidationError> {
-        ValidationError::from_reasons(content_errors(&self.content))
-    }
-}
 
 pub(super) async fn unset_song_main_lyrics(
     song_id: i32,
@@ -70,24 +26,14 @@ async fn validate(
     tx: &DatabaseTransaction,
     input: &NewSongLyrics,
 ) -> Result<(), MutationError> {
-    let mut reasons = input.validation_reasons();
-    if input.song_id > 0 {
-        let songs = lock_rows(tx, song::Column::Id, [input.song_id])
-            .await
-            .db_context("lock song for lyrics creation")?;
-        if songs.is_empty() {
-            reasons.push("Lyrics refer to an unknown song".to_owned());
-        }
-    }
+    let songs = lock_rows(tx, song::Column::Id, input.valid_song_id())
+        .await
+        .db_context("lock song for lyrics creation")?;
+    let language_exists =
+        references_exist(tx, language::Column::Id, input.valid_language_id())
+            .await?;
 
-    if input.language_id > 0
-        && !references_exist(tx, language::Column::Id, [input.language_id])
-            .await?
-    {
-        reasons.push("Lyrics refer to an unknown language".to_owned());
-    }
-
-    ValidationError::from_reasons(reasons)?;
+    input.validate(!songs.is_empty(), language_exists)?;
     Ok(())
 }
 

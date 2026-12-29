@@ -5,254 +5,203 @@ use catalog_model::value::{ArtistCredit, LocalizedTitle};
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
-use domain::date::{DatePrecision, DateWithPrecision};
+use domain::date::{DatePrecision, DateRange, DateWithPrecision};
 use entity::{
     release, release_artist, release_catalog_number, release_credit,
     release_disc, release_event, release_link, release_localized_title,
     release_track, release_track_artist,
 };
-use infra_db::error::{
-    DatabaseError, DatabaseFailure, DatabaseResultExt, MutationError,
-};
-use infra_db::{DatabaseTransaction, ListDiff};
+use infra_db::error::{DatabaseError, DatabaseFailure};
+use infra_db::{DatabaseTransaction, PositionColumns};
 use infra_error::BoxedError;
 use sea_orm::ActiveValue::Set;
 use sea_orm::sea_query::LockType;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait,
-    LoaderTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
-    QueryTrait, Statement,
+    LoaderTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Statement,
 };
 use sea_query::{Alias, CommonTableExpression, Expr};
-use sorted_vec::{Changes, SortedVec};
+use sorted_vec::Changes;
 
+pub use crate::mutation::Snapshot;
 use crate::mutation::{
-    self, CatalogNumberInput, CreditInput, DiscInput, NewRelease, Track,
-    localized_title_rows, update_release_events,
+    self, DiscInput, Track, localized_title_rows, update_release_events,
 };
-pub use crate::mutation::{EditData, Snapshot};
 
 mod ordered;
 
-pub async fn proposal(
-    db: &impl ConnectionTrait,
+#[infra_db::observe("release.correction_snapshot")]
+pub async fn load(
+    db: &DatabaseTransaction,
     id: i32,
-    baseline: &Snapshot,
-    input: NewRelease,
-) -> Result<Option<Snapshot>, MutationError> {
-    if !release::Entity::find_by_id(id)
-        .exists(db)
-        .await
-        .db_context("check release correction target")?
-    {
+) -> Result<Option<Snapshot>, DatabaseError> {
+    let Some(model) = release::Entity::find_by_id(id).one(db).await? else {
         return Ok(None);
-    }
+    };
 
-    input.validate(Some(baseline))?;
-    mutation::validate_references(db, &input).await?;
-    Ok(Some(input.into()))
-}
+    let artists = release_artist::Entity::find()
+        .filter(release_artist::Column::ReleaseId.eq(id))
+        .order_by_asc(release_artist::Column::Position)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|row| {
+            ArtistCredit::from_storage(
+                row.artist_id,
+                row.credit_name,
+                row.join_phrase,
+            )
+        })
+        .collect();
 
-struct ReleaseText {
-    title: String,
-    localized_titles: SortedVec<LocalizedTitle>,
-    links: Vec<String>,
-}
+    let catalog_numbers = release_catalog_number::Entity::find()
+        .filter(release_catalog_number::Column::ReleaseId.eq(id))
+        .order_by_asc(release_catalog_number::Column::Id)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(mutation::mapper::catalog_number)
+        .collect();
+    let credits = release_credit::Entity::find()
+        .filter(release_credit::Column::ReleaseId.eq(id))
+        .order_by_asc(release_credit::Column::Id)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(mutation::mapper::credit)
+        .collect();
 
-impl ReleaseText {
-    fn from_storage(
-        id: i32,
-        title: String,
-        localized_titles: Vec<release_localized_title::Model>,
-        links: Vec<release_link::Model>,
-    ) -> Self {
-        let localized_titles = localized_titles
+    // A credit's track indices refer to the release-wide track order.
+    let discs = release_disc::Entity::find()
+        .filter(release_disc::Column::ReleaseId.eq(id))
+        .order_by_asc(release_disc::Column::Position)
+        .all(db)
+        .await?;
+    let tracks = {
+        let track_rows = release_track::Entity::find()
+            .filter(release_track::Column::ReleaseId.eq(id))
+            .order_by_asc(release_track::Column::Position)
+            .all(db)
+            .await?;
+        let track_artists = track_rows
+            .load_many(
+                release_track_artist::Entity::find()
+                    .order_by_asc(release_track_artist::Column::Position),
+                db,
+            )
+            .await?;
+        let disc_indices = discs
+            .iter()
+            .enumerate()
+            .map(|(index, disc)| (disc.id, index))
+            .collect::<BTreeMap<_, _>>();
+        track_rows
             .into_iter()
-            .map(|row| {
-                warn_invalid_ident(
-                    "release",
-                    id,
-                    "localized_title",
-                    &row.title,
-                );
-                LocalizedTitle {
-                    language_id: row.language_id,
-                    title: row.title,
+            .zip(track_artists)
+            .map(|(row, artists)| {
+                let disc_index = *disc_indices
+                    .get(&row.disc_id)
+                    .expect("each track should have its disc loaded");
+                let artists = artists
+                    .into_iter()
+                    .map(|credit| {
+                        ArtistCredit::from_storage(
+                            credit.artist_id,
+                            credit.credit_name,
+                            credit.join_phrase,
+                        )
+                    })
+                    .collect();
+
+                Track {
+                    id: Some(row.id),
+                    song_id: row.song_id,
+                    track_number: row.track_number,
+                    display_title: row.display_title,
+                    duration: row.duration,
+                    disc_index,
+                    artists,
                 }
             })
-            .collect();
+            .collect()
+    };
+    let discs = discs
+        .into_iter()
+        .map(|release_disc::Model { id, name, .. }| DiscInput {
+            id: Some(id),
+            name,
+        })
+        .collect();
 
-        warn_invalid_ident("release", id, "title", &title);
-        let links = links
-            .into_iter()
-            .enumerate()
-            .map(|(index, link)| {
-                warn_invalid_link("release", id, index, &link.url);
-                link.url
-            })
-            .collect();
+    let release_events = release_event::Entity::find()
+        .filter(release_event::Column::ReleaseId.eq(id))
+        .order_by_asc(release_event::Column::Position)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|row| row.event_id)
+        .collect();
+    let localized_titles = release_localized_title::Entity::find()
+        .filter(release_localized_title::Column::ReleaseId.eq(id))
+        .all(db)
+        .await?;
+    let links = release_link::Entity::find()
+        .filter(release_link::Column::ReleaseId.eq(id))
+        .order_by_asc(release_link::Column::Position)
+        .all(db)
+        .await?;
 
-        Self {
-            title,
-            localized_titles,
-            links,
-        }
-    }
-}
+    let localized_titles = localized_titles
+        .into_iter()
+        .map(|row| {
+            warn_invalid_ident("release", id, "localized_title", &row.title);
+            LocalizedTitle {
+                language_id: row.language_id,
+                title: row.title,
+            }
+        })
+        .collect();
 
-impl Snapshot {
-    #[infra_db::observe("release.correction_snapshot")]
-    pub async fn load(
-        db: &DatabaseTransaction,
-        id: i32,
-    ) -> Result<Option<Self>, DatabaseError> {
-        let Some(model) = release::Entity::find_by_id(id).one(db).await? else {
-            return Ok(None);
-        };
+    warn_invalid_ident("release", id, "title", &model.title);
+    let links = links
+        .into_iter()
+        .enumerate()
+        .map(|(index, link)| {
+            warn_invalid_link("release", id, index, &link.url);
+            link.url
+        })
+        .collect();
 
-        let artists = release_artist::Entity::find()
-            .filter(release_artist::Column::ReleaseId.eq(id))
-            .order_by_asc(release_artist::Column::Position)
-            .all(db)
-            .await?
-            .into_iter()
-            .map(|row| {
-                ArtistCredit::from_storage(
-                    row.artist_id,
-                    row.credit_name,
-                    row.join_phrase,
-                )
-            })
-            .collect();
+    let recording_period = DateRange {
+        start: DateWithPrecision::from_option(
+            model.recording_date_start,
+            model.recording_date_start_precision,
+        ),
+        end: DateWithPrecision::from_option(
+            model.recording_date_end,
+            model.recording_date_end_precision,
+        ),
+    };
 
-        let catalog_numbers = release_catalog_number::Entity::find()
-            .filter(release_catalog_number::Column::ReleaseId.eq(id))
-            .order_by_asc(release_catalog_number::Column::Id)
-            .all(db)
-            .await?
-            .into_iter()
-            .map(CatalogNumberInput::from)
-            .collect();
-        let credits = release_credit::Entity::find()
-            .filter(release_credit::Column::ReleaseId.eq(id))
-            .order_by_asc(release_credit::Column::Id)
-            .all(db)
-            .await?
-            .into_iter()
-            .map(CreditInput::from)
-            .collect();
-
-        // A credit's track indices refer to the release-wide track order.
-        let discs = release_disc::Entity::find()
-            .filter(release_disc::Column::ReleaseId.eq(id))
-            .order_by_asc(release_disc::Column::Position)
-            .all(db)
-            .await?;
-        let tracks = {
-            let track_rows = release_track::Entity::find()
-                .filter(release_track::Column::ReleaseId.eq(id))
-                .order_by_asc(release_track::Column::Position)
-                .all(db)
-                .await?;
-            let track_artists = track_rows
-                .load_many(
-                    release_track_artist::Entity::find()
-                        .order_by_asc(release_track_artist::Column::Position),
-                    db,
-                )
-                .await?;
-            let disc_indices = discs
-                .iter()
-                .enumerate()
-                .map(|(index, disc)| (disc.id, index))
-                .collect::<BTreeMap<_, _>>();
-            track_rows
-                .into_iter()
-                .zip(track_artists)
-                .map(|(row, artists)| {
-                    let disc_index = *disc_indices
-                        .get(&row.disc_id)
-                        .expect("each track should have its disc loaded");
-                    let artists = artists
-                        .into_iter()
-                        .map(|credit| {
-                            ArtistCredit::from_storage(
-                                credit.artist_id,
-                                credit.credit_name,
-                                credit.join_phrase,
-                            )
-                        })
-                        .collect();
-
-                    Track {
-                        id: Some(row.id),
-                        song_id: row.song_id,
-                        track_number: row.track_number,
-                        display_title: row.display_title,
-                        duration: row.duration,
-                        disc_index,
-                        artists,
-                    }
-                })
-                .collect()
-        };
-        let discs = discs
-            .into_iter()
-            .map(|release_disc::Model { id, name, .. }| DiscInput {
-                id: Some(id),
-                name,
-            })
-            .collect();
-
-        let release_events = release_event::Entity::find()
-            .filter(release_event::Column::ReleaseId.eq(id))
-            .order_by_asc(release_event::Column::Position)
-            .all(db)
-            .await?
-            .into_iter()
-            .map(|row| row.event_id)
-            .collect();
-        let localized_titles = release_localized_title::Entity::find()
-            .filter(release_localized_title::Column::ReleaseId.eq(id))
-            .all(db)
-            .await?;
-        let links = release_link::Entity::find()
-            .filter(release_link::Column::ReleaseId.eq(id))
-            .order_by_asc(release_link::Column::Position)
-            .all(db)
-            .await?;
-
-        let ReleaseText {
-            title,
-            localized_titles,
-            links,
-        } = ReleaseText::from_storage(id, model.title, localized_titles, links);
-
-        Ok(Some(Self {
-            title,
-            release_type: model.release_type,
-            release_date: DateWithPrecision::from_option(
+    Ok(Some(
+        Snapshot::builder()
+            .title(model.title)
+            .release_type(model.release_type)
+            .release_date(DateWithPrecision::from_option(
                 model.release_date,
                 model.release_date_precision,
-            ),
-            recording_date_start: DateWithPrecision::from_option(
-                model.recording_date_start,
-                model.recording_date_start_precision,
-            ),
-            recording_date_end: DateWithPrecision::from_option(
-                model.recording_date_end,
-                model.recording_date_end_precision,
-            ),
-            artists,
-            catalog_numbers,
-            credits,
-            discs,
-            release_events,
-            localized_titles,
-            links,
-            tracks,
-        }))
-    }
+            ))
+            .recording_period(recording_period)
+            .artists(artists)
+            .catalog_numbers(catalog_numbers)
+            .credits(credits)
+            .discs(discs)
+            .release_events(release_events)
+            .localized_titles(localized_titles)
+            .links(links)
+            .tracks(tracks)
+            .build(),
+    ))
 }
 
 /// Serializes correction approvals for the same release.
@@ -326,22 +275,9 @@ async fn update_links(
     before: &[String],
     after: &[String],
 ) -> Result<(), DatabaseFailure> {
-    let diff = ListDiff::by_key(before, after, String::as_str);
-    if diff.removed.is_empty() && diff.changed.is_empty() {
+    let Some(columns) = PositionColumns::between(before, after)? else {
         return Ok(());
-    }
-
-    let removed = diff.removed.into_iter().cloned().collect::<Vec<_>>();
-    let (urls, positions) = diff
-        .changed
-        .into_iter()
-        .map(|edit| {
-            Ok((
-                after[edit.new_index].clone(),
-                i32::try_from(edit.new_index)?,
-            ))
-        })
-        .collect::<Result<(Vec<_>, Vec<_>), DatabaseFailure>>()?;
+    };
     tx.execute(Statement::from_sql_and_values(
         tx.get_database_backend(),
         "WITH removed AS (
@@ -352,7 +288,7 @@ async fn update_links(
         SELECT $1, url, position
         FROM unnest($3::text[], $4::int[]) AS changed(url, position)
         ON CONFLICT (release_id, url) DO UPDATE SET position = EXCLUDED.position",
-        [id.into(), removed.into(), urls.into(), positions.into()],
+        [id.into(), columns.removed.into(), columns.values.into(), columns.positions.into()],
     ))
     .await?;
     Ok(())
@@ -362,72 +298,67 @@ async fn update_links(
 async fn write_changes(
     tx: &DatabaseTransaction,
     id: i32,
-    baseline: Snapshot,
-    proposed: Snapshot,
+    baseline: &Snapshot,
+    proposed: &Snapshot,
 ) -> Result<(), DatabaseError> {
     let mut model = <release::ActiveModel as Default>::default();
-    if baseline.title != proposed.title {
-        model.title = Set(proposed.title.clone());
+    if baseline.title() != proposed.title() {
+        model.title = Set(proposed.title().to_owned());
     }
-    if baseline.release_type != proposed.release_type {
-        model.release_type = Set(proposed.release_type);
+    if baseline.release_type() != proposed.release_type() {
+        model.release_type = Set(proposed.release_type());
     }
-    if baseline.release_date != proposed.release_date {
-        model.release_date = Set(proposed.release_date.map(|date| date.value));
+    if baseline.release_date() != proposed.release_date() {
+        model.release_date =
+            Set(proposed.release_date().map(|date| date.value));
         model.release_date_precision = Set(proposed
-            .release_date
+            .release_date()
             .map_or(DatePrecision::Day, |date| date.precision));
     }
-    if baseline.recording_date_start != proposed.recording_date_start {
-        model.recording_date_start =
-            Set(proposed.recording_date_start.map(|date| date.value));
-        model.recording_date_start_precision = Set(proposed
-            .recording_date_start
-            .map_or(DatePrecision::Day, |date| date.precision));
-    }
-    if baseline.recording_date_end != proposed.recording_date_end {
-        model.recording_date_end =
-            Set(proposed.recording_date_end.map(|date| date.value));
-        model.recording_date_end_precision = Set(proposed
-            .recording_date_end
-            .map_or(DatePrecision::Day, |date| date.precision));
+    if baseline.recording_period() != proposed.recording_period() {
+        mutation::mapper::set_recording_period(
+            &mut model,
+            proposed.recording_period(),
+        );
     }
     if model.is_changed() {
         model.id = Set(id);
         model.update(tx).await?;
     }
 
-    ordered::update_artists(tx, id, &baseline.artists, &proposed.artists)
+    ordered::update_artists(tx, id, baseline.artists(), proposed.artists())
         .await?;
 
-    if baseline.catalog_numbers != proposed.catalog_numbers {
-        ordered::update_catalog_numbers(tx, id, &proposed.catalog_numbers)
+    if baseline.catalog_numbers() != proposed.catalog_numbers() {
+        ordered::update_catalog_numbers(tx, id, proposed.catalog_numbers())
             .await?;
     }
-    if baseline.credits != proposed.credits {
-        ordered::update_credits(tx, id, &proposed.credits).await?;
+    if baseline.credits() != proposed.credits() {
+        ordered::update_credits(tx, id, proposed.credits()).await?;
     }
 
     update_release_events(
         tx,
         id,
-        &baseline.release_events,
-        &proposed.release_events,
+        baseline.release_events(),
+        proposed.release_events(),
     )
     .await?;
     update_localized_titles(
         tx,
         id,
         baseline
-            .localized_titles
-            .diff(&proposed.localized_titles)
+            .localized_titles()
+            .diff(proposed.localized_titles())
             .collect(),
     )
     .await?;
-    update_links(tx, id, &baseline.links, &proposed.links).await?;
+    update_links(tx, id, baseline.links(), proposed.links()).await?;
 
-    if baseline.discs != proposed.discs || baseline.tracks != proposed.tracks {
-        ordered::update_discs_and_tracks(tx, id, &baseline, &proposed).await?;
+    if baseline.discs() != proposed.discs()
+        || baseline.tracks() != proposed.tracks()
+    {
+        ordered::update_discs_and_tracks(tx, id, baseline, proposed).await?;
     }
 
     Ok(())
@@ -446,29 +377,20 @@ pub async fn apply(
             &baseline_snapshot,
             proposed_snapshot,
         )?;
-        if proposed
-            .tracks
-            .iter()
-            .any(|track| track.disc_index >= proposed.discs.len())
-        {
-            return Err(
-                "Track disc index out of bounds in proposed release snapshot"
-                    .into(),
-            );
-        }
+        proposed.validate_track_discs()?;
 
         if !lock(tx, id).await? {
             return Ok(ApplyOutcome::NotFound);
         }
 
-        let Some(current) = Snapshot::load(tx, id).await? else {
+        let Some(current) = load(tx, id).await? else {
             return Ok(ApplyOutcome::NotFound);
         };
         if !matches_baseline(current, &baseline_snapshot)? {
             return Ok(ApplyOutcome::Outdated);
         }
 
-        write_changes(tx, id, baseline, proposed).await?;
+        write_changes(tx, id, &baseline, &proposed).await?;
         Ok(ApplyOutcome::Applied)
     })
     .await

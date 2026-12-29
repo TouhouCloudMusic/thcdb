@@ -5,8 +5,10 @@ use entity::{
     release_artist, release_catalog_number, release_credit, release_disc,
     release_track, release_track_artist,
 };
+use infra_db::DatabaseTransaction;
 use infra_db::error::DatabaseFailure;
-use infra_db::{DatabaseTransaction, ListDiff};
+use list_diff::ListDiff;
+use release_core::Snapshot;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
@@ -14,12 +16,15 @@ use sea_orm::{
 };
 use sea_query::{Alias, CommonTableExpression, OnConflict, Query};
 
-use super::Snapshot;
 use crate::associations::{RELEASE_ARTIST_COLUMNS, TRACK_ARTIST_COLUMNS};
+use crate::mutation;
 use crate::mutation::{
     CatalogNumberInput, CreditInput, create_release_catalog_number,
     create_release_credit, create_release_track, insert_missing_discs,
 };
+
+#[cfg(test)]
+mod tests;
 
 pub(super) async fn update_artists(
     tx: &DatabaseTransaction,
@@ -30,20 +35,23 @@ pub(super) async fn update_artists(
     use release_artist::{Column, Entity};
 
     let diff = ListDiff::by_key(before, after, |credit| credit.artist_id);
-    let delete = if diff.removed.is_empty() {
+    let removed = diff.removed();
+    let delete = if removed.len() == 0 {
         None
     } else {
         Some(
             Entity::delete_many()
                 .filter(Column::ReleaseId.eq(id))
-                .filter(Column::ArtistId.is_in(
-                    diff.removed.into_iter().map(|credit| credit.artist_id),
-                ))
+                .filter(
+                    Column::ArtistId
+                        .is_in(removed.map(|credit| credit.artist_id)),
+                )
                 .into_query(),
         )
     };
     let backend = tx.get_database_backend();
-    let statement = if diff.changed.is_empty() {
+    let changed = diff.changed();
+    let statement = if changed.len() == 0 {
         let Some(delete) = delete else {
             return Ok(());
         };
@@ -66,12 +74,12 @@ pub(super) async fn update_artists(
                     ])
                     .to_owned(),
             );
-        for edit in diff.changed {
-            let credit = &after[edit.new_index];
+        for edit in changed {
+            let credit = edit.value;
             insert.values_panic([
                 id.into(),
                 credit.artist_id.into(),
-                i32::try_from(edit.new_index)?.into(),
+                i32::try_from(edit.position)?.into(),
                 credit.credit_name.as_deref().into(),
                 credit.join_phrase.as_deref().into(),
             ]);
@@ -156,7 +164,7 @@ pub(super) async fn update_catalog_numbers(
         .all(tx)
         .await?
         .into_iter()
-        .map(|row| (row.id, CatalogNumberInput::from(row)))
+        .map(|row| (row.id, mutation::mapper::catalog_number(row)))
         .collect();
     let changes = RowChanges::between(rows, proposed);
     for RowUpdate {
@@ -197,7 +205,7 @@ pub(super) async fn update_credits(
         .all(tx)
         .await?
         .into_iter()
-        .map(|row| (row.id, CreditInput::from(row)))
+        .map(|row| (row.id, mutation::mapper::credit(row)))
         .collect();
     let changes = RowChanges::between(rows, proposed);
     for RowUpdate {
@@ -237,7 +245,7 @@ pub(super) async fn update_discs_and_tracks(
     proposed: &Snapshot,
 ) -> Result<(), DatabaseFailure> {
     let mut previous = baseline
-        .discs
+        .discs()
         .iter()
         .enumerate()
         .map(|(index, disc)| {
@@ -247,7 +255,7 @@ pub(super) async fn update_discs_and_tracks(
             (id, (index, disc))
         })
         .collect::<BTreeMap<_, _>>();
-    for (index, disc) in proposed.discs.iter().enumerate() {
+    for (index, disc) in proposed.discs().iter().enumerate() {
         let Some(disc_id) = disc.id else {
             continue;
         };
@@ -268,7 +276,7 @@ pub(super) async fn update_discs_and_tracks(
             model.update(tx).await?;
         }
     }
-    let disc_ids = insert_missing_discs(id, &proposed.discs, tx).await?;
+    let disc_ids = insert_missing_discs(id, proposed.discs(), tx).await?;
     update_tracks(tx, id, baseline, proposed, &disc_ids).await?;
 
     // A retained track may have moved off a disc that is being removed.
@@ -290,20 +298,23 @@ async fn update_track_artists(
     use release_track_artist::{Column, Entity};
 
     let diff = ListDiff::by_key(before, after, |credit| credit.artist_id);
-    let delete = if diff.removed.is_empty() {
+    let removed = diff.removed();
+    let delete = if removed.len() == 0 {
         None
     } else {
         Some(
             Entity::delete_many()
                 .filter(Column::TrackId.eq(id))
-                .filter(Column::ArtistId.is_in(
-                    diff.removed.into_iter().map(|credit| credit.artist_id),
-                ))
+                .filter(
+                    Column::ArtistId
+                        .is_in(removed.map(|credit| credit.artist_id)),
+                )
                 .into_query(),
         )
     };
     let backend = tx.get_database_backend();
-    let statement = if diff.changed.is_empty() {
+    let changed = diff.changed();
+    let statement = if changed.len() == 0 {
         let Some(delete) = delete else {
             return Ok(());
         };
@@ -322,12 +333,12 @@ async fn update_track_artists(
                     ])
                     .to_owned(),
             );
-        for edit in diff.changed {
-            let credit = &after[edit.new_index];
+        for edit in changed {
+            let credit = edit.value;
             insert.values_panic([
                 id.into(),
                 credit.artist_id.into(),
-                i32::try_from(edit.new_index)?.into(),
+                i32::try_from(edit.position)?.into(),
                 credit.credit_name.as_deref().into(),
                 credit.join_phrase.as_deref().into(),
             ]);
@@ -351,7 +362,7 @@ async fn update_tracks(
     disc_ids: &[i32],
 ) -> Result<(), DatabaseFailure> {
     let mut previous = baseline
-        .tracks
+        .tracks()
         .iter()
         .enumerate()
         .map(|(index, track)| {
@@ -361,7 +372,7 @@ async fn update_tracks(
             (id, (index, track))
         })
         .collect::<BTreeMap<_, _>>();
-    for (index, track) in proposed.tracks.iter().enumerate() {
+    for (index, track) in proposed.tracks().iter().enumerate() {
         let Some(track_id) = track.id else {
             continue;
         };
@@ -376,7 +387,7 @@ async fn update_tracks(
         }
         // Reordering discs can change the index without changing the track's disc.
         let disc_id = disc_ids[track.disc_index];
-        if baseline.discs[old.disc_index].id != Some(disc_id) {
+        if baseline.discs()[old.disc_index].id != Some(disc_id) {
             model.disc_id = Set(disc_id);
         }
         if old.song_id != track.song_id {
@@ -412,34 +423,5 @@ async fn update_tracks(
             .exec(tx)
             .await?;
     }
-    create_release_track(id, &proposed.tracks, disc_ids, tx).await
-}
-
-#[cfg(test)]
-mod tests {
-    use hegel::{TestCase, generators as gs};
-
-    use super::RowChanges;
-
-    #[hegel::test]
-    fn removing_distinct_entries_preserves_the_remaining_row_ids_and_order(
-        tc: TestCase,
-    ) {
-        let keep = tc.draw(gs::vecs(gs::booleans()));
-        let rows: Vec<_> = (0_i32..).zip((0..keep.len()).rev()).collect();
-        let mut proposed = Vec::new();
-        let mut removed = Vec::new();
-        for (&(id, value), keep) in rows.iter().zip(keep) {
-            if keep {
-                proposed.push(value);
-            } else {
-                removed.push(id);
-            }
-        }
-
-        let changes = RowChanges::between(rows, &proposed);
-        assert!(changes.updated.is_empty());
-        assert!(changes.added.is_empty());
-        assert_eq!(changes.removed, removed);
-    }
+    create_release_track(id, proposed.tracks(), disc_ids, tx).await
 }

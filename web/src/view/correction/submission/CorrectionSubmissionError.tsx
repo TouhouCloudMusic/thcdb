@@ -39,6 +39,9 @@ export function CorrectionSubmissionError(props: SubmissionErrorProps) {
 			case "DuplicateSubmission": {
 				return t`This revision matches the current correction. Change a field or the description.`
 			}
+			case "PreviewFailed": {
+				return error.message ?? t`Request failed.`
+			}
 			case "InvalidInput": {
 				return error.message
 			}

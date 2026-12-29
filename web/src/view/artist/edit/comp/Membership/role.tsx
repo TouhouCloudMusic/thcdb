@@ -9,17 +9,17 @@ import {
 } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import { useQuery } from "@tanstack/solid-query"
 import type { CreditRoleRef } from "@thc/api"
-import { CheckIcon, Cross1Icon } from "@thc/icons/radix"
-import { CreditRoleQueryOption } from "@thc/query"
-import { debounce, id } from "@thc/toolkit"
-import { createMemo, createSignal, For, Suspense } from "solid-js"
+import { CheckIcon, Cross1Icon, Pencil1Icon } from "@thc/icons/radix"
+import { For, Suspense } from "solid-js"
 import type { JSX } from "solid-js"
 
 import { Combobox } from "~/component/atomic/Combobox"
 import { FormComp } from "~/component/atomic/form"
+import { ReferenceValue } from "~/component/form/ReferenceValue"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
+import { CreditRoleSearchDialog } from "~/component/form/SearchDialog"
+import { useCreditRoleSearch } from "~/component/form/SearchDialog/useCreditRoleSearch"
 import { palette } from "~/style/color/palette.stylex"
 import { radius, px } from "~/style/tokens.stylex"
 
@@ -69,6 +69,7 @@ function RoleBadge(props: {
 	membershipIndex: number
 	index: number
 	count: number
+	isAvailableRole: (role: CreditRoleRef) => boolean
 }) {
 	const { t } = useLingui()
 	const { formStore } = useArtistForm()
@@ -85,7 +86,26 @@ function RoleBadge(props: {
 
 	return (
 		<li {...stylex.attrs(badgeStyles.role)}>
-			<span {...stylex.attrs(badgeStyles.roleName)}>{field.input?.name}</span>
+			<ReferenceValue
+				group="roles"
+				value={field.input}
+				invalidAction={
+					<CreditRoleSearchDialog
+						onSelect={field.onInput}
+						filter={props.isAvailableRole}
+						icon={
+							<Pencil1Icon
+								aria-label={t`Search Role`}
+								{...stylex.attrs(badgeStyles.icon)}
+							/>
+						}
+					/>
+				}
+			>
+				{(value) => (
+					<span {...stylex.attrs(badgeStyles.roleName)}>{value().name}</span>
+				)}
+			</ReferenceValue>
 			<ReorderButtons
 				index={props.index}
 				count={props.count}
@@ -115,39 +135,20 @@ export function MembershipRoleField(props: {
 }): JSX.Element {
 	const { t } = useLingui()
 
-	const SEARCH_DEBOUNCE_MS = 300
-
 	const { formStore } = useArtistForm()
 
 	const roles = useFieldArray(formStore, () => ({
 		path: ["data", "memberships", props.membershipIndex, "roles"],
 	}))
 
-	const [searchTerm, setSearchTerm] = createSignal("")
-
-	const searchTermTrimmed = createMemo(() => {
-		const kw = searchTerm().trim()
-		return kw.length > 1 ? kw : undefined
-	})
-
-	const setSearchTermDebounced = debounce(SEARCH_DEBOUNCE_MS, setSearchTerm)
-
 	const isAvailableRole = (role: CreditRoleRef) =>
 		!getInput(formStore, { path: roles.path }).some(
 			(selected) => selected.id === role.id,
 		)
 
-	const rolesQuery = useQuery(() => ({
-		...CreditRoleQueryOption.findByKeyword(searchTermTrimmed() ?? ""),
-		placeholderData: id,
-		enabled: Boolean(searchTermTrimmed()?.length),
-	}))
-
-	const options = createMemo(() => {
-		const data = rolesQuery.data ?? []
-
-		return data.filter(isAvailableRole)
-	})
+	const { searchKeyword, onInput, items } = useCreditRoleSearch(
+		() => isAvailableRole,
+	)
 
 	const addRole = (role: CreditRoleRef) => {
 		if (!isAvailableRole(role)) return
@@ -162,10 +163,10 @@ export function MembershipRoleField(props: {
 		<div>
 			<Suspense>
 				<Combobox.Root
-					options={options()}
+					options={items()}
 					optionValue="id"
 					optionTextValue="name"
-					open={Boolean(options().length)}
+					open={Boolean(items().length)}
 					onChange={(role) => {
 						if (role) {
 							addRole(role)
@@ -190,15 +191,16 @@ export function MembershipRoleField(props: {
 										membershipIndex={props.membershipIndex}
 										index={index()}
 										count={roles.items.length}
+										isAvailableRole={isAvailableRole}
 									/>
 								)}
 							</For>
 							<Combobox.MultiInput
 								placeholder={t`Search roles...`}
-								value={searchTerm()}
+								value={searchKeyword()}
 								aria-label={t`Search credit role`}
 								styles={[styles.searchInput]}
-								onInput={(e) => setSearchTermDebounced(e.currentTarget.value)}
+								onInput={(e) => onInput(e.currentTarget.value)}
 							/>
 						</Combobox.MultiInputContainer>
 					</Combobox.Control>

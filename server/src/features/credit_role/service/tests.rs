@@ -44,7 +44,7 @@ async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritanc
         role("First proposal", &[new_parent, retained_parent]),
     )
     .await?;
-    let mut editor = test_support::open_editor(
+    let editor = test_support::open_editor(
         &app,
         &author,
         "credit-role",
@@ -52,13 +52,17 @@ async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritanc
         Some(correction_id),
     )
     .await?;
-    editor["initial"]["name"] = json!("Latest proposal");
+    assert_eq!(editor["initial"]["name"], "First proposal");
+    assert_eq!(
+        editor["initial"]["inherits"],
+        json!([retained_parent, new_parent])
+    );
     let revised = test_support::post(
         &app,
         &author,
         &format!("/credit-role/{role_id}/correction/{correction_id}"),
         json!({
-            "data": editor["initial"],
+            "data": role("Latest proposal", &[retained_parent, new_parent]),
             "baseline_snapshot": editor["baseline_snapshot"],
             "submission_id": editor["submission"]["submission_id"],
             "description": "",
@@ -72,9 +76,10 @@ async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritanc
     let approved =
         test_support::open_editor(&app, &author, "credit-role", role_id, None)
             .await?;
-    assert_eq!(approved["initial"]["name"], "Latest proposal");
+    assert!(approved.get("initial").is_none());
+    assert_eq!(approved["baseline_snapshot"]["name"], "Latest proposal");
     assert_eq!(
-        approved["initial"]["super_roles"],
+        approved["baseline_snapshot"]["inherits"],
         json!([retained_parent, new_parent])
     );
 
@@ -86,6 +91,9 @@ async fn approval_uses_the_latest_credit_role_submission_and_replaces_inheritanc
         None,
     )
     .await?;
-    assert_eq!(parent["initial"]["super_roles"], json!([original_parent]));
+    assert_eq!(
+        parent["baseline_snapshot"]["inherits"],
+        json!([original_parent])
+    );
     Ok(())
 }

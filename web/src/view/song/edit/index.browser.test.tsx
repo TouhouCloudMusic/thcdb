@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@solidjs/testing-library"
 import { http, HttpResponse } from "msw/http"
 import { ErrorBoundary } from "solid-js"
+import { ValiError } from "valibot"
 import { assert, describe, expect, it } from "vitest"
 import { userEvent } from "vitest/browser"
 
@@ -21,6 +22,7 @@ import { createEditReferences } from "~/view/entity/references"
 import { renderEditor } from "~/view/entity/test/edit_form"
 import {
 	editorUser,
+	foundReference,
 	mockCorrectionEdit,
 	mockEditorReferences,
 } from "~/view/entity/test/editor"
@@ -29,7 +31,7 @@ import { EditSongPage } from "~/view/song/edit"
 import { createSongEditor, prepareSongEdit } from "./load"
 
 const language = { id: 1, code: "ja", name: "Japanese" }
-const relatedArtist = createMockNamedReference(2)
+const relatedArtist = foundReference(createMockNamedReference(2))
 const song = createMockSong(5)
 
 async function renderSongEditor(data: CorrectionEditData) {
@@ -96,7 +98,7 @@ function relation(
 
 function rejectSubmission(
 	path: string,
-	kind: SubmissionValidationError["kind"],
+	kind: Exclude<SubmissionValidationError["kind"], "InvalidReferences">,
 ) {
 	worker.use(
 		http.post(
@@ -108,6 +110,19 @@ function rejectSubmission(
 				),
 			{ once: true },
 		),
+	)
+}
+
+function publishedChanged(edit: CorrectionEditData) {
+	return HttpResponse.json(
+		{
+			status: "Err",
+			kind: "PublishedChanged",
+			correction_id: 18,
+			edit,
+			message: "Changed",
+		},
+		{ status: 409 },
 	)
 }
 
@@ -125,7 +140,91 @@ function captureSubmissions(path: string) {
 	return requests
 }
 
+async function renderTitleAndLinkConflicts() {
+	const published = {
+		title: "Published title",
+		links: ["https://example.com/current"],
+	}
+	const languages = { path: "languages", before: [], after: [language.id] }
+	const title = {
+		path: "title",
+		before: "Old title",
+		after: "Proposed title",
+	}
+	const links = {
+		path: "links",
+		before: [],
+		after: ["https://example.com/proposed"],
+	}
+	await renderSongEditor({
+		kind: "Outdated",
+		references: mockEditorReferences({
+			languages: [foundReference(language)],
+		}),
+		baseline_snapshot: published,
+		submission: { correction_id: 18, submission_id: 5011 },
+		merge: {
+			entity_type: "Song",
+			merged: { languages: [language.id], artists: [] },
+			conflicts: [{ fields: ["title"] }, { fields: ["links"] }],
+		},
+		description: "First source",
+		changes: [languages],
+		proposed_changes: [title, languages, links],
+		upstream_changes: [
+			{ ...title, after: published.title },
+			{ ...links, after: published.links },
+		],
+	})
+
+	return { published, languages }
+}
+
 describe("song editor", () => {
+	it("keeps the credit name and join phrase when replacing an invalid artist", async () => {
+		expect.hasAssertions()
+		const requests = captureSubmissions("*/api/song/5")
+		const replacement = createMockNamedReference(7)
+		const credit = {
+			artist_id: 17,
+			credit_name: "Spring",
+			join_phrase: " feat. ",
+		}
+		await renderSongEditor({
+			kind: "New",
+			references: mockEditorReferences({
+				artists: [{ kind: "Unresolved", id: 17 }],
+			}),
+			initial: { title: "Song", artists: [credit] },
+			baseline_snapshot: {},
+		})
+		worker.use(
+			http.get("*/api/artist", () =>
+				HttpResponse.json({
+					status: "Ok",
+					data: [{ ...replacement, artist_type: "Solo" }],
+				}),
+			),
+		)
+		await userEvent.click(screen.getByRole("button", { name: "Replace" }))
+		const dialog = within(
+			await screen.findByRole("dialog", { name: "Search Artist" }),
+		)
+		await userEvent.fill(
+			dialog.getByPlaceholderText("Search..."),
+			replacement.name,
+		)
+		await userEvent.click(
+			await dialog.findByRole("button", { name: replacement.name }),
+		)
+		await userEvent.click(await screen.findByRole("button", { name: "Submit" }))
+		await waitFor(() =>
+			expect(requests).toMatchObject([
+				{ data: { artists: [{ ...credit, artist_id: replacement.id }] } },
+			]),
+		)
+	})
+
 	it("blocks submission until invalid published values are repaired", async () => {
 		expect.hasAssertions()
 		const requests = captureSubmissions("*/api/song/5")
@@ -178,6 +277,50 @@ describe("song editor", () => {
 		expect(requests[0]).not.toHaveProperty("submission_id")
 	})
 
+	it("requires each invalid language selection to be replaced and preserves the localized title", async () => {
+		expect.hasAssertions()
+		const requests = captureSubmissions("*/api/song/5")
+		await renderSongEditor({
+			kind: "New",
+			references: mockEditorReferences({
+				languages: [{ kind: "Unresolved", id: 42 }],
+				roles: [{ kind: "Unresolved", id: language.id }],
+			}),
+			baseline_snapshot: {},
+			initial: {
+				title: "Spring",
+				languages: [42],
+				localized_titles: [{ language_id: 42, name: "春" }],
+			},
+		})
+		const submit = screen.getByRole("button", { name: "Submit" })
+		const [first, second] = screen.getAllByRole("combobox", {
+			name: "[Invalid language reference#42]",
+		})
+		assert(first && second)
+		first.focus()
+		await userEvent.keyboard("{Enter}")
+		expect(first).toHaveAccessibleName("[Invalid language reference#42]")
+		await userEvent.keyboard("{ArrowDown}{Enter}")
+		await waitFor(() => expect(first).toHaveValue(language.name))
+		expect(submit).toBeDisabled()
+		await userEvent.fill(second, language.name)
+		await userEvent.click(
+			await screen.findByRole("option", { name: language.name }),
+		)
+		await userEvent.click(submit)
+		await waitFor(() =>
+			expect(requests).toMatchObject([
+				{
+					data: {
+						languages: [language.id],
+						localized_titles: [{ language_id: language.id, name: "春" }],
+					},
+				},
+			]),
+		)
+	})
+
 	it("keeps the original snapshot when retrying an empty proposal", async () => {
 		expect.hasAssertions()
 		const basis = { title: "Published title" }
@@ -219,44 +362,465 @@ describe("song editor", () => {
 		])
 	})
 
-	it("shows both changes from the old title and resubmits against the latest published title", async () => {
+	it("rejects artist conflict fields in a song merge", async () => {
 		expect.hasAssertions()
-		const published = { title: "Published title" }
+		worker.use(
+			http.get("*/api/correction/edit/song/5", () =>
+				HttpResponse.json({
+					status: "Ok",
+					data: {
+						kind: "Outdated",
+						references: mockEditorReferences(),
+						baseline_snapshot: { title: "Published title" },
+						submission: { correction_id: 18, submission_id: 5011 },
+						description: "First source",
+						changes: [],
+						proposed_changes: [],
+						upstream_changes: [],
+						merge: {
+							entity_type: "Song",
+							merged: { title: "Published title" },
+							conflicts: [{ fields: ["artist_type"] }],
+						},
+					},
+				}),
+			),
+		)
+		const editor = createSongEditor(song.id, 18)
+		await expect(
+			editor.load(new AbortController().signal),
+		).rejects.toBeInstanceOf(ValiError)
+	})
+
+	it("only compares the two versions of the selected conflict with the original", async () => {
+		expect.hasAssertions()
+		await renderTitleAndLinkConflicts()
+		expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled()
+		const compareTitle = screen.getByText("Compare changes to Title")
+		await userEvent.click(compareTitle)
+		assert(compareTitle.parentElement)
+		const comparison = within(compareTitle.parentElement)
+		expect(comparison.getByText('"Proposed title"')).toBeVisible()
+		expect(comparison.getByText('"Published title"')).toBeVisible()
+		expect(comparison.getAllByText('"Old title"')).toHaveLength(2)
+		expect(comparison.getAllByRole("listitem")).toHaveLength(2)
+	})
+
+	it("keeps the resolution and description when editing all fields", async () => {
+		expect.hasAssertions()
+		await renderTitleAndLinkConflicts()
+		const editAll = screen.getByRole("button", { name: "Edit all fields" })
+		expect(
+			screen.queryByText("Languages", { selector: "label" }),
+		).not.toBeInTheDocument()
+		await userEvent.fill(screen.getByPlaceholderText("Title"), "Manual title")
+		await userEvent.fill(screen.getByDisplayValue("First source"), "New source")
+		await userEvent.click(
+			screen.getByRole("checkbox", { name: "Mark as resolved: Title" }),
+		)
+		expect(editAll).toBeDisabled()
+		await userEvent.click(
+			screen.getByRole("checkbox", { name: "Mark as resolved: Links" }),
+		)
+		await userEvent.click(editAll)
+		expect(screen.getByText("Languages", { selector: "label" })).toBeVisible()
+		expect(screen.getByDisplayValue("Manual title")).toBeVisible()
+		expect(screen.getByDisplayValue("New source")).toBeVisible()
+	})
+
+	it("requires every conflict to be resolved in the form and submits only the previewed draft", async () => {
+		expect.hasAssertions()
+		const { published, languages } = await renderTitleAndLinkConflicts()
 		const requests = captureSubmissions("*/api/song/5/correction/18")
+		const previews: unknown[] = []
+		worker.use(
+			http.post("*/api/correction/edit/song/5/preview", async ({ request }) => {
+				previews.push(await request.json())
+				return HttpResponse.json({
+					status: "Ok",
+					data: [
+						{ path: "title", before: published.title, after: "Final title" },
+						languages,
+						{ path: "links", before: published.links, after: [] },
+					],
+				})
+			}),
+		)
+		const preview = screen.getByRole("button", { name: "Preview" })
+		const titleInput = screen.getByPlaceholderText("Title")
+		expect(titleInput).toHaveValue("")
+		await userEvent.fill(titleInput, "Final title")
+		await userEvent.click(
+			screen.getByRole("checkbox", { name: "Mark as resolved: Title" }),
+		)
+		expect(preview).toBeDisabled()
+		await userEvent.click(titleInput)
+		await userEvent.keyboard("{Enter}")
+		await userEvent.click(
+			screen.getByRole("checkbox", { name: "Mark as resolved: Links" }),
+		)
+		await userEvent.click(preview)
+		const dialog = within(await screen.findByRole("dialog"))
+		expect(dialog.getByText('"Final title"')).toBeVisible()
+		const submission = {
+			data: {
+				title: "Final title",
+				artists: [],
+				credits: [],
+				languages: [language.id],
+				localized_titles: [],
+				links: [],
+				relations: [],
+			},
+			description: "First source",
+			baseline_snapshot: published,
+			submission_id: 5011,
+		}
+		expect({ previews, requests }).toStrictEqual({
+			previews: [{ ...submission, correction_id: 18 }],
+			requests: [],
+		})
+		await userEvent.click(
+			dialog.getByRole("button", { name: "Confirm and submit" }),
+		)
+		await waitFor(() => expect(requests).toStrictEqual([submission]))
+	})
+
+	it("reveals an invalid merged link on preview and resets to the conflict step", async () => {
+		expect.hasAssertions()
+		await renderSongEditor({
+			kind: "Outdated",
+			references: mockEditorReferences(),
+			baseline_snapshot: { title: "Published title" },
+			submission: { correction_id: 18, submission_id: 5011 },
+			merge: {
+				entity_type: "Song",
+				merged: { links: ["invalid"] },
+				conflicts: [{ fields: ["title"] }],
+			},
+			description: "First source",
+			changes: [],
+			proposed_changes: [],
+			upstream_changes: [],
+		})
+		const title = screen.getByPlaceholderText("Title")
+		const resolution = screen.getByRole("checkbox", {
+			name: "Mark as resolved: Title",
+		})
+		const source = screen.getByDisplayValue("First source")
+		expect(screen.queryByDisplayValue("invalid")).not.toBeInTheDocument()
+		await userEvent.fill(title, "Final title")
+		await userEvent.fill(source, "New source")
+		await userEvent.click(resolution)
+		await userEvent.click(screen.getByRole("button", { name: "Preview" }))
+		const link = await screen.findByDisplayValue("invalid")
+		await waitFor(() => expect(link).toHaveFocus())
+		await userEvent.fill(link, "https://example.com/current")
+		expect(link).toBeVisible()
+		const form = title.closest("form")
+		assert(form)
+		form.reset()
+		expect(resolution).not.toBeChecked()
+		expect(
+			screen.getByRole("button", { name: "Edit all fields" }),
+		).toBeDisabled()
+	})
+
+	it("keeps manual edits and advances the baseline when preview encounters a second conflict", async () => {
+		expect.hasAssertions()
+		const updatePath = "*/api/song/5/correction/18"
+		const previewPath = "*/api/correction/edit/song/5/preview"
+		const requests = captureSubmissions(updatePath)
+		const currentLink = "https://example.com/new"
+		const editedLink = "https://example.com/mine"
+		const artists = [{ artist_id: relatedArtist.id }]
+		const current = {
+			artists,
+			title: "New title",
+			links: [currentLink],
+		}
+		const latest = { ...current, links: ["https://example.com/latest"] }
+		const title = {
+			path: "title",
+			before: "Published title",
+			after: "My edits",
+		}
+		const draft = {
+			kind: "Outdated",
+			references: mockEditorReferences({ artists: [relatedArtist] }),
+			baseline_snapshot: current,
+			submission: { correction_id: 18, submission_id: 5011 },
+			merge: {
+				entity_type: "Song",
+				merged: { links: current.links, artists },
+				conflicts: [{ fields: ["title"] }],
+			},
+			description: "Second source",
+			changes: [],
+			proposed_changes: [title],
+			upstream_changes: [
+				{ ...title, after: current.title },
+				{ path: "links", before: [], after: current.links },
+			],
+		} satisfies CorrectionEditData
+		const resolved = {
+			path: "title",
+			before: current.title,
+			after: "Manual title",
+		}
+		const links = {
+			path: "links",
+			before: current.links,
+			after: [editedLink],
+		}
+		const previews: unknown[] = []
+		worker.use(
+			http.post(updatePath, () => publishedChanged(draft), { once: true }),
+			http.post(
+				previewPath,
+				async ({ request }) => {
+					previews.push(await request.json())
+					return publishedChanged({
+						...draft,
+						references: mockEditorReferences({
+							artists: [{ kind: "Unresolved", id: relatedArtist.id }],
+						}),
+						baseline_snapshot: latest,
+						merge: {
+							entity_type: "Song",
+							merged: { title: resolved.after, artists },
+							conflicts: [{ fields: ["links"] }],
+						},
+						changes: [resolved],
+						proposed_changes: [resolved, links],
+						upstream_changes: [{ ...links, after: latest.links }],
+					})
+				},
+				{ once: true },
+			),
+		)
+
+		const { submit } = await renderEditedRevision()
+		await userEvent.click(submit)
+		const resolveTitle = await screen.findByRole("checkbox", {
+			name: "Mark as resolved: Title",
+		})
+		await userEvent.fill(screen.getByPlaceholderText("Title"), resolved.after)
+		await userEvent.click(resolveTitle)
+		await userEvent.click(
+			screen.getByRole("button", { name: "Edit all fields" }),
+		)
+		await userEvent.fill(screen.getByDisplayValue(currentLink), editedLink)
+		await userEvent.click(screen.getByRole("button", { name: "Preview" }))
+
+		const resolveLinks = await screen.findByRole("checkbox", {
+			name: "Mark as resolved: Links",
+		})
+		const preview = screen.getByRole("button", { name: "Preview" })
+		expect(resolveLinks).not.toBeChecked()
+		await userEvent.click(resolveLinks)
+		expect(preview).toBeDisabled()
+		expect(screen.getByText("[Invalid artist reference#2]")).toBeVisible()
+		await userEvent.click(screen.getByRole("button", { name: "Remove artist" }))
+		worker.use(
+			http.post(previewPath, async ({ request }) => {
+				previews.push(await request.json())
+				return HttpResponse.json({
+					status: "Ok",
+					data: [resolved, { path: "links", before: latest.links, after: [] }],
+				})
+			}),
+		)
+		await userEvent.click(preview)
+		const confirm = await screen.findByRole("button", {
+			name: "Confirm and submit",
+		})
+		const submission = {
+			submission_id: 5011,
+			baseline_snapshot: latest,
+			description: "Second source",
+			data: { title: resolved.after, links: [], artists: [] },
+		}
+		expect({ previews, requests }).toMatchObject({
+			previews: [
+				{
+					baseline_snapshot: current,
+					data: { title: resolved.after, links: links.after, artists },
+					description: "Second source",
+				},
+				submission,
+			],
+			requests: [],
+		})
+		await userEvent.click(confirm)
+		await waitFor(() => expect(requests).toMatchObject([submission]))
+	})
+
+	it("allows editing after an empty merge and prevents confirming a preview with no changes", async () => {
+		expect.hasAssertions()
+		const published = { title: "Same title" }
+		const change = {
+			path: "title",
+			before: "Old title",
+			after: published.title,
+		}
+		worker.use(
+			http.post("*/api/correction/edit/song/5/preview", () =>
+				HttpResponse.json({ status: "Ok", data: [] }),
+			),
+		)
 		await renderSongEditor({
 			kind: "Outdated",
 			references: mockEditorReferences(),
 			baseline_snapshot: published,
 			submission: { correction_id: 18, submission_id: 5011 },
-			initial: published,
+			merge: { entity_type: "Song", merged: published, conflicts: [] },
 			description: "First source",
-			proposed_changes: [
-				{ path: "title", before: "Old title", after: "Proposed title" },
-			],
-			upstream_changes: [
-				{ path: "title", before: "Old title", after: "Published title" },
-			],
+			changes: [],
+			proposed_changes: [change],
+			upstream_changes: [change],
+		})
+		expect(screen.getByText("No changes detected.")).toBeVisible()
+		await userEvent.click(
+			screen.getByText("Compare both versions with the original"),
+		)
+		expect(screen.getAllByText('"Same title"')).toHaveLength(2)
+		const preview = screen.getByRole("button", { name: "Preview" })
+		await userEvent.click(preview)
+		const dialog = within(await screen.findByRole("dialog"))
+		expect(
+			dialog.queryByRole("button", { name: "Confirm and submit" }),
+		).not.toBeInTheDocument()
+		await userEvent.click(
+			dialog.getByRole("button", { name: "Continue editing" }),
+		)
+		await waitFor(() => expect(preview).toHaveFocus())
+		await userEvent.fill(screen.getByDisplayValue("Same title"), "A new title")
+		expect(screen.getByDisplayValue("A new title")).toBeVisible()
+	})
+
+	it("keeps the edited draft available for retry when preview fails", async () => {
+		expect.hasAssertions()
+		const published = { title: "Published title" }
+		const previewPath = "*/api/correction/edit/song/5/preview"
+		worker.use(
+			http.post(previewPath, () =>
+				HttpResponse.json(
+					{ status: "Err", message: "Request failed" },
+					{ status: 500 },
+				),
+			),
+		)
+		await renderSongEditor({
+			kind: "Outdated",
+			references: mockEditorReferences(),
+			baseline_snapshot: published,
+			submission: { correction_id: 18, submission_id: 5011 },
+			merge: { entity_type: "Song", merged: published, conflicts: [] },
+			description: "First source",
+			changes: [],
+			proposed_changes: [],
+			upstream_changes: [],
+		})
+		const preview = screen.getByRole("button", { name: "Preview" })
+		await userEvent.fill(screen.getByDisplayValue(published.title), "My edits")
+		await userEvent.click(preview)
+		await expect(screen.findByRole("alert")).resolves.toBeVisible()
+		expect(screen.getByDisplayValue("My edits")).toBeVisible()
+
+		worker.use(
+			http.post(previewPath, () =>
+				HttpResponse.json({
+					status: "Ok",
+					data: [{ path: "title", before: published.title, after: "My edits" }],
+				}),
+			),
+		)
+		await userEvent.click(preview)
+		const dialog = within(await screen.findByRole("dialog"))
+		expect(dialog.getByText('"My edits"')).toBeVisible()
+	})
+
+	it("keeps the draft when confirmation rejects an artist and requires a new preview after removal", async () => {
+		expect.hasAssertions()
+		const updatePath = "*/api/song/5/correction/18"
+		const requests = captureSubmissions(updatePath)
+		const previews: unknown[] = []
+		const published = { title: "Published title" }
+		const submission = { correction_id: 18, submission_id: 5011 }
+		const artists = [{ artist_id: relatedArtist.id }]
+		worker.use(
+			http.post("*/api/correction/edit/song/5/preview", async ({ request }) => {
+				previews.push(await request.json())
+				return HttpResponse.json({
+					status: "Ok",
+					data: [{ path: "title", before: published.title, after: "My edits" }],
+				})
+			}),
+			http.post(
+				updatePath,
+				() =>
+					HttpResponse.json(
+						{
+							status: "Err",
+							kind: "InvalidReferences",
+							references: mockEditorReferences({
+								artists: [{ kind: "Unresolved", id: relatedArtist.id }],
+							}),
+						},
+						{ status: 400 },
+					),
+				{ once: true },
+			),
+		)
+		await renderSongEditor({
+			kind: "Outdated",
+			references: mockEditorReferences({ artists: [relatedArtist] }),
+			baseline_snapshot: published,
+			submission,
+			merge: {
+				entity_type: "Song",
+				merged: { ...published, artists },
+				conflicts: [],
+			},
+			description: "First source",
+			changes: [],
+			proposed_changes: [],
+			upstream_changes: [],
 		})
 
-		const [proposal, upstream] = screen.getAllByRole("listitem")
-		assert(proposal && upstream)
-		expect(within(proposal).getByText('"Old title"')).toBeVisible()
-		expect(within(proposal).getByText('"Proposed title"')).toBeVisible()
-		expect(within(upstream).getByText('"Old title"')).toBeVisible()
-		expect(within(upstream).getByText('"Published title"')).toBeVisible()
-		const title = screen.getByDisplayValue("Published title")
-		await userEvent.fill(title, "Proposed title")
-		await userEvent.click(screen.getByRole("button", { name: "Submit" }))
-		await waitFor(() =>
-			expect(requests).toMatchObject([
-				{
-					data: { title: "Proposed title" },
-					description: "First source",
-					baseline_snapshot: published,
-					submission_id: 5011,
-				},
-			]),
+		const preview = screen.getByRole("button", { name: "Preview" })
+		await userEvent.fill(screen.getByDisplayValue(published.title), "My edits")
+		await userEvent.fill(screen.getByDisplayValue("First source"), "New source")
+		await userEvent.click(preview)
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Confirm and submit" }),
 		)
+		await expect(
+			screen.findByText("[Invalid artist reference#2]"),
+		).resolves.toBeVisible()
+		expect(preview).toBeDisabled()
+		await userEvent.click(screen.getByDisplayValue("My edits"))
+		await userEvent.keyboard("{Enter}")
+
+		await userEvent.click(screen.getByRole("button", { name: "Remove artist" }))
+		await userEvent.click(preview)
+		const confirm = await screen.findByRole("button", {
+			name: "Confirm and submit",
+		})
+		const repaired = {
+			submission_id: submission.submission_id,
+			baseline_snapshot: published,
+			description: "New source",
+			data: { title: "My edits", artists: [] },
+		}
+		expect(previews).toMatchObject([
+			{ data: { artists } },
+			{ ...repaired, correction_id: submission.correction_id },
+		])
+		expect(requests).toHaveLength(0)
+		await userEvent.click(confirm)
+		await waitFor(() => expect(requests).toMatchObject([repaired]))
 	})
 
 	it("blocks repeated submissions in flight and allows a corrected retry after validation fails", async () => {
@@ -283,6 +847,9 @@ describe("song editor", () => {
 		try {
 			await waitFor(() => expect(requests).toHaveLength(1))
 			expect(submit).toBeDisabled()
+			expect(
+				screen.getByDisplayValue("My edits").closest("form"),
+			).toHaveAttribute("inert")
 			await userEvent.keyboard("{Enter}")
 		} finally {
 			response.resolve(undefined)

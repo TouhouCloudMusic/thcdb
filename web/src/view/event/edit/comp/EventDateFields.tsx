@@ -14,6 +14,7 @@ import { useEventForm } from "../context"
 const styles = stylex.create({
 	dateField: {
 		display: "grid",
+		minWidth: 0,
 		gridTemplateColumns: "subgrid",
 		rowGap: px[8],
 	},
@@ -24,7 +25,7 @@ type Props = {
 	styles?: StyleXStyles
 }
 
-type DateFieldKey = "start_date" | "end_date"
+type DateFieldKey = "start" | "end"
 
 type DateFieldDescriptor = {
 	key: DateFieldKey
@@ -37,13 +38,13 @@ export function EventDateFields(props: Props) {
 
 	const fields: DateFieldDescriptor[] = [
 		{
-			key: "start_date",
+			key: "start",
 			get label() {
 				return t`Start date`
 			},
 		},
 		{
-			key: "end_date",
+			key: "end",
 			get label() {
 				return t`End date`
 			},
@@ -55,23 +56,32 @@ export function EventDateFields(props: Props) {
 			{(descriptor) => (
 				<Field
 					of={formStore}
-					path={["data", descriptor.key]}
+					path={["data", "dates", descriptor.key]}
 				>
 					{(field) => (
-						<div {...stylex.attrs(styles.dateField, props.styles)}>
-							<label {...stylex.attrs(formStyles.label, styles.fieldLabel)}>
+						<fieldset
+							{...stylex.attrs(styles.dateField, props.styles)}
+							aria-label={descriptor.label}
+						>
+							<span {...stylex.attrs(formStyles.label, styles.fieldLabel)}>
 								{descriptor.label}
-							</label>
+							</span>
 							<DateWithPrecisionInput
+								invalid={field.errors !== null}
 								value={field.input}
 								setValue={field.onInput}
 							/>
 							<For each={field.errors}>
 								{(error) => (
-									<FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>
+									<FormComp.ErrorMessage
+										role="alert"
+										styles={styles.fieldLabel}
+									>
+										{error}
+									</FormComp.ErrorMessage>
 								)}
 							</For>
-						</div>
+						</fieldset>
 					)}
 				</Field>
 			)}

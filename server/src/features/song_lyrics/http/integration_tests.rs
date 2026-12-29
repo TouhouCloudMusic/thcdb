@@ -538,12 +538,128 @@ async fn approving_one_lyrics_edit_makes_other_edits_from_the_same_baseline_outd
         let outdated = open_other(id).await?;
         assert_eq!(outdated["kind"], "Outdated");
         assert_eq!(outdated["submission"]["correction_id"], id);
-        assert_eq!(outdated["initial"]["content"], "Pending edit");
+        assert_eq!(outdated["changes"], json!([]));
+        assert_eq!(
+            outdated["merge"],
+            json!({
+                "entity_type": "SongLyrics",
+                "merged": {"is_main": true},
+                "conflicts": [{"fields": ["content"]}],
+            }),
+        );
+        assert_eq!(
+            outdated["upstream_changes"],
+            json!([{"path": "content", "before": "Original lyric", "after": "Pending edit"}]),
+        );
         assert_eq!(
             outdated["proposed_changes"],
             json!([{"path": "content", "before": "Original lyric", "after": content}]),
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn preview_and_resubmission_recheck_the_published_lyrics_against_the_edited_draft()
+-> Result<()> {
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let conn = &state.database;
+    let song_id = MockSong::titled("Resolving lyrics").insert(conn).await?.id;
+    let author = MockUser::with_label("lyrics_author")
+        .insert(conn)
+        .await?
+        .into();
+    let approver = test_support::moderator(conn, "lyrics_approver").await?;
+    let app = lyrics_correction_router(state);
+    let lyrics_id =
+        create_lyrics(&app, &author, song_id, JAPANESE, "Original lyric", true)
+            .await?;
+    let submit = async |content: &str| {
+        test_support::submit_edit(
+            &app,
+            &author,
+            "song-lyrics",
+            lyrics_id,
+            None,
+            json!({"content": content, "is_main": true}),
+        )
+        .await
+    };
+    let open =
+        |id| open_editor(&app, &author, "song-lyrics", lyrics_id, Some(id));
+    let publish = async |content: &str| -> Result<()> {
+        let id = submit(content).await?;
+        let editor = open(id).await?;
+        approve(&app, &approver, id, &editor, StatusCode::OK).await?;
+        Ok(())
+    };
+
+    let correction_id = submit("Pending edit").await?;
+    publish("First revision").await?;
+    let editor = open(correction_id).await?;
+    let preview_path =
+        format!("/correction/edit/song-lyrics/{lyrics_id}/preview");
+    let resubmit_path =
+        format!("/song-lyrics/{lyrics_id}/correction/{correction_id}");
+    let mut draft = json!({
+        "description": "Manual resolution",
+        "data": {"content": "Resolved edit", "is_main": true},
+        "baseline_snapshot": editor["baseline_snapshot"],
+        "submission_id": editor["submission"]["submission_id"],
+    });
+    let mut preview = draft.clone();
+    preview["correction_id"] = json!(correction_id);
+    let changes =
+        test_support::post(&app, &author, &preview_path, preview.clone())
+            .await?;
+    assert_eq!(
+        changes,
+        json!([{"path": "content", "before": "First revision", "after": "Resolved edit"}]),
+    );
+    assert_eq!(open(correction_id).await?, editor);
+
+    publish("Second revision").await?;
+    let latest = open(correction_id).await?;
+    for (path, body) in [
+        (&preview_path, preview.clone()),
+        (&resubmit_path, draft.clone()),
+    ] {
+        let conflict =
+            post(&app, &author, path, body, StatusCode::CONFLICT).await?;
+        assert_eq!(conflict["kind"], "PublishedChanged");
+        assert_eq!(conflict["correction_id"], correction_id);
+        let edit = &conflict["edit"];
+        assert_eq!(edit["kind"], "Outdated");
+        assert_eq!(edit["submission"], editor["submission"]);
+        assert_eq!(edit["description"], draft["description"]);
+        assert_eq!(edit["baseline_snapshot"], latest["baseline_snapshot"]);
+        assert_eq!(
+            edit["merge"],
+            json!({
+                "entity_type": "SongLyrics",
+                "merged": {"is_main": true},
+                "conflicts": [{"fields": ["content"]}],
+            }),
+        );
+        assert_eq!(edit["proposed_changes"], changes);
+        assert_eq!(
+            edit["upstream_changes"],
+            json!([{"path": "content", "before": "First revision", "after": "Second revision"}]),
+        );
+    }
+    assert_eq!(open(correction_id).await?, latest);
+
+    draft["baseline_snapshot"] = latest["baseline_snapshot"].clone();
+    test_support::post(&app, &author, &resubmit_path, draft.clone()).await?;
+    let updated = open(correction_id).await?;
+    assert_eq!(updated["kind"], "Edit");
+    assert_eq!(updated["initial"], draft["data"]);
+
+    let stale =
+        post(&app, &author, &preview_path, preview, StatusCode::CONFLICT)
+            .await?;
+    assert_eq!(stale["kind"], "SubmissionChanged");
     Ok(())
 }
 
@@ -717,9 +833,14 @@ fn assert_rebase_editor(
     assert_eq!(rebase["kind"], "Outdated");
     assert_eq!(rebase["submission"]["correction_id"], correction_id);
     assert_eq!(
-        rebase["initial"],
-        json!({"content": "Original lyric", "is_main": false}),
+        rebase["merge"],
+        json!({
+            "entity_type": "SongLyrics",
+            "merged": {"content": "Revised lyric", "is_main": false},
+            "conflicts": [],
+        }),
     );
+    assert_eq!(rebase["changes"], rebase["proposed_changes"]);
     assert_eq!(
         rebase["proposed_changes"],
         json!([{
@@ -814,7 +935,7 @@ async fn approval_requires_rebase_when_the_main_lyric_changes_after_opening_the_
         &author,
         &resubmit_path,
         &rebase,
-        json!({"content": "Revised lyric", "is_main": false}),
+        rebase["merge"]["merged"].clone(),
         StatusCode::OK,
     )
     .await?;

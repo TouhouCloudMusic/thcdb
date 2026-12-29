@@ -12,11 +12,11 @@ name = "event_repo"
 path = "src/lib.rs"
 
 [dependencies]
+event_core.workspace    = true
 catalog_model.workspace = true
 chrono.workspace        = true
 domain.workspace        = true
 entity.workspace        = true
-garde.workspace         = true
 infra_db.workspace      = true
 infra_error.workspace   = true
 itertools.workspace     = true

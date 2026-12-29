@@ -1,8 +1,6 @@
 import type {
 	ArtistCredit,
 	CorrectionEditReferences,
-	Language,
-	NamedReference,
 	NewLocalizedName,
 } from "~/hey-api"
 
@@ -10,7 +8,8 @@ function createResolver<T extends { id: number }>(references: T[]) {
 	const byId = new Map(references.map((reference) => [reference.id, reference]))
 	return (id: number) => {
 		const reference = byId.get(id)
-		if (!reference) throw new Error(`Missing correction reference #${id}`)
+		if (!reference)
+			throw new Error(`Correction response omitted reference #${id}`)
 		return reference
 	}
 }
@@ -31,7 +30,7 @@ export type EditReferences = ReturnType<typeof createEditReferences>
 
 export function localizedNames(
 	names: NewLocalizedName[] | null | undefined,
-	resolveLanguage: (id: number) => Language,
+	resolveLanguage: EditReferences["language"],
 ) {
 	return (names ?? []).map(({ language_id, name }) => ({
 		language: resolveLanguage(language_id),
@@ -41,7 +40,7 @@ export function localizedNames(
 
 export function creditedArtists(
 	credits: ArtistCredit[],
-	resolveArtist: (id: number) => NamedReference,
+	resolveArtist: EditReferences["artist"],
 ) {
 	return credits.map(({ artist_id, ...credit }) => ({
 		...resolveArtist(artist_id),

@@ -35,6 +35,8 @@ export function ErrorMessage<T extends "span" | "li" = "span">(
 			{/** @ts-expect-error */}
 			<Dynamic
 				component={props.as ?? "span"}
+				data-form-error
+				tabIndex={-1}
 				{...others}
 				{...stylex.attrs(styles.error, local.styles)}
 			>

@@ -7,28 +7,19 @@ import {
 	ReleaseInput,
 	TrackInput,
 } from "~/domain/release"
-import { EntityId, NewCorrection } from "~/domain/shared/schema"
-import type { SimpleEvent, SimpleLabel } from "~/hey-api"
+import { NewCorrection } from "~/domain/shared/schema"
 import { vSimpleEvent, vSimpleLabel } from "~/hey-api/valibot.gen"
 import {
 	ArtistReference,
 	CreditRoleReference,
 	LanguageReference,
+	referenceSchema,
 	SelectedArtists,
 	SongReference,
 } from "~/view/entity/schema"
 
-interface Event extends SimpleEvent {
-	id: SimpleEvent["id"]
-}
-const eventSchema = v.object({ ...vSimpleEvent.entries, id: EntityId })
-const EventReference = v.custom<Event>((value) => v.is(eventSchema, value))
-
-interface Label extends SimpleLabel {
-	id: SimpleLabel["id"]
-}
-const labelSchema = v.object({ ...vSimpleLabel.entries, id: EntityId })
-const LabelReference = v.custom<Label>((value) => v.is(labelSchema, value))
+const EventReference = referenceSchema(vSimpleEvent.entries)
+const LabelReference = referenceSchema(vSimpleLabel.entries)
 
 const localizedTitleSchema = v.pipe(
 	v.object({
@@ -85,12 +76,12 @@ const release = v.pipe(
 	v.object({
 		...releaseFields,
 		artists: artistsSchema,
-		events: v.pipe(
+		release_events: v.pipe(
 			v.array(EventReference),
 			v.transform((events) => events.map((event) => event.id)),
 		),
 		localized_titles: v.array(localizedTitleSchema),
-		catalog_nums: v.array(catalogNumberSchema),
+		catalog_numbers: v.array(catalogNumberSchema),
 		credits: v.array(creditSchema),
 		tracks: v.array(trackSchema),
 	}),

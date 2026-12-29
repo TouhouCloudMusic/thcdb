@@ -198,11 +198,237 @@ async fn editing_a_group_proposal_loads_its_members_and_shared_role_once()
             .await?;
     assert_eq!(
         editor["references"]["artists"],
-        json!([{"id": first.id, "name": "Aya"}, {"id": second.id, "name": "Marisa"}])
+        json!([{"kind": "Resolved", "id": first.id, "name": "Aya"}, {"kind": "Resolved", "id": second.id, "name": "Marisa"}])
     );
     assert_eq!(
         editor["references"]["roles"],
-        json!([{"id": role, "name": "Backing vocals"}])
+        json!([{"kind": "Resolved", "id": role, "name": "Backing vocals"}])
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_deleted_member_stays_in_the_proposal_until_the_author_repairs_it()
+-> Result<()> {
+    use axum::body::to_bytes;
+    use serde_json::Value;
+    use tower::ServiceExt;
+
+    use crate::adapter::inbound::rest::CurrentUser;
+
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let app = artist_correction_router(&state);
+    let conn = &state.sea_orm_repo.conn;
+    let author = MockUser::with_label("membership_author")
+        .insert(conn)
+        .await?
+        .into();
+    let approver = test_support::moderator(conn, "membership_approver").await?;
+    let removed = MockArtist::named("Removed").insert(conn).await?.id;
+    let retained = MockArtist::named("Retained").insert(conn).await?.id;
+    let group = test_support::create(
+        &app,
+        &author,
+        "artist",
+        json!({"name": "Duo", "artist_type": "Multiple"}),
+    )
+    .await?;
+    let memberships = json!([
+        {"artist_id": removed, "roles": [], "tenure": []},
+        {"artist_id": retained, "roles": [], "tenure": []},
+    ]);
+    let correction = test_support::submit_edit(&app, &author, "artist", group, None,
+        json!({"name": "Duo", "artist_type": "Multiple", "memberships": memberships})).await?;
+    let open = async || {
+        test_support::open_editor(
+            &app,
+            &author,
+            "artist",
+            group,
+            Some(correction),
+        )
+        .await
+    };
+    let editor = open().await?;
+    entity::artist::Entity::delete_by_id(removed)
+        .exec(conn)
+        .await?;
+
+    let invalid = json!({"kind": "Unresolved", "id": removed});
+    let artists = json!([invalid, {"kind": "Resolved", "id": retained, "name": "Retained"}]);
+    let reopened = open().await?;
+    assert_eq!(reopened["kind"], "Edit");
+    assert_eq!(reopened["initial"]["memberships"], memberships);
+    assert_eq!(reopened["references"]["artists"], artists);
+
+    let preview = format!("/correction/edit/artist/{group}/preview");
+    let submit = format!("/artist/{group}/correction/{correction}");
+    let mut draft = json!({
+        "data": editor["initial"], "description": "Updated group",
+        "baseline_snapshot": editor["baseline_snapshot"],
+        "submission_id": editor["submission"]["submission_id"],
+    });
+    let reject = async |path: &str,
+                        status: StatusCode,
+                        mut body: Value|
+           -> Result<Value> {
+        if path == preview {
+            body["correction_id"] = json!(correction);
+        }
+        let request = Request::post(path)
+            .extension(CurrentUser(author.clone()))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))?;
+        let response = app.clone().oneshot(request).await?;
+        assert_eq!(response.status(), status);
+        let body = to_bytes(response.into_body(), 64 * 1024).await?;
+        Ok(serde_json::from_slice(&body)?)
+    };
+    for path in [&preview, &submit] {
+        let error =
+            reject(path, StatusCode::BAD_REQUEST, draft.clone()).await?;
+        assert_eq!(
+            error,
+            json!({
+                "kind": "InvalidReferences",
+                "references": {
+                    "artists": [invalid], "roles": [], "labels": [], "events": [],
+                    "songs": [], "tags": [], "languages": [],
+                }
+            })
+        );
+    }
+
+    let rename = test_support::submit_edit(
+        &app,
+        &author,
+        "artist",
+        group,
+        None,
+        json!({"name": "Renamed", "artist_type": "Multiple"}),
+    )
+    .await?;
+    test_support::approve_latest(&state, rename, approver).await?;
+    let outdated = open().await?;
+    assert_eq!(outdated["kind"], "Outdated");
+    assert_eq!(outdated["references"]["artists"], artists);
+    assert_eq!(outdated["merge"]["merged"]["memberships"], memberships);
+    assert_eq!(outdated["merge"]["conflicts"], json!([]));
+    for path in [&preview, &submit] {
+        let error = reject(path, StatusCode::CONFLICT, draft.clone()).await?;
+        assert_eq!(error["kind"], "PublishedChanged");
+        assert_eq!(error["edit"]["references"]["artists"], artists);
+        assert_eq!(error["edit"]["merge"], outdated["merge"]);
+    }
+
+    draft["baseline_snapshot"] = outdated["baseline_snapshot"].clone();
+    draft["data"] = outdated["merge"]["merged"].clone();
+    draft["data"]["memberships"] = json!([memberships[1]]);
+    let mut repaired_preview = draft.clone();
+    repaired_preview["correction_id"] = json!(correction);
+    let diff =
+        test_support::post(&app, &author, &preview, repaired_preview).await?;
+    assert!(
+        !diff
+            .as_array()
+            .context("a preview returns a list of changes")?
+            .is_empty()
+    );
+    test_support::post(&app, &author, &submit, draft).await?;
+    let repaired = open().await?;
+    assert_eq!(repaired["kind"], "Edit");
+    assert_eq!(repaired["initial"]["memberships"], json!([memberships[1]]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn rejoining_appends_to_both_lists_after_removals_from_opposite_sides()
+-> Result<()> {
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let app = artist_correction_router(&state);
+    let conn = &state.sea_orm_repo.conn;
+    let author = MockUser::with_label("returning_member_author")
+        .insert(conn)
+        .await?
+        .into();
+    let approver =
+        test_support::moderator(conn, "returning_member_approver").await?;
+    let returning = MockArtist::named("Returning").insert(conn).await?.id;
+    let staying = MockArtist::named("Staying").insert(conn).await?.id;
+    let membership = |id| json!({"artist_id": id, "roles": [], "tenure": []});
+    let lineup = |memberships| {
+        json!({
+            "name": "Original group", "artist_type": "Multiple",
+            "memberships": memberships,
+        })
+    };
+    let original = lineup(json!([membership(returning), membership(staying)]));
+    let group = test_support::create(&app, &author, "artist", original).await?;
+
+    let create_group = async |name: &str| {
+        let data = json!({"name": name, "artist_type": "Multiple"});
+        test_support::create(&app, &author, "artist", data).await
+    };
+    let first = create_group("First group").await?;
+    let second = create_group("Second group").await?;
+    let temporary = create_group("Temporary group").await?;
+    let leave = test_support::submit_edit(
+        &app,
+        &author,
+        "artist",
+        returning,
+        None,
+        json!({
+            "name": "Returning", "artist_type": "Solo",
+            "memberships": [
+                membership(temporary), membership(second), membership(first),
+            ],
+        }),
+    )
+    .await?;
+    test_support::approve_latest(&state, leave, approver.clone()).await?;
+
+    let remove = test_support::submit_edit(
+        &app,
+        &author,
+        "artist",
+        temporary,
+        None,
+        json!({"name": "Temporary group", "artist_type": "Multiple", "memberships": []}),
+    )
+    .await?;
+    test_support::approve_latest(&state, remove, approver.clone()).await?;
+
+    let memberships = async |id| {
+        let editor =
+            test_support::open_editor(&app, &author, "artist", id, None)
+                .await?;
+        anyhow::Ok(editor["initial"]["memberships"].clone())
+    };
+    assert_eq!(memberships(group).await?, json!([membership(staying)]));
+    assert_eq!(
+        memberships(returning).await?,
+        json!([membership(second), membership(first)])
+    );
+
+    let revised = json!([membership(staying), membership(returning)]);
+    let rejoin = test_support::submit_edit(
+        &app,
+        &author,
+        "artist",
+        group,
+        None,
+        lineup(revised.clone()),
+    )
+    .await?;
+    test_support::approve_latest(&state, rejoin, approver).await?;
+
+    assert_eq!(memberships(group).await?, revised);
+    assert_eq!(
+        memberships(returning).await?,
+        json!([membership(second), membership(first), membership(group)])
     );
     Ok(())
 }
@@ -370,14 +596,13 @@ async fn reordering_roles_in_a_group_makes_the_members_pending_rename_outdated()
             correction_id,
         )
         .await?;
-        assert_eq!(
-            editor["kind"],
-            if correction_id.is_some() {
-                "Outdated"
-            } else {
-                "New"
-            }
-        );
+        let data = if correction_id.is_some() {
+            assert_eq!(editor["kind"], "Outdated");
+            &editor["merge"]["merged"]
+        } else {
+            assert_eq!(editor["kind"], "New");
+            &editor["initial"]
+        };
         assert_eq!(
             editor["baseline_snapshot"]["memberships"],
             json!([{
@@ -386,7 +611,7 @@ async fn reordering_roles_in_a_group_makes_the_members_pending_rename_outdated()
             }])
         );
         assert_eq!(
-            editor["initial"]["memberships"],
+            data["memberships"],
             json!([{"artist_id": other, "roles": [bassist, vocalist], "tenure": []}])
         );
         let detail = artist_repo::find::find_one(conn, id, None, None)
@@ -471,6 +696,89 @@ async fn creating_and_editing_artists_reject_invalid_memberships() -> Result<()>
             "/artist"
         };
         test_support::assert_bad_request(&app, &author, path, body).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn stale_group_edits_drop_a_departed_member_before_checking_their_new_type()
+-> Result<()> {
+    use axum::body::to_bytes;
+    use serde_json::Value;
+    use tower::ServiceExt;
+
+    use crate::adapter::inbound::rest::CurrentUser;
+
+    let (state, _images) = test_state().await?;
+    let state = ArcAppState::new(Arc::new(state));
+    let app = artist_correction_router(&state);
+    let conn = &state.sea_orm_repo.conn;
+    let author = MockUser::with_label("stale_group_author")
+        .insert(conn)
+        .await?
+        .into();
+    let approver =
+        test_support::moderator(conn, "stale_group_approver").await?;
+    let member = MockArtist::named("Member").insert(conn).await?.id;
+    let mut group_data = json!({
+        "name": "Group", "artist_type": "Multiple",
+        "memberships": [{"artist_id": member, "roles": [], "tenure": []}],
+    });
+    let group =
+        test_support::create(&app, &author, "artist", group_data.clone())
+            .await?;
+    group_data["name"] = json!("First proposal");
+    let correction = test_support::submit_edit(
+        &app, &author, "artist", group, None, group_data,
+    )
+    .await?;
+    let editor = test_support::open_editor(
+        &app,
+        &author,
+        "artist",
+        group,
+        Some(correction),
+    )
+    .await?;
+
+    let change = test_support::submit_edit(
+        &app,
+        &author,
+        "artist",
+        member,
+        None,
+        json!({"name": "Member", "artist_type": "Multiple"}),
+    )
+    .await?;
+    test_support::approve_latest(&state, change, approver).await?;
+
+    let mut draft = json!({
+        "data": editor["initial"],
+        "description": "",
+        "baseline_snapshot": editor["baseline_snapshot"],
+        "submission_id": editor["submission"]["submission_id"],
+    });
+    draft["data"]["name"] = json!("Local rename");
+    let mut preview = draft.clone();
+    preview["correction_id"] = json!(correction);
+    for (path, body) in [
+        (format!("/correction/edit/artist/{group}/preview"), preview),
+        (format!("/artist/{group}/correction/{correction}"), draft),
+    ] {
+        let request = Request::post(path)
+            .extension(CurrentUser(author.clone()))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))?;
+        let response = app.clone().oneshot(request).await?;
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let body = to_bytes(response.into_body(), 64 * 1024).await?;
+        let conflict: Value = serde_json::from_slice(&body)?;
+        assert_eq!(conflict["kind"], "PublishedChanged");
+        let merge = &conflict["edit"]["merge"];
+        assert_eq!(merge["entity_type"], "Artist");
+        assert_eq!(merge["merged"]["name"], "Local rename");
+        assert_eq!(merge["merged"]["memberships"], json!([]));
+        assert_eq!(merge["conflicts"], json!([]));
     }
     Ok(())
 }
@@ -742,9 +1050,8 @@ async fn approving_an_artist_edit_clears_the_location_and_replaces_aliases_and_l
         "text_aliases": ["Beta", "Alpha", "Beta"],
         "links": ["https://example.com/old", "HTTPS://EXAMPLE.COM:443", "https://EXAMPLE.COM"],
     })).await?;
-    let before = serde_json::to_value(
-        artist_repo::correction::Snapshot::load(conn, id).await?,
-    )?;
+    let before =
+        serde_json::to_value(artist_repo::correction::load(conn, id).await?)?;
     assert_eq!(
         before["start_location"],
         json!({"country": "JP", "province": "Kyoto", "city": "Uji"})
@@ -789,9 +1096,8 @@ async fn approving_an_artist_edit_clears_the_location_and_replaces_aliases_and_l
     .context("approval must not touch the retained alias or link")??;
     other.rollback().await?;
 
-    let after = serde_json::to_value(
-        artist_repo::correction::Snapshot::load(conn, id).await?,
-    )?;
+    let after =
+        serde_json::to_value(artist_repo::correction::load(conn, id).await?)?;
     assert!(after["start_location"].is_null());
     assert_eq!(after["current_location"], json!({"country": "JP"}));
     assert_eq!(after["aliases"], json!([new_alias.id, retained.id]));
@@ -892,22 +1198,19 @@ async fn concurrent_alias_reorders_and_reinsertions_preserve_both_orders()
                 .collect::<Vec<_>>(),
             expected
         );
-        let snapshot =
-            artist_repo::correction::Snapshot::load(conn, id).await?;
+        let snapshot = artist_repo::correction::load(conn, id).await?;
         assert_eq!(serde_json::to_value(snapshot)?["aliases"], json!(expected));
     }
 
     for aliases in [vec![], vec![first, last]] {
         let edit = edit(middle, middle_name, &aliases).await?;
         test_support::approve_latest(&state, edit, approver.clone()).await?;
-        let snapshot =
-            artist_repo::correction::Snapshot::load(conn, middle).await?;
+        let snapshot = artist_repo::correction::load(conn, middle).await?;
         assert_eq!(serde_json::to_value(snapshot)?["aliases"], json!(aliases));
     }
 
     for (id, expected) in [(first, [last, middle]), (last, [first, middle])] {
-        let snapshot =
-            artist_repo::correction::Snapshot::load(conn, id).await?;
+        let snapshot = artist_repo::correction::load(conn, id).await?;
         assert_eq!(serde_json::to_value(snapshot)?["aliases"], json!(expected));
     }
     Ok(())

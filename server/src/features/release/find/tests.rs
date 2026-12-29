@@ -41,7 +41,7 @@ async fn loading_a_release_keeps_artists_on_their_tracks_and_credits()
             {"song_id": song.id, "disc_index": 0, "artists": [{"artist_id": guest.id}]},
             {"song_id": song.id, "disc_index": 0, "artists": []},
         ],
-        "catalog_nums": [], "events": [], "localized_titles": [], "links": [],
+        "catalog_numbers": [], "release_events": [], "localized_titles": [], "links": [],
     }))?;
     let id = mutation::create(conn, release).await?;
 

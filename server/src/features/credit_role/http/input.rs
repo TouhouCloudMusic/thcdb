@@ -2,7 +2,7 @@ use credit_role_repo::mutation::NewCreditRole;
 use domain::validation::ValidationError;
 
 #[derive(serde::Deserialize)]
-pub(super) struct CreditRoleInput {
+pub(crate) struct CreditRoleInput {
     name: String,
     short_description: Option<String>,
     description: Option<String>,

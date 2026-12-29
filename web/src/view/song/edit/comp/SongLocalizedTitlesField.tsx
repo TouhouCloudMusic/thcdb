@@ -106,6 +106,7 @@ function LocalizedTitleRow(props: { of: SongFormStore; index: number }) {
 			/>
 			<div {...stylex.attrs(rowStyles.removeControl)}>
 				<Button
+					aria-label={t`Remove`}
 					onClick={removeTitle}
 					appearance="ghost"
 					tone="gray"

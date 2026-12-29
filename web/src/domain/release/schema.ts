@@ -1,7 +1,7 @@
 import { Nil } from "@thc/toolkit/data"
 import * as v from "valibot"
 
-import { DateWithPrecision } from "~/domain/shared"
+import { DateRange, DateWithPrecision } from "~/domain/shared"
 import { ArtistCredits } from "~/domain/shared/artistCredit"
 import {
 	EntityId,
@@ -75,14 +75,13 @@ export const ReleaseInput = v.pipe(
 		title: EntityIdent,
 		release_type: ReleaseType,
 		release_date: v.undefinedable(DateWithPrecision.Schema),
-		recording_date_start: v.undefinedable(DateWithPrecision.Schema),
-		recording_date_end: v.undefinedable(DateWithPrecision.Schema),
+		recording_period: DateRange.Schema,
 		localized_titles: v.array(NewLocalizedTitle),
 		artists: v.pipe(ArtistCredits, v.minLength(1, "Release must have artists")),
-		events: v.array(EntityId),
-		catalog_nums: v.array(CatalogNumberInput),
+		release_events: v.array(EntityId),
+		catalog_numbers: v.array(CatalogNumberInput),
 		credits: v.array(CreditInput),
-		discs: v.array(DiscInput),
+		discs: v.pipe(v.array(DiscInput), v.minLength(1)),
 		tracks: v.array(TrackInput),
 		links: v.array(HttpUrl),
 	}),

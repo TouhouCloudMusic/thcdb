@@ -229,6 +229,9 @@ import type {
 	PendingImageQueueData,
 	PendingImageQueueErrors,
 	PendingImageQueueResponses,
+	PreviewCorrectionData,
+	PreviewCorrectionErrors,
+	PreviewCorrectionResponses,
 	ProfileData,
 	ProfileErrors,
 	ProfileImageQueueData,
@@ -863,6 +866,27 @@ export const getCorrectionEditData = <ThrowOnError extends boolean = false>(
 		security: [{ scheme: "basic", type: "http" }],
 		url: "/correction/edit/{entity_type}/{entity_id}",
 		...options,
+	})
+
+export const previewCorrection = <ThrowOnError extends boolean = false>(
+	options: Options<PreviewCorrectionData, ThrowOnError>,
+): RequestResult<
+	PreviewCorrectionResponses,
+	PreviewCorrectionErrors,
+	ThrowOnError
+> =>
+	(options.client ?? client).post<
+		PreviewCorrectionResponses,
+		PreviewCorrectionErrors,
+		ThrowOnError
+	>({
+		security: [{ scheme: "basic", type: "http" }],
+		url: "/correction/edit/{entity_type}/{entity_id}/preview",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options.headers,
+		},
 	})
 
 export const compareCorrections = <ThrowOnError extends boolean = false>(

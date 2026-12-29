@@ -1,28 +1,38 @@
-use artist_repo::mutation::{NewArtist, NewMembership};
-use domain::date::DateWithPrecision;
+use artist_core::{ArtistForm, NewMembership};
+use domain::date::DateRange;
 use domain::validation::ValidationError;
 use entity::enums::ArtistType;
+use serde_with::DefaultOnNull;
 
 use crate::features::correction::input::{
     LocalizedNameInput, LocationInput, convert_list, links,
 };
 
+#[cfg(test)]
+mod tests;
+
+#[serde_with::apply(
+    Vec =>
+        #[serde(default)]
+        #[serde_as(deserialize_as = "DefaultOnNull")],
+)]
+#[serde_with::serde_as]
 #[derive(serde::Deserialize)]
-pub(super) struct ArtistInput {
+#[serde(deny_unknown_fields)]
+pub(crate) struct ArtistInput {
     name: String,
     artist_type: ArtistType,
-    aliases: Option<Vec<i32>>,
+    aliases: Vec<i32>,
     text_aliases: Option<Vec<String>>,
-    start_date: Option<DateWithPrecision>,
-    end_date: Option<DateWithPrecision>,
-    links: Option<Vec<String>>,
-    localized_names: Option<Vec<LocalizedNameInput>>,
+    dates: Option<DateRange>,
+    links: Vec<String>,
+    localized_names: Vec<LocalizedNameInput>,
     start_location: Option<LocationInput>,
     current_location: Option<LocationInput>,
-    memberships: Option<Vec<NewMembership>>,
+    memberships: Vec<NewMembership>,
 }
 
-impl TryFrom<ArtistInput> for NewArtist {
+impl TryFrom<ArtistInput> for ArtistForm {
     type Error = ValidationError;
 
     fn try_from(input: ArtistInput) -> Result<Self, Self::Error> {
@@ -31,13 +41,9 @@ impl TryFrom<ArtistInput> for NewArtist {
             artist_type: input.artist_type,
             aliases: input.aliases,
             text_aliases: input.text_aliases.map(convert_list).transpose()?,
-            start_date: input.start_date,
-            end_date: input.end_date,
-            links: input.links.map(links).transpose()?,
-            localized_names: input
-                .localized_names
-                .map(convert_list)
-                .transpose()?,
+            dates: input.dates,
+            links: links(input.links)?,
+            localized_names: convert_list(input.localized_names)?,
             start_location: input
                 .start_location
                 .map(TryInto::try_into)

@@ -1,4 +1,4 @@
-import { Form } from "@formisch/solid"
+import { getInput } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { ArrowLeftIcon } from "@thc/icons/radix"
@@ -6,7 +6,6 @@ import type { JSX } from "solid-js"
 import { Show, untrack } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
-import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
 import {
@@ -19,6 +18,7 @@ import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
+import { CorrectionFormActions } from "~/view/correction/submission/CorrectionFormActions"
 import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { ArtistFormAliasesField } from "./comp/Aliases"
@@ -27,7 +27,7 @@ import { ArtistFormArtistTypeField } from "./comp/ArtistType"
 import { ArtistFormDateFields } from "./comp/Date"
 import { ArtistFormActions } from "./comp/FormActions"
 import { ArtistFormLocalizedNames } from "./comp/LocalizedNames"
-import { ArtistFormLocationFields } from "./comp/Locations"
+import { ArtistFormLocationField } from "./comp/Locations"
 import { ArtistFormMembership } from "./comp/Membership"
 import { ArtistFormTextAliases } from "./comp/TextAliases"
 import { ArtistFormProvider, createArtistFormController } from "./context"
@@ -130,61 +130,89 @@ export function EditArtistPage(props: Props): JSX.Element {
 	const form = controller.formStore
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	const { handleSubmit, isSubmitting, submissionError } =
-		createEntityFormSubmit({
-			form,
-			entityType: "Artist",
-			target: props,
-			mutations: {
-				create: createArtistMutation,
-				submit: upsertArtistCorrectionMutation,
-				update: updateArtistPendingCorrectionMutation,
-			},
-		})
+	const {
+		CorrectionForm,
+		formProps,
+		EditField,
+		showField,
+		actionProps,
+		submissionError,
+	} = createEntityFormSubmit({
+		form,
+		entityType: "Artist",
+		target: props,
+		references() {
+			const { aliases, memberships, localized_names } = getInput(form).data
+			return {
+				artists: [...aliases, ...memberships.map(({ artist }) => artist)],
+				roles: memberships.flatMap(({ roles }) => roles),
+				languages: localized_names?.map(({ language }) => language) ?? [],
+			}
+		},
+		mutations: {
+			create: createArtistMutation,
+			submit: upsertArtistCorrectionMutation,
+			update: updateArtistPendingCorrectionMutation,
+		},
+	})
 
 	return (
 		<PageLayout styles={[styles.page]}>
 			<PageHeader type={props.type} />
 			<ArtistFormProvider value={controller}>
-				<Form
+				<CorrectionForm
 					of={form}
 					{...stylex.attrs(styles.form)}
-					onSubmit={handleSubmit}
-					onReset={(event) => {
-						event.preventDefault()
-						event.stopImmediatePropagation()
-						controller.reset()
-					}}
+					{...formProps}
+					resetForm={controller.reset}
 				>
 					<div {...stylex.attrs(styles.fields)}>
-						<ArtistFormNameField />
+						<EditField field="name">
+							<ArtistFormNameField />
+						</EditField>
 
-						<ArtistFormArtistTypeField />
+						<Show when={showField("artist_type")}>
+							<ArtistFormArtistTypeField />
+						</Show>
 
-						<ArtistFormLocalizedNames />
+						<EditField field="localized_names">
+							<ArtistFormLocalizedNames />
+						</EditField>
 
-						<ArtistFormAliasesField styles={styles.field} />
+						<EditField field="aliases">
+							<ArtistFormAliasesField styles={styles.field} />
+						</EditField>
 
-						<ArtistFormTextAliases styles={styles.field} />
+						<EditField field="text_aliases">
+							<ArtistFormTextAliases styles={styles.field} />
+						</EditField>
 
-						<ArtistFormDateFields />
+						<EditField field="dates">
+							<ArtistFormDateFields />
+						</EditField>
 
-						<ArtistFormLocationFields />
+						<EditField field="start_location">
+							<ArtistFormLocationField field="start_location" />
+						</EditField>
+						<EditField field="current_location">
+							<ArtistFormLocationField field="current_location" />
+						</EditField>
 
-						<ArtistFormMembership />
+						<EditField field={["artist_type", "memberships"]}>
+							<ArtistFormMembership />
+						</EditField>
 
-						<ExternalLinksField
-							field={links}
-							styles={styles.field}
-						/>
+						<EditField field="links">
+							<ExternalLinksField
+								field={links}
+								styles={styles.field}
+							/>
+						</EditField>
 
 						<ArtistFormActions error={submissionError()} />
 					</div>
-					<FormActionBar
-						submitting={isSubmitting()}
-						disabled={isSubmitting()}
-					/>
-				</Form>
+					<CorrectionFormActions {...actionProps} />
+				</CorrectionForm>
 			</ArtistFormProvider>
 		</PageLayout>
 	)

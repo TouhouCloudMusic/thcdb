@@ -1,15 +1,11 @@
 import * as v from "valibot"
 
-import { EntityId, NewCorrection } from "~/domain/shared/schema"
+import { NewCorrection } from "~/domain/shared/schema"
 import { NewTag, NewTagRelation } from "~/domain/tag"
-import type { TagRef } from "~/hey-api"
 import { vTagRef } from "~/hey-api/valibot.gen"
+import { referenceSchema } from "~/view/entity/schema"
 
-interface RelatedTag extends Pick<TagRef, "id" | "name"> {
-	id: TagRef["id"]
-}
-const relatedTag = v.object({ id: EntityId, name: vTagRef.entries.name })
-const tag = v.custom<RelatedTag>((value) => v.is(relatedTag, value))
+const tag = referenceSchema({ name: vTagRef.entries.name })
 
 const TagRelation = v.pipe(
 	v.object({

@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import { Cross1Icon, PlusIcon, Pencil1Icon } from "@thc/icons/radix"
-import { For, Show } from "solid-js"
+import { For } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
@@ -14,7 +14,8 @@ import {
 	CreditRoleSearchDialog,
 } from "~/component/form/SearchDialog"
 import { formStyles } from "~/style/primitives"
-import { colors, px } from "~/style/tokens.stylex"
+import { px } from "~/style/tokens.stylex"
+import { CreditReferenceName } from "~/view/entity/CreditReferenceName"
 
 import type { SongFormStore } from "./types"
 
@@ -80,12 +81,6 @@ const rowStyles = stylex.create({
 		display: "grid",
 		gridTemplateColumns: "subgrid",
 	},
-	placeholder: {
-		color: colors.textTertiary,
-	},
-	value: {
-		color: colors.textPrimary,
-	},
 })
 
 function CreditRow(props: { of: SongFormStore; index: number; count: number }) {
@@ -104,6 +99,7 @@ function CreditRow(props: { of: SongFormStore; index: number; count: number }) {
 			path: ["data", "credits", props.index, "role"],
 		}),
 	)
+
 	const removeCredit = () =>
 		remove(props.of, {
 			path: ["data", "credits"],
@@ -113,9 +109,9 @@ function CreditRow(props: { of: SongFormStore; index: number; count: number }) {
 	return (
 		<li {...stylex.attrs(rowStyles.entry)}>
 			<div {...stylex.attrs(rowStyles.selection)}>
-				<CreditEntityLabel
-					placeholder={t`Select artist`}
-					value={artist.input?.name}
+				<CreditReferenceName
+					group="artists"
+					value={artist.input}
 				/>
 				<ArtistSearchDialog
 					onSelect={artist.onInput}
@@ -123,9 +119,10 @@ function CreditRow(props: { of: SongFormStore; index: number; count: number }) {
 				/>
 			</div>
 			<div {...stylex.attrs(rowStyles.selection)}>
-				<CreditEntityLabel
-					placeholder={t`Select role`}
-					value={role.input?.name}
+				<CreditReferenceName
+					group="roles"
+					value={role.input}
+					onRemoveRole={() => role.onInput(undefined)}
 				/>
 				<CreditRoleSearchDialog
 					onSelect={role.onInput}
@@ -133,6 +130,7 @@ function CreditRow(props: { of: SongFormStore; index: number; count: number }) {
 				/>
 			</div>
 			<Button
+				aria-label={t`Remove`}
 				onClick={removeCredit}
 				appearance="ghost"
 				tone="gray"
@@ -202,20 +200,5 @@ export function SongCreditsField(props: {
 				</For>
 			</ul>
 		</div>
-	)
-}
-
-function CreditEntityLabel(props: { value?: string; placeholder: string }) {
-	return (
-		<Show
-			when={props.value}
-			fallback={
-				<span {...stylex.attrs(rowStyles.placeholder)}>
-					{props.placeholder}
-				</span>
-			}
-		>
-			{(val) => <span {...stylex.attrs(rowStyles.value)}>{val()}</span>}
-		</Show>
 	)
 }

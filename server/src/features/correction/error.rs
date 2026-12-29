@@ -2,14 +2,19 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use correction_core::PendingCorrectionError;
+use correction_core::catalog::CorrectionEditReferences;
 use domain::validation::ValidationError;
 use infra_db::error::MutationError;
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::edit::CorrectionEditData;
 use crate::infra::database::error::DatabaseError;
 use crate::shared::error::{InternalError, PermissionDenied};
 use crate::shared::http::api_response::{AppError, Error};
+
+#[cfg(all(test, feature = "integration-test"))]
+mod tests;
 
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "kind")]
@@ -17,6 +22,9 @@ pub(crate) enum SubmissionValidationError {
     EmptyProposal(Error),
     DuplicateSubmission(Error),
     InvalidInput(Error),
+    InvalidReferences {
+        references: Box<CorrectionEditReferences>,
+    },
 }
 
 impl IntoResponse for SubmissionValidationError {
@@ -33,15 +41,31 @@ pub(crate) enum SubmissionConflict {
         error: Error,
         correction_id: i32,
     },
+    PublishedChanged {
+        #[serde(flatten)]
+        error: Error,
+        correction_id: i32,
+        edit: Box<CorrectionEditData>,
+    },
 }
 
+const PUBLISHED_CHANGED: &str = "The published entity has changed";
+
 #[derive(
-    Debug, derive_more::Display, derive_more::Error, derive_more::From,
+    derive_more::Debug,
+    derive_more::Display,
+    derive_more::Error,
+    derive_more::From,
 )]
 pub enum SubmissionError {
     #[display("{_0}")]
     #[from]
     Validation(ValidationError),
+    #[display("The proposal contains invalid references")]
+    InvalidReferences {
+        #[debug(ignore)]
+        references: Box<CorrectionEditReferences>,
+    },
     #[display("The proposal must change the baseline")]
     EmptyProposal,
     #[display("The proposal and description match the latest submission")]
@@ -52,6 +76,12 @@ pub enum SubmissionError {
     NotFound,
     #[display("The correction has a newer submission")]
     SubmissionChanged { correction_id: i32 },
+    #[display("{PUBLISHED_CHANGED}")]
+    PublishedChanged {
+        correction_id: i32,
+        #[debug(ignore)]
+        edit: Box<CorrectionEditData>,
+    },
     #[display("{_0}")]
     #[from(InternalError, DatabaseError, infra_db::error::DatabaseError)]
     Internal(InternalError),
@@ -99,6 +129,10 @@ impl IntoResponse for SubmissionError {
                 SubmissionValidationError::InvalidInput(bad_request())
                     .into_response()
             }
+            SubmissionError::InvalidReferences { references } => {
+                SubmissionValidationError::InvalidReferences { references }
+                    .into_response()
+            }
             SubmissionError::EmptyProposal => {
                 SubmissionValidationError::EmptyProposal(bad_request())
                     .into_response()
@@ -118,6 +152,18 @@ impl IntoResponse for SubmissionError {
                 let body = SubmissionConflict::SubmissionChanged {
                     error: Error::from_err_and_code(&self, status),
                     correction_id,
+                };
+                (status, Json(body)).into_response()
+            }
+            SubmissionError::PublishedChanged {
+                correction_id,
+                edit,
+            } => {
+                let status = StatusCode::CONFLICT;
+                let body = SubmissionConflict::PublishedChanged {
+                    error: Error::from_err_and_code(PUBLISHED_CHANGED, status),
+                    correction_id,
+                    edit,
                 };
                 (status, Json(body)).into_response()
             }
@@ -156,208 +202,5 @@ impl IntoResponse for ReadError {
                 AppError::from(source).into_response()
             }
         }
-    }
-}
-
-#[cfg(all(test, feature = "integration-test"))]
-mod tests {
-    use std::sync::Arc;
-
-    use anyhow::Result;
-    use axum::Router;
-    use infra_testing::MockUser;
-    use serde_json::{Value, json};
-
-    use crate::adapter::inbound::rest::state::ArcAppState;
-    use crate::features::correction::test_support;
-    use crate::features::user::User;
-    use crate::features::{artist, correction, label, release, song, tag};
-    use crate::infra::integration_test::fixture::{MockArtist, MockSong};
-    use crate::infra::integration_test::test_state;
-
-    #[tokio::test]
-    async fn blank_fields_invalid_tenures_and_duplicate_artists_return_400()
-    -> Result<()> {
-        let (state, _images) = test_state().await?;
-        let conn = &state.sea_orm_repo.conn;
-        let author: User = MockUser::with_label("validation_author")
-            .insert(conn)
-            .await?
-            .into();
-        let member = MockArtist::named("Existing member").insert(conn).await?;
-        let app: Router = artist::router()
-            .merge(song::router())
-            .with_state(ArcAppState::new(Arc::new(state)))
-            .into();
-
-        for (path, data) in [
-            ("/song", json!({"title": " \u{3000}"})),
-            (
-                "/song",
-                json!({"title": "Song", "artists": [
-                    {"artist_id": member.id, "credit_name": "\u{0085}"}
-                ]}),
-            ),
-            (
-                "/artist",
-                json!({
-                    "name": "Group",
-                    "artist_type": "Multiple",
-                    "memberships": [{
-                        "artist_id": member.id,
-                        "roles": [],
-                        "tenure": [{"join_year": 2001, "leave_year": 2000}]
-                    }]
-                }),
-            ),
-            (
-                "/song",
-                json!({"title": "Song", "artists": [
-                    {"artist_id": member.id},
-                    {"artist_id": member.id, "credit_name": "Another name"}
-                ]}),
-            ),
-        ] {
-            test_support::assert_bad_request(
-                &app,
-                &author,
-                path,
-                json!({"data": data, "description": ""}),
-            )
-            .await?;
-        }
-        Ok(())
-    }
-
-    async fn assert_invalid_references(
-        app: &Router,
-        author: &User,
-        entity: &str,
-        valid: Value,
-        invalid: Vec<Value>,
-    ) -> Result<()> {
-        let id = test_support::create(app, author, entity, valid).await?;
-        let editor =
-            test_support::open_editor(app, author, entity, id, None).await?;
-        for data in invalid {
-            test_support::assert_bad_request(
-                app,
-                author,
-                &format!("/{entity}"),
-                json!({"data": data, "description": ""}),
-            )
-            .await?;
-            test_support::assert_bad_request(
-                app,
-                author,
-                &format!("/{entity}/{id}"),
-                json!({
-                    "data": data, "description": "",
-                    "baseline_snapshot": editor["baseline_snapshot"]
-                }),
-            )
-            .await?;
-        }
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn creating_or_editing_rejects_missing_and_duplicate_references()
-    -> Result<()> {
-        let (state, _images) = test_state().await?;
-        let conn = &state.sea_orm_repo.conn;
-        let author = MockUser::with_label("reference_author")
-            .insert(conn)
-            .await?
-            .into();
-        let artist = MockArtist::named("Contributor").insert(conn).await?;
-        let track = MockSong::titled("Track").insert(conn).await?;
-        let app = label::router()
-            .merge(artist::router())
-            .merge(song::router())
-            .merge(release::router())
-            .merge(tag::router())
-            .merge(correction::router())
-            .with_state(ArcAppState::new(Arc::new(state)))
-            .into();
-
-        let release = |artists: &[i32]| {
-            let artists = artists
-                .iter()
-                .map(|id| json!({"artist_id": id}))
-                .collect::<Vec<_>>();
-            json!({
-                "release_type": "Album", "title": "Album", "artists": [],
-                "catalog_nums": [], "credits": [], "discs": [{}],
-                "events": [], "localized_titles": [], "links": [],
-                "tracks": [{"song_id": track.id, "disc_index": 0, "artists": artists}]
-            })
-        };
-        let target = test_support::create(
-            &app,
-            &author,
-            "tag",
-            json!({"name": "Target", "type": "Genre"}),
-        )
-        .await?;
-        let tag = |second_type: &str| {
-            json!({
-                "name": "Duplicate target", "type": "Genre",
-                "relations": [
-                    {"related_tag_id": target, "type": "Inherit"},
-                    {"related_tag_id": target, "type": second_type}
-                ]
-            })
-        };
-        let missing = i32::MAX;
-        let duplicate = json!({"language_id": 1, "name": "Translation"});
-        for (entity, valid, invalid) in [
-            (
-                "artist",
-                json!({"name": "Artist", "artist_type": "Solo"}),
-                vec![json!({
-                    "name": "Artist", "artist_type": "Solo",
-                    "localized_names": [duplicate, duplicate]
-                })],
-            ),
-            (
-                "label",
-                json!({"name": "Label"}),
-                vec![
-                    json!({"name": "Label", "founders": [artist.id, missing]}),
-                    json!({"name": "Label", "founders": [artist.id, artist.id]}),
-                ],
-            ),
-            (
-                "song",
-                json!({"title": "Song"}),
-                vec![
-                    json!({"title": "Song", "localized_titles": [duplicate, duplicate]}),
-                    json!({"title": "Song", "credits": [
-                        {"artist_id": artist.id, "role_id": missing}
-                    ]}),
-                    json!({"title": "Song", "credits": [
-                        {"artist_id": artist.id}, {"artist_id": artist.id}
-                    ]}),
-                ],
-            ),
-            (
-                "tag",
-                json!({"name": "Source", "type": "Genre"}),
-                vec![tag("Derive"), tag("Inherit")],
-            ),
-            (
-                "release",
-                release(&[]),
-                vec![
-                    release(&[artist.id, missing]),
-                    release(&[artist.id, artist.id]),
-                ],
-            ),
-        ] {
-            assert_invalid_references(&app, &author, entity, valid, invalid)
-                .await?;
-        }
-        Ok(())
     }
 }

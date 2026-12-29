@@ -1,6 +1,7 @@
 use axum::extract::FromRef;
 use infra_db::SeaOrmRepository;
-use song_repo::mutation::{self, NewSong};
+use song_core::{NewSong, SongForm};
+use song_repo::mutation;
 
 use crate::adapter::inbound::rest::state::ArcAppState;
 use crate::features::correction::{
@@ -31,7 +32,7 @@ impl Service {
             data,
             author,
             description,
-        }: NewCorrection<NewSong>,
+        }: NewCorrection<SongForm>,
     ) -> Result<CorrectionSubmitResult, SubmissionError> {
         let tx_repo = self
             .repo
@@ -39,8 +40,9 @@ impl Service {
             .await
             .map_err(crate::infra::database::error::DatabaseError::from)?;
 
-        let entity_id = mutation::create(tx_repo.conn(), &data).await?;
-        let correction_id = correction_service::create::<NewSong>(
+        let song = NewSong::try_from(data)?;
+        let entity_id = mutation::create(tx_repo.conn(), &song).await?;
+        let correction_id = correction_service::create::<SongForm>(
             &tx_repo,
             entity_id,
             author,

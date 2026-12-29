@@ -2,6 +2,7 @@ mod input;
 
 use axum::extract::{Path, State};
 use event_repo::mutation::NewEvent;
+pub(crate) use input::EventInput;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 

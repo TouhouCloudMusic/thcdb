@@ -9,6 +9,7 @@ import { setDay, setMonth, setYear, storeToValue, valueToStore } from "./state"
 
 export interface DateWithPrecisionProps {
 	styles?: StyleXStyles
+	invalid?: boolean
 	value?: Partial<TDateWithPrecision.In>
 	setValue: (val?: TDateWithPrecision.In) => void
 }
@@ -30,6 +31,7 @@ export function DateWithPrecision(props: DateWithPrecisionProps) {
 		<>
 			<InputField.Root
 				styles={props.styles}
+				invalid={props.invalid}
 				value={store().year?.toString() ?? ""}
 				onChange={setYearRaw}
 			>
@@ -43,6 +45,7 @@ export function DateWithPrecision(props: DateWithPrecisionProps) {
 			</InputField.Root>
 			<InputField.Root
 				styles={props.styles}
+				invalid={props.invalid}
 				value={store().month?.toString() ?? ""}
 				onChange={setMonthRaw}
 			>
@@ -57,6 +60,7 @@ export function DateWithPrecision(props: DateWithPrecisionProps) {
 			</InputField.Root>
 			<InputField.Root
 				styles={props.styles}
+				invalid={props.invalid}
 				value={store().day?.toString() ?? ""}
 				onChange={setDayRaw}
 			>

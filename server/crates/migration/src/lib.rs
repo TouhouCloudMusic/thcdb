@@ -92,6 +92,7 @@ migrations![
     m20261219_000000_enforce_track_disc_release,
     m20261220_000000_deduplicate_localized_names_titles_and_tenures,
     m20261224_000000_allow_parallel_corrections,
+    m20261229_000000_group_correction_snapshot_dates,
 ];
 
 macro_rules! migration {

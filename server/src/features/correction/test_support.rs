@@ -116,14 +116,15 @@ pub(crate) async fn assert_bad_request(
     author: &User,
     path: &str,
     body: Value,
-) -> Result<()> {
+) -> Result<Value> {
     let request = Request::post(path)
         .extension(CurrentUser(author.clone()))
         .header("content-type", "application/json")
         .body(Body::from(body.to_string()))?;
-    let status = app.clone().oneshot(request).await?.status();
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{path} {body}");
-    Ok(())
+    let response = app.clone().oneshot(request).await?;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path} {body}");
+    let body = to_bytes(response.into_body(), 64 * 1024).await?;
+    Ok(serde_json::from_slice(&body)?)
 }
 
 pub(super) async fn grant_moderation(

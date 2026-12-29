@@ -1,40 +1,43 @@
 import * as v from "valibot"
 
-import { DateWithPrecision } from "~/domain/shared"
-import type { NewRelease } from "~/hey-api"
-import { vNewRelease } from "~/hey-api/valibot.gen"
+import { DateRange, DateWithPrecision } from "~/domain/shared"
+import type { MergedRelease } from "~/hey-api"
+import { vMergedRelease } from "~/hey-api/valibot.gen"
 import { defineCorrectionEditor } from "~/view/correction/editor"
-import { creditedArtists } from "~/view/entity/references"
+import type { CorrectionEdit } from "~/view/correction/model"
+import { createEditReferences, creditedArtists } from "~/view/entity/references"
 import type { EditReferences } from "~/view/entity/references"
-import { StoredLinks } from "~/view/entity/schema"
 
 import type { ReleaseFormInput } from "./schema"
 
-export function prepareReleaseEdit(
-	data: NewRelease,
-	references: EditReferences,
-): ReleaseFormInput["data"] {
+function prepareReleaseEdit(data: MergedRelease, references: EditReferences) {
 	return {
-		...data,
+		title: data.title,
+		release_type: data.release_type,
+		discs: data.discs ?? [],
+		links: data.links ?? [],
 		release_date: DateWithPrecision.toInput(data.release_date),
-		recording_date_start: DateWithPrecision.toInput(data.recording_date_start),
-		recording_date_end: DateWithPrecision.toInput(data.recording_date_end),
-		localized_titles: data.localized_titles.map(({ language_id, title }) => ({
-			language: references.language(language_id),
-			title,
-		})),
-		artists: creditedArtists(data.artists, references.artist),
-		events: data.events.map(references.event),
-		catalog_nums: data.catalog_nums.map(({ catalog_number, label_id }) => ({
-			catalog_number,
-			label: label_id == null ? undefined : references.label(label_id),
-		})),
-		credits: data.credits.map(({ artist_id, role_id, on }) => ({
+		recording_period: DateRange.toInput(data.recording_period),
+		localized_titles: (data.localized_titles ?? []).map(
+			({ language_id, title }) => ({
+				language: references.language(language_id),
+				title,
+			}),
+		),
+		artists: creditedArtists(data.artists ?? [], references.artist),
+		release_events: (data.release_events ?? []).map(references.event),
+		catalog_numbers: (data.catalog_numbers ?? []).map(
+			({ catalog_number, label_id }) => ({
+				catalog_number,
+				label: label_id == null ? undefined : references.label(label_id),
+			}),
+		),
+		credits: (data.credits ?? []).map(({ artist_id, role_id, on }) => ({
 			artist: references.artist(artist_id),
 			role: references.role(role_id),
 			on,
 		})),
-		tracks: data.tracks.map((track) => ({
+		tracks: (data.tracks ?? []).map((track) => ({
 			id: track.id,
 			disc_index: track.disc_index,
 			display_title: track.display_title,
@@ -43,16 +46,29 @@ export function prepareReleaseEdit(
 			artists: creditedArtists(track.artists, references.artist),
 			song: references.song(track.song_id),
 		})),
-	}
+	} satisfies Partial<ReleaseFormInput["data"]>
 }
 
-const ReleaseEditSchema = v.object({
-	...vNewRelease.entries,
-	links: StoredLinks,
-})
+const ReleaseSnapshot = v.required(vMergedRelease)
+const PublishedTrackList = v.pick(ReleaseSnapshot, [
+	"discs",
+	"tracks",
+	"credits",
+])
+
+export function publishedTrackList(edit: CorrectionEdit) {
+	if (edit.kind !== "Outdated" || edit.merge.entity_type !== "Release") return
+	if (!edit.merge.conflicts.some(({ fields }) => fields.includes("tracks")))
+		return
+
+	const data = v.parse(PublishedTrackList, edit.baseline_snapshot)
+	if (!data.discs.length && !data.tracks.length && !data.credits.length) return
+
+	return prepareReleaseEdit(data, createEditReferences(edit.references))
+}
 
 export const createReleaseEditor = defineCorrectionEditor(
 	"Release",
-	ReleaseEditSchema,
+	ReleaseSnapshot,
 	prepareReleaseEdit,
 )

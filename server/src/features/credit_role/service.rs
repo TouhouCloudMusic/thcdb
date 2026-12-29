@@ -43,7 +43,7 @@ impl Service {
             .map_err(crate::infra::database::error::DatabaseError::from)?;
 
         let entity_id =
-            mutation::create(tx_repo.conn(), &correction.data).await?;
+            mutation::create(tx_repo.conn(), correction.data).await?;
 
         let correction_id = correction_service::create::<NewCreditRole>(
             &tx_repo,

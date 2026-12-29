@@ -51,7 +51,7 @@ describe("release catalog numbers", () => {
 				schema: ReleaseFormSchema,
 				initialInput: {
 					data: {
-						catalog_nums: [
+						catalog_numbers: [
 							{ catalog_number: "CAT-A", label: initialLabels[0] },
 							{ catalog_number: "CAT-B", label: initialLabels[1] },
 							{ catalog_number: "CAT-X", label: undefined },
@@ -92,7 +92,9 @@ describe("release catalog numbers", () => {
 				).toBeVisible()
 			}
 
-			expect(getInput(form, { path: ["data", "catalog_nums"] })).toMatchObject(
+			expect(
+				getInput(form, { path: ["data", "catalog_numbers"] }),
+			).toMatchObject(
 				expected.map(([catalog_number, id, name]) => ({
 					catalog_number,
 					label: id === undefined ? undefined : { id, name },

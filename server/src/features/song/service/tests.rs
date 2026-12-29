@@ -11,7 +11,7 @@ use infra_db::SeaOrmRepository;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde_json::{Value, json};
-use song_repo::mutation::SongRelationDirection;
+use song_core::SongRelationDirection;
 use tokio::time::timeout;
 
 use crate::adapter::inbound::rest::state::ArcAppState;
@@ -446,12 +446,12 @@ async fn adding_a_relation_succeeds_while_an_unchanged_relation_and_its_other_so
     .context("approval must not lock or rewrite the retained relation")??;
     other.rollback().await?;
 
-    let source = song_repo::correction::Snapshot::load(conn, source_id)
+    let source = song_repo::correction::load(conn, source_id)
         .await?
         .context("the source song still exists")?;
     assert_eq!(
         source
-            .relations
+            .relations()
             .iter()
             .map(|row| row.key.derived_id)
             .collect::<Vec<_>>(),

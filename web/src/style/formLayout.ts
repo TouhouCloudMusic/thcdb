@@ -13,8 +13,13 @@ export const formLayout = stylex.create({
 		rowGap: px[32],
 		padding: px[32],
 	},
-	fields: {
+	conflicts: {
 		display: "flex",
+		flexDirection: "column",
+		alignItems: "stretch",
+	},
+	fields: {
+		display: { default: "flex", ":empty": "none" },
 		flexDirection: "column",
 		gap: px[32],
 		minWidth: 0,

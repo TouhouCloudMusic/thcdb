@@ -1,4 +1,11 @@
-import { useField, useFieldArray, getInput, insert } from "@formisch/solid"
+import {
+	useField,
+	useFieldArray,
+	getDeepErrorEntry,
+	getErrors,
+	getInput,
+	insert,
+} from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
@@ -11,9 +18,14 @@ import {
 import { For, Show, batch, createMemo, createSignal, untrack } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
+import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
 import { Dialog } from "~/component/dialog"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
+import {
+	useInvalidReferenceCount,
+	useReferenceInvalidity,
+} from "~/component/form/reference"
 import type { DiscInput } from "~/domain/release"
 import { palette } from "~/style/color/palette.stylex"
 import { formStyles } from "~/style/primitives"
@@ -124,11 +136,20 @@ export function ReleaseTracksField(props: {
 }) {
 	const { t } = useLingui()
 
-	const [selectedDisc, setSelectedDisc] = createSignal(0)
+	const discs = createMemo(() =>
+		getInput(props.of, { path: ["data", "discs"] }),
+	)
+
+	const discCount = createMemo(() => discs().length)
+	const [requestedDisc, setSelectedDisc] = createSignal(0)
+	const selectedDisc = createMemo(() =>
+		requestedDisc() < discCount() ? requestedDisc() : 0,
+	)
 
 	const model = untrack(() => createReleaseTracksModel(props.of))
 
 	const tracks = useFieldArray(() => props.of, { path: ["data", "tracks"] })
+	let trackList: HTMLUListElement | undefined
 
 	const visibleTracks = createMemo(() =>
 		tracks.items.filter(
@@ -138,11 +159,38 @@ export function ReleaseTracksField(props: {
 		),
 	)
 
-	const discs = createMemo(() =>
-		getInput(props.of, { path: ["data", "discs"] }),
-	)
+	const isInvalid = useReferenceInvalidity()
+	const invalidCount = useInvalidReferenceCount()
+	const hiddenInvalidDisc = createMemo(() => {
+		if (!invalidCount()) return
+		const invalid = getInput(props.of, { path: tracks.path }).find(
+			({ disc_index, song, artists }) =>
+				disc_index !== selectedDisc()
+				&& ((song && isInvalid("songs", song.id))
+					|| artists.some(
+						({ id }) => id !== undefined && isInvalid("artists", id),
+					)),
+		)
+		return invalid?.disc_index
+	})
 
-	const discCount = createMemo(() => discs().length)
+	const hiddenErrorDisc = createMemo(() => {
+		const error = getDeepErrorEntry(props.of, { path: tracks.path })
+		const index = error?.path.at(2)
+		if (typeof index !== "number") return
+
+		const disc = getInput(props.of, {
+			path: [...tracks.path, index, "disc_index"],
+		})
+		if (disc !== selectedDisc()) return disc
+	})
+
+	const revealTrackError = () => {
+		setSelectedDisc(hiddenErrorDisc()!)
+		trackList
+			?.querySelector<HTMLElement>('[aria-invalid="true"], [data-form-error]')
+			?.focus()
+	}
 
 	const onMoveDisc = (from: number, to: number) => {
 		batch(() => {
@@ -159,14 +207,20 @@ export function ReleaseTracksField(props: {
 		)
 	}
 
+	const onAddDisc = () => {
+		const nextIndex = discCount()
+
+		const initial: DiscInput = { name: "" }
+		insert(props.of, { path: ["data", "discs"], initialInput: initial })
+		setSelectedDisc(nextIndex)
+	}
+
 	const onAddTrack = () => {
-		if (discCount() === 0) {
-			const initialDisc: DiscInput = { name: "" }
-			insert(props.of, { path: ["data", "discs"], initialInput: initialDisc })
-			setSelectedDisc(0)
-		}
+		if (discCount() === 0) onAddDisc()
 		model.addTrack(selectedDisc())
 	}
+
+	const discRequirement = () => t`A release needs at least one disc.`
 
 	const currentDiscName = createMemo(() => {
 		const d = discs()[selectedDisc()]
@@ -179,21 +233,11 @@ export function ReleaseTracksField(props: {
 	})
 
 	const onPrevDisc = () => {
-		if (discCount() === 0) return
 		setSelectedDisc((selectedDisc() - 1 + discCount()) % discCount())
 	}
 
 	const onNextDisc = () => {
-		if (discCount() === 0) return
 		setSelectedDisc((selectedDisc() + 1) % discCount())
-	}
-
-	const onAddDisc = () => {
-		const nextIndex = discCount()
-
-		const initial: DiscInput = { name: "" }
-		insert(props.of, { path: ["data", "discs"], initialInput: initial })
-		setSelectedDisc(nextIndex)
 	}
 
 	return (
@@ -213,87 +257,118 @@ export function ReleaseTracksField(props: {
 						<PlusIcon {...stylex.attrs(styles.icon)} />
 					</Button>
 				</div>
-				<div {...stylex.attrs(styles.navigation)}>
-					<Button
-						appearance="ghost"
-						tone="gray"
-						styles={styles.previousDiscButton}
-						onClick={onPrevDisc}
-						title={t`Previous disc`}
-					>
-						<ArrowLeftIcon {...stylex.attrs(styles.icon)} />
-					</Button>
-					<div {...stylex.attrs(styles.discActions)}>
-						<div
-							{...stylex.attrs(
-								styles.discName,
-								isDefaultName() && styles.defaultDiscName,
-							)}
-						>
-							{currentDiscName()} {isDefaultName() && "(default)"}
+				<Show
+					when={discCount() > 0}
+					fallback={
+						<div {...stylex.attrs(styles.discActions)}>
+							<Show
+								when={getErrors(props.of, { path: ["data", "discs"] })?.length}
+								fallback={<span>{discRequirement()}</span>}
+							>
+								<FormComp.ErrorMessage role="alert">
+									{discRequirement()}
+								</FormComp.ErrorMessage>
+							</Show>
+							<Button
+								type="button"
+								appearance="outline"
+								tone="gray"
+								size="sm"
+								onClick={onAddDisc}
+							>{t`Add disc`}</Button>
 						</div>
-						<Show when={discCount() > 0}>
-							{(
-								// oxlint-disable-next-line eslint/no-unused-vars -- Solid Show recognizes render props by function arity.
-								_,
-							) => {
-								const name = useField(
-									() => props.of,
-									() => ({
-										path: ["data", "discs", selectedDisc(), "name"],
-									}),
-								)
-
-								const renameDisc = (next: string) => {
-									if (currentDiscName() !== next) name.onInput(next)
-								}
-
-								return (
-									<EditDiscNameDialog
-										currentName={currentDiscName}
-										onConfirm={renameDisc}
-									/>
-								)
-							}}
-						</Show>
-						<Show when={discCount() > 1}>
-							<ReorderButtons
-								index={selectedDisc()}
-								count={discCount()}
-								onMove={onMoveDisc}
-							/>
-						</Show>
+					}
+				>
+					<div {...stylex.attrs(styles.navigation)}>
 						<Button
 							appearance="ghost"
 							tone="gray"
-							size="sm"
-							styles={styles.addDiscButton}
-							onClick={onAddDisc}
-							title={t`Add disc`}
+							styles={styles.previousDiscButton}
+							onClick={onPrevDisc}
+							title={t`Previous disc`}
 						>
-							<Button.Icon>
-								<PlusIcon {...stylex.attrs(styles.icon)} />
-							</Button.Icon>
+							<ArrowLeftIcon {...stylex.attrs(styles.icon)} />
+						</Button>
+						<div {...stylex.attrs(styles.discActions)}>
+							<div
+								{...stylex.attrs(
+									styles.discName,
+									isDefaultName() && styles.defaultDiscName,
+								)}
+							>
+								{currentDiscName()} {isDefaultName() && "(default)"}
+							</div>
+							<EditDiscNameDialog
+								of={props.of}
+								index={selectedDisc()}
+								currentName={currentDiscName}
+							/>
+							<Show when={discCount() > 1}>
+								<ReorderButtons
+									index={selectedDisc()}
+									count={discCount()}
+									onMove={onMoveDisc}
+								/>
+							</Show>
+							<Button
+								appearance="ghost"
+								tone="gray"
+								size="sm"
+								styles={styles.addDiscButton}
+								onClick={onAddDisc}
+								title={t`Add disc`}
+							>
+								<Button.Icon>
+									<PlusIcon {...stylex.attrs(styles.icon)} />
+								</Button.Icon>
+							</Button>
+						</div>
+						<Button
+							appearance="ghost"
+							tone="gray"
+							styles={styles.nextDiscButton}
+							onClick={onNextDisc}
+							title={t`Next disc`}
+						>
+							<ArrowRightIcon {...stylex.attrs(styles.icon)} />
 						</Button>
 					</div>
+				</Show>
+				<Show when={hiddenInvalidDisc() !== undefined}>
 					<Button
+						type="button"
+						data-reveal-invalid-reference
 						appearance="ghost"
-						tone="gray"
-						styles={styles.nextDiscButton}
-						onClick={onNextDisc}
-						title={t`Next disc`}
-					>
-						<ArrowRightIcon {...stylex.attrs(styles.icon)} />
-					</Button>
-				</div>
+						tone="reimu"
+						size="sm"
+						onClick={() => setSelectedDisc(hiddenInvalidDisc()!)}
+					>{t`Show invalid references on disc ${hiddenInvalidDisc()! + 1}`}</Button>
+				</Show>
+				<Show when={hiddenErrorDisc() !== undefined}>
+					<Button
+						type="button"
+						data-reveal-error
+						appearance="ghost"
+						tone="reimu"
+						size="sm"
+						onClick={revealTrackError}
+					>{t`Show track errors on disc ${hiddenErrorDisc()! + 1}`}</Button>
+				</Show>
 			</div>
-			<ul {...stylex.attrs(styles.list)}>
+			<ul
+				ref={(element) => {
+					trackList = element
+				}}
+				{...stylex.attrs(styles.list)}
+			>
 				<For
 					each={visibleTracks()}
 					fallback={
-						<li
-							{...stylex.attrs(styles.emptyTrack)}
-						>{t`No tracks under this disc.`}</li>
+						<Show when={discCount() > 0}>
+							<li
+								{...stylex.attrs(styles.emptyTrack)}
+							>{t`No tracks under this disc.`}</li>
+						</Show>
 					}
 				>
 					{(trackId, index) => (
@@ -316,12 +391,17 @@ export function ReleaseTracksField(props: {
 
 type DiscNameDialogProps = {
 	currentName: () => string
-	onConfirm: (name: string) => void
+	of: ReleaseFormStore
+	index: number
 }
 
 function EditDiscNameDialog(props: DiscNameDialogProps) {
 	const { t } = useLingui()
 
+	const field = useField(
+		() => props.of,
+		() => ({ path: ["data", "discs", props.index, "name"] }),
+	)
 	const [open, setOpen] = createSignal(false)
 
 	const [name, setName] = createSignal("")
@@ -336,7 +416,7 @@ function EditDiscNameDialog(props: DiscNameDialogProps) {
 
 	const confirm = () => {
 		const next = name().trim()
-		props.onConfirm(next)
+		if (props.currentName() !== next) field.onInput(next)
 		setOpen(false)
 	}
 

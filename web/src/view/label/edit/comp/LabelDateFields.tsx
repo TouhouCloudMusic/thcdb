@@ -25,7 +25,7 @@ type Props = {
 }
 
 type DateFieldDescriptor = {
-	key: "founded_date" | "dissolved_date"
+	key: "start" | "end"
 	label: string
 }
 
@@ -35,13 +35,13 @@ export function LabelDateFields(props: Props) {
 
 	const fields: DateFieldDescriptor[] = [
 		{
-			key: "founded_date",
+			key: "start",
 			get label() {
 				return t`Founded date`
 			},
 		},
 		{
-			key: "dissolved_date",
+			key: "end",
 			get label() {
 				return t`Dissolved date`
 			},
@@ -53,7 +53,7 @@ export function LabelDateFields(props: Props) {
 			{(descriptor) => (
 				<Field
 					of={formStore}
-					path={["data", descriptor.key]}
+					path={["data", "dates", descriptor.key]}
 				>
 					{(field) => (
 						<div {...stylex.attrs(styles.field, props.styles)}>

@@ -1,13 +1,8 @@
 import * as v from "valibot"
 
 import { ArtistCredit, UniqueArtists } from "~/domain/shared/artistCredit"
+import type { Reference } from "~/domain/shared/reference"
 import { EntityId, NewLocalizedName } from "~/domain/shared/schema"
-import type {
-	CreditRoleRef,
-	Language as ApiLanguage,
-	SimpleArtist,
-	SongRef,
-} from "~/hey-api"
 import {
 	vCreditRoleRef,
 	vLanguage,
@@ -17,18 +12,40 @@ import {
 
 export const StoredLinks = v.array(v.string())
 
-interface Artist extends SimpleArtist {
-	id: SimpleArtist["id"]
+interface ReferencedEntity {
+	id: number
 }
-const artist = v.object({ ...vSimpleArtist.entries, id: EntityId })
-export const ArtistReference = v.custom<Artist>((value) => v.is(artist, value))
+
+export function referenceSchema<Entries extends v.ObjectEntries>(
+	entries: Entries,
+) {
+	const schema = v.object({ ...entries, id: EntityId })
+	type Entity = ReferencedEntity & v.InferInput<typeof schema>
+	return v.custom<Reference<Entity>>((value) => v.is(schema, value))
+}
+
+export const ArtistReference = referenceSchema(vSimpleArtist.entries)
+export const CreditRoleReference = referenceSchema(vCreditRoleRef.entries)
+export const LanguageReference = referenceSchema(vLanguage.entries)
+export const SongReference = referenceSchema(vSongRef.entries)
 
 const selectedArtist = v.pipe(
-	v.object({
-		...artist.entries,
-		credit_name: ArtistCredit.entries.credit_name,
-		join_phrase: ArtistCredit.entries.join_phrase,
-	}),
+	v.union([
+		v.object({
+			kind: v.literal("Unresolved"),
+			id: EntityId,
+			credit_name: ArtistCredit.entries.credit_name,
+			join_phrase: ArtistCredit.entries.join_phrase,
+		}),
+		v.object({
+			...vSimpleArtist.entries,
+			id: EntityId,
+			kind: v.optional(v.literal("Resolved")),
+			credit_name: ArtistCredit.entries.credit_name,
+			join_phrase: ArtistCredit.entries.join_phrase,
+		}),
+	]),
+	v.check((entry) => entry.kind !== "Unresolved"),
 	v.transform(({ id, credit_name, join_phrase }): ArtistCredit => ({
 		artist_id: id,
 		credit_name,
@@ -36,28 +53,6 @@ const selectedArtist = v.pipe(
 	})),
 )
 export const SelectedArtists = v.pipe(v.array(selectedArtist), UniqueArtists)
-
-interface CreditRole extends CreditRoleRef {
-	id: CreditRoleRef["id"]
-}
-const creditRole = v.object({ ...vCreditRoleRef.entries, id: EntityId })
-export const CreditRoleReference = v.custom<CreditRole>((value) =>
-	v.is(creditRole, value),
-)
-
-interface Language extends ApiLanguage {
-	id: ApiLanguage["id"]
-}
-const languageSchema = v.object({ ...vLanguage.entries, id: EntityId })
-export const LanguageReference = v.custom<Language>((value) =>
-	v.is(languageSchema, value),
-)
-
-interface Song extends SongRef {
-	id: SongRef["id"]
-}
-const song = v.object({ ...vSongRef.entries, id: EntityId })
-export const SongReference = v.custom<Song>((value) => v.is(song, value))
 
 export const LocalizedName = v.pipe(
 	v.object({

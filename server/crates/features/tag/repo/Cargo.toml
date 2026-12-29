@@ -12,7 +12,9 @@ name = "tag_repo"
 path = "src/lib.rs"
 
 [dependencies]
+tag_core.workspace        = true
 catalog_model.workspace   = true
+list_diff.workspace       = true
 domain.workspace          = true
 entity.workspace          = true
 infra_db.workspace        = true

@@ -67,6 +67,7 @@ const rowStyles = stylex.create({
 })
 
 function LanguageRow(props: { of: SongFormStore; index: number }) {
+	const { t } = useLingui()
 	const field = useField(
 		() => props.of,
 		() => ({
@@ -99,6 +100,7 @@ function LanguageRow(props: { of: SongFormStore; index: number }) {
 				filter={isAvailableLanguage}
 			/>
 			<Button
+				aria-label={t`Remove`}
 				onClick={removeLanguage}
 				appearance="ghost"
 				tone="gray"

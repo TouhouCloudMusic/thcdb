@@ -1,6 +1,7 @@
 mod input;
 
 use axum::extract::{Path, State};
+pub(crate) use input::LabelInput;
 use label_repo::mutation::NewLabel;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;

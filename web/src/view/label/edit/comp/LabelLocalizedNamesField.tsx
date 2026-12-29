@@ -90,6 +90,7 @@ function LocalizedNameRow(props: { index: number }) {
 			/>
 			<div {...stylex.attrs(rowStyles.removeControl)}>
 				<Button
+					aria-label={t`Remove`}
 					onClick={removeLocalizedNameAt(props.index)}
 					appearance="ghost"
 					tone="gray"

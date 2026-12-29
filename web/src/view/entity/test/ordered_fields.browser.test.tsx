@@ -3,25 +3,45 @@ import { http, HttpResponse } from "msw/http"
 import { assert, describe, expect, it } from "vitest"
 import { userEvent } from "vitest/browser"
 
-import type { NewTag } from "~/hey-api"
+import type { CorrectionEditData } from "~/hey-api"
 import { createMockEvent } from "~/mock/event"
 import { createMockLabel } from "~/mock/label"
 import { createMockNamedReference } from "~/mock/reference"
 import { createMockTag } from "~/mock/tag"
 import { worker } from "~/test/browser"
+import type { CorrectionEditor } from "~/view/correction/editor"
 import { createEntityEdit } from "~/view/correction/model"
-import { createEditReferences } from "~/view/entity/references"
 import { EditEventPage } from "~/view/event/edit"
-import { prepareEventEdit } from "~/view/event/edit/load"
+import { createEventEditor } from "~/view/event/edit/load"
 import { EditLabelPage } from "~/view/label/edit"
-import { prepareLabelEdit } from "~/view/label/edit/load"
+import { createLabelEditor } from "~/view/label/edit/load"
 import { EditTagPage } from "~/view/tag/edit"
-import { prepareTagEdit } from "~/view/tag/edit/load"
+import { createTagEditor } from "~/view/tag/edit/load"
 
 import { renderEditor } from "./edit_form"
-import { mockCorrectionEdit } from "./editor"
+import { foundReference, mockBaselineEdit } from "./editor"
 
-async function moveFirstItemDownAndSubmit(endpoint: string, data: object) {
+async function loadNewEdit<Data>(
+	editor: CorrectionEditor<Data>,
+	response: CorrectionEditData,
+) {
+	worker.use(
+		http.get("*/api/correction/edit/:entity/:id", () =>
+			HttpResponse.json({ status: "Ok", data: response }),
+		),
+	)
+	const result = await editor.load(new AbortController().signal)
+	assert(result.kind === "Ready")
+	const { edit, data } = editor.prepare(result.edit)
+	assert(edit.kind === "New")
+	return createEntityEdit(editor.entityId, edit, data)
+}
+
+async function moveFirstItemDownAndSubmit(
+	endpoint: string,
+	data: object,
+	baseline_snapshot: object,
+) {
 	const requests: unknown[] = []
 	worker.use(
 		http.post(endpoint, async ({ request }) => {
@@ -39,7 +59,7 @@ async function moveFirstItemDownAndSubmit(endpoint: string, data: object) {
 	await userEvent.click(screen.getByRole("button", { name: "Submit" }))
 	await waitFor(() =>
 		expect(requests).toStrictEqual([
-			{ data, description: "", baseline_snapshot: {} },
+			{ data, description: "", baseline_snapshot },
 		]),
 	)
 }
@@ -50,51 +70,64 @@ describe("corrections that only change the display order", () => {
 		const event = createMockEvent(1)
 		const basis = {
 			name: event.name,
+			description: "Annual convention",
+			short_description: "Convention",
+			dates: null,
 			alternative_names: ["Alpha", "Beta"],
 			links: [],
 		}
+		const baseline = { ...basis, location: null }
+		const form = await loadNewEdit(
+			createEventEditor(event.id, undefined),
+			mockBaselineEdit(baseline),
+		)
 		await renderEditor(() => (
 			<EditEventPage
 				type="edit"
-				{...createEntityEdit(
-					event.id,
-					mockCorrectionEdit(basis),
-					prepareEventEdit(basis),
-				)}
+				{...form}
 			/>
 		))
 
-		await moveFirstItemDownAndSubmit("*/api/event/1", {
-			...basis,
-			alternative_names: ["Beta", "Alpha"],
-		})
+		await moveFirstItemDownAndSubmit(
+			"*/api/event/1",
+			{
+				...basis,
+				alternative_names: ["Beta", "Alpha"],
+			},
+			baseline,
+		)
 	})
 
 	it("submits tag names in the selected order", async () => {
 		expect.hasAssertions()
 		const tag = createMockTag(1)
-		const basis: NewTag = {
+		const basis = {
 			name: tag.name,
 			type: tag.type,
-			alt_names: ["Alpha", "Beta"],
+			short_description: tag.short_description,
+			description: tag.description,
 			relations: [{ related_tag_id: 2, type: "Derive" }],
 		}
-		const edit = mockCorrectionEdit(basis, { tags: [{ id: 2, name: "Blues" }] })
-		const initialData = prepareTagEdit(
-			basis,
-			createEditReferences(edit.references),
-		)
+		const baseline = { ...basis, alternative_names: ["Alpha", "Beta"] }
+		const edit = mockBaselineEdit(baseline, {
+			tags: [{ kind: "Resolved", id: 2, name: "Blues" }],
+		})
+		const form = await loadNewEdit(createTagEditor(tag.id, undefined), edit)
 		await renderEditor(() => (
 			<EditTagPage
 				type="edit"
-				{...createEntityEdit(tag.id, edit, initialData)}
+				{...form}
 			/>
 		))
 
-		await moveFirstItemDownAndSubmit("*/api/tag/1", {
-			...basis,
-			alt_names: ["Beta", "Alpha"],
-		})
+		await moveFirstItemDownAndSubmit(
+			"*/api/tag/1",
+			{
+				...basis,
+				alternative_names: ["Beta", "Alpha"],
+			},
+			baseline,
+		)
 	})
 
 	it("submits label founders in the selected order", async () => {
@@ -104,28 +137,33 @@ describe("corrections that only change the display order", () => {
 		})
 		const basis = {
 			name: label.name,
+			dates: { end: { value: "2023-01-01", precision: "Year" as const } },
 			founders: [2, 3],
 			localized_names: [],
 			links: [],
 		}
-		const edit = mockCorrectionEdit(basis, { artists: label.founders })
-		const initialData = prepareLabelEdit(
-			basis,
-			createEditReferences(edit.references),
-		)
+		const baseline = { ...basis, dates: { start: null, ...basis.dates } }
+		const edit = mockBaselineEdit(baseline, {
+			artists: label.founders.map(foundReference),
+		})
+		const form = await loadNewEdit(createLabelEditor(label.id, undefined), edit)
 		await renderEditor(
 			() => (
 				<EditLabelPage
 					type="edit"
-					{...createEntityEdit(label.id, edit, initialData)}
+					{...form}
 				/>
 			),
 			[],
 		)
 
-		await moveFirstItemDownAndSubmit("*/api/label/1", {
-			...basis,
-			founders: [3, 2],
-		})
+		await moveFirstItemDownAndSubmit(
+			"*/api/label/1",
+			{
+				...basis,
+				founders: [3, 2],
+			},
+			baseline,
+		)
 	})
 })

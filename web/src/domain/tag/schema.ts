@@ -23,7 +23,7 @@ export const NewTag = v.object({
 	type: TagType,
 	short_description: v.optional(v.string()),
 	description: v.optional(v.string()),
-	alt_names: v.optional(
+	alternative_names: v.optional(
 		v.array(v.message(EntityIdent, "Name is required and must be non-empty")),
 	),
 	relations: v.optional(v.array(NewTagRelation)),

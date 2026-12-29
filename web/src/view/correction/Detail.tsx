@@ -11,8 +11,10 @@ import { Avatar } from "~/component/atomic/avatar"
 import { Button, buttonStyleAttrs } from "~/component/atomic/button"
 import { Select } from "~/component/atomic/form/select"
 import { AlertDialog } from "~/component/dialog/AlertDialog"
+import { useInvalidReferenceMessage } from "~/component/form/InvalidReferenceLabel"
 import { showToast } from "~/component/toast"
 import { ARTIST_TYPE_LABELS } from "~/domain/artist/constants"
+import { ENTITY_TYPE_LABELS } from "~/domain/entity/constants"
 import { entityPath } from "~/domain/entity/path"
 import type {
 	CorrectionDetail,
@@ -21,7 +23,7 @@ import type {
 	CorrectionType,
 	EntityType,
 	GetCorrectionResponse,
-	InvalidMembershipReference,
+	ReviewIssue,
 } from "~/hey-api"
 import {
 	entityCorrectionsOptions,
@@ -108,7 +110,7 @@ const styles = stylex.create({
 		lineHeight: lineHeights.xs,
 		color: palette.reimu[700],
 	},
-	membershipErrors: {
+	reviewIssues: {
 		listStyleType: "disc",
 		paddingInlineStart: px[16],
 	},
@@ -191,20 +193,8 @@ type CorrectionHeaderProps = {
 function CorrectionHeader(props: CorrectionHeaderProps) {
 	const { t } = useLingui()
 	const entityRoute = () => entityDetailRoute(props.correction.entity_type)
-	const entityLabel = () =>
-		(
-			{
-				Artist: t`Artist`,
-				Label: t`Label`,
-				Release: t`Release`,
-				Song: t`Song`,
-				Tag: t`Tag`,
-				Event: t`Event`,
-				SongLyrics: t`Song lyrics`,
-				CreditRole: t`Credit role`,
-			} satisfies Record<EntityType, string>
-		)[props.correction.entity_type]
-	const entityTypeText = () => entityLabel().toLowerCase()
+	const entityTypeText = () =>
+		t(ENTITY_TYPE_LABELS[props.correction.entity_type]).toLowerCase()
 
 	return (
 		<header>
@@ -356,11 +346,19 @@ function CorrectionActions(props: CorrectionActionsModel) {
 
 function CorrectionReview(props: CorrectionReviewModel) {
 	const { t } = useLingui()
+	const invalidReferenceMessage = useInvalidReferenceMessage()
 
-	const membershipError = (reference: InvalidMembershipReference) => {
+	const issueMessage = (issue: ReviewIssue) => {
+		if (issue.kind === "InvalidReference")
+			return invalidReferenceMessage(
+				issue.reference.entity_type,
+				issue.reference.id,
+			)
+
+		const reference = issue.reference
 		const artistId = reference.artist_id
 		if (reference.reason === "Missing")
-			return t`Artist #${artistId} does not exist.`
+			return invalidReferenceMessage("Artist", artistId)
 
 		const expected = t(ARTIST_TYPE_LABELS[reference.expected])
 		const actual = t(ARTIST_TYPE_LABELS[reference.actual])
@@ -382,10 +380,10 @@ function CorrectionReview(props: CorrectionReviewModel) {
 					role="alert"
 					{...stylex.attrs(styles.actionError)}
 				>
-					{t`Edit the correction to remove or replace each invalid membership before approval.`}
-					<ul {...stylex.attrs(styles.membershipErrors)}>
+					{t`Edit the correction to remove or replace invalid references before approval.`}
+					<ul {...stylex.attrs(styles.reviewIssues)}>
 						<For each={props.issues}>
-							{(issue) => <li>{membershipError(issue.reference)}</li>}
+							{(issue) => <li>{issueMessage(issue)}</li>}
 						</For>
 					</ul>
 				</div>
@@ -524,6 +522,7 @@ function CorrectionComparisonSelect(props: CorrectionComparisonSelectProps) {
 }
 
 function CorrectionChanges(props: {
+	entityType: EntityType
 	state: ChangeState
 	onRefresh: () => void
 }) {
@@ -532,7 +531,12 @@ function CorrectionChanges(props: {
 	return (
 		<Switch>
 			<Match when={props.state.kind === "ready" && props.state.data}>
-				{(changes) => <DiffEntries changes={changes()} />}
+				{(changes) => (
+					<DiffEntries
+						entityType={props.entityType}
+						changes={changes()}
+					/>
+				)}
 			</Match>
 			<Match when={props.state.kind === "loading"}>
 				<output {...stylex.attrs(styles.diffHeader)}>{t`Loading...`}</output>
@@ -612,6 +616,7 @@ export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
 							</div>
 
 							<CorrectionChanges
+								entityType={correction().entity_type}
 								state={controller.changes()}
 								onRefresh={controller.refresh}
 							/>
@@ -625,7 +630,10 @@ export function CorrectionDetailPage(props: CorrectionDetailPageProps) {
 											{t`Published data compared with the submission baseline`}
 										</div>
 									</div>
-									<DiffEntries changes={changes()} />
+									<DiffEntries
+										entityType={correction().entity_type}
+										changes={changes()}
+									/>
 								</div>
 							)}
 						</Show>
