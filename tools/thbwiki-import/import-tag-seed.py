@@ -564,7 +564,7 @@ def build_tag_payload(
             "type": tag["type"],
             "short_description": normalize_optional_text(tag.get("short_description")),
             "description": normalize_optional_text(tag.get("description")),
-            "alt_names": normalize_alt_names(tag),
+            "alternative_names": normalize_alt_names(tag),
             "relations": [
                 {
                     "related_tag_id": related_tag_id,
@@ -593,7 +593,7 @@ def build_tag_payload_plan(
             "type": tag["type"],
             "short_description": normalize_optional_text(tag.get("short_description")),
             "description": normalize_optional_text(tag.get("description")),
-            "alt_names": normalize_alt_names(tag),
+            "alternative_names": normalize_alt_names(tag),
             "relations": [
                 {
                     "related_tag_id": related_tag_ref,

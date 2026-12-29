@@ -11,12 +11,13 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import type { SimpleEvent } from "@thc/api"
-import { Cross1Icon, PlusIcon } from "@thc/icons/radix"
+import { Cross1Icon, Pencil1Icon, PlusIcon } from "@thc/icons/radix"
 import { For } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { FieldArrayFallback } from "~/component/form"
+import { ReferenceValue } from "~/component/form/ReferenceValue"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { EventSearchDialog } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
@@ -65,21 +66,41 @@ function EventRow(props: {
 	of: ReleaseFormStore
 	index: number
 	count: number
+	isAvailable: (event: SimpleEvent) => boolean
 }) {
+	const { t } = useLingui()
 	const field = useField(
 		() => props.of,
 		() => ({
-			path: ["data", "events", props.index],
+			path: ["data", "release_events", props.index],
 		}),
 	)
 
+	const searchEvent = () => (
+		<EventSearchDialog
+			filter={props.isAvailable}
+			onSelect={field.onInput}
+			icon={<Pencil1Icon {...stylex.attrs(styles.icon)} />}
+		/>
+	)
+
 	const removeEvent = () =>
-		remove(props.of, { path: ["data", "events"], at: props.index })
+		remove(props.of, { path: ["data", "release_events"], at: props.index })
 
 	return (
 		<li {...stylex.attrs(rowStyles.item)}>
-			<span {...stylex.attrs(entityInfoStyles.name)}>{field.input?.name}</span>
+			<ReferenceValue
+				group="events"
+				value={field.input}
+				empty={searchEvent()}
+				invalidAction={searchEvent()}
+			>
+				{(value) => (
+					<span {...stylex.attrs(entityInfoStyles.name)}>{value().name}</span>
+				)}
+			</ReferenceValue>
 			<Button
+				aria-label={t`Remove event`}
 				onClick={removeEvent}
 				appearance="ghost"
 				tone="gray"
@@ -93,7 +114,7 @@ function EventRow(props: {
 				index={props.index}
 				count={props.count}
 				onMove={(from, to) =>
-					move(props.of, { path: ["data", "events"], from, to })
+					move(props.of, { path: ["data", "release_events"], from, to })
 				}
 			/>
 		</li>
@@ -106,16 +127,17 @@ export function ReleaseEventsField(props: {
 }) {
 	const { t } = useLingui()
 
-	const events = useFieldArray(() => props.of, { path: ["data", "events"] })
+	const events = useFieldArray(() => props.of, {
+		path: ["data", "release_events"],
+	})
+
+	const isAvailable = (value: SimpleEvent) =>
+		!getInput(props.of, { path: events.path }).some(
+			(reference) => reference.id === value.id,
+		)
 
 	const addEvent = (value: SimpleEvent) => {
-		if (
-			getInput(props.of, { path: events.path }).some(
-				(reference) => reference.id === value.id,
-			)
-		) {
-			return
-		}
+		if (!isAvailable(value)) return
 
 		insert(props.of, { path: events.path, initialInput: value })
 	}
@@ -129,6 +151,7 @@ export function ReleaseEventsField(props: {
 				<div {...stylex.attrs(styles.actions)}>
 					<EventSearchDialog
 						onSelect={addEvent}
+						filter={isAvailable}
 						icon={<PlusIcon {...stylex.attrs(styles.icon)} />}
 					/>
 				</div>
@@ -146,6 +169,7 @@ export function ReleaseEventsField(props: {
 							of={props.of}
 							index={index()}
 							count={events.items.length}
+							isAvailable={isAvailable}
 						/>
 					)}
 				</For>

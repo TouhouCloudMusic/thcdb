@@ -7,7 +7,7 @@ use entity::enums::SongRelationType;
 use entity::{release, release_track, song};
 use infra_db::DatabaseTransaction;
 use infra_db::error::{
-    BrokenEntityReference, DatabaseError, DatabaseFailure, DatabaseResultExt,
+    BrokenEntityReference, DatabaseError, DatabaseResultExt,
 };
 use itertools::Itertools;
 use sea_orm::{
@@ -16,14 +16,14 @@ use sea_orm::{
 };
 use sea_query::NullOrdering;
 use serde::Serialize;
+use song_core::{NewSongRelation, SongRelationDirection};
 use utoipa::ToSchema;
 
 use super::load_artists;
 use super::releases::{
     SongRelease, load_release_cover_art_urls, load_release_track_positions,
 };
-use crate::correction::{Relation, load_relations};
-use crate::mutation::{NewSongRelation, SongRelationDirection};
+use crate::correction::load_relations;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct SongRelationSummary {
@@ -215,15 +215,9 @@ pub async fn load_song_relations(
 
 #[infra_db::observe("song.load_snapshot_relations")]
 pub async fn load_snapshot_relations(
-    song_id: i32,
-    relations: Vec<Relation>,
+    relations: Vec<NewSongRelation>,
     db: &DatabaseTransaction,
 ) -> Result<Vec<SongRelation>, DatabaseError> {
-    let relations = relations
-        .into_iter()
-        .map(|relation| relation.relative_to(song_id))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(DatabaseFailure::broken_reference)?;
     let song_ids = relations.iter().map(|relation| relation.related_song_id);
     let songs = load_relation_summaries(song_ids, db).await?;
 

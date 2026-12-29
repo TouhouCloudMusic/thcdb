@@ -1,9 +1,9 @@
-import { insert, move, remove, useField, useFieldArray } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
 import { Cross1Icon, PlusIcon } from "@thc/icons/radix"
-import { For } from "solid-js"
+import type { Accessor } from "solid-js"
+import { For, untrack } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
@@ -13,7 +13,7 @@ import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
-import { useEventForm } from "../context"
+import type { ArrayField } from "./types"
 
 const styles = stylex.create({
 	field: { display: "flex", minHeight: px[128], flexDirection: "column" },
@@ -41,22 +41,13 @@ const rowStyles = stylex.create({
 	nameInput: { flexGrow: 1, minWidth: 0 },
 })
 
-type Props = {
-	styles?: StyleXStyles
-}
-
-function AlternativeNameRow(props: { index: number; count: number }) {
+function AlternativeNameRow(props: {
+	field: ArrayField<string>
+	index: Accessor<number>
+}) {
 	const { t } = useLingui()
-	const { formStore } = useEventForm()
-
-	const name = useField(formStore, () => ({
-		path: ["data", "alternative_names", props.index],
-	}))
-	const removeAltName = () =>
-		remove(formStore, {
-			path: ["data", "alternative_names"],
-			at: props.index,
-		})
+	const name = untrack(() => props.field.fieldAt(props.index))
+	const removeAltName = () => props.field.remove(props.index())
 
 	return (
 		<li {...stylex.attrs(rowStyles.nameRow)}>
@@ -69,11 +60,9 @@ function AlternativeNameRow(props: { index: number; count: number }) {
 				<InputField.Error>{name.errors?.[0]}</InputField.Error>
 			</InputField.Root>
 			<ReorderButtons
-				index={props.index}
-				count={props.count}
-				onMove={(from, to) =>
-					move(formStore, { path: ["data", "alternative_names"], from, to })
-				}
+				index={props.index()}
+				count={props.field.items.length}
+				onMove={props.field.move}
 			/>
 			<Button
 				onClick={removeAltName}
@@ -89,15 +78,11 @@ function AlternativeNameRow(props: { index: number; count: number }) {
 	)
 }
 
-export function EventAlternativeNamesField(props: Props) {
+export function AlternativeNamesField(props: {
+	field: ArrayField<string>
+	styles?: StyleXStyles
+}) {
 	const { t } = useLingui()
-	const { formStore } = useEventForm()
-
-	const alternativeNames = useFieldArray(formStore, {
-		path: ["data", "alternative_names"],
-	})
-
-	const addAltName = () => insert(formStore, { path: alternativeNames.path })
 
 	return (
 		<div {...stylex.attrs(styles.field, props.styles)}>
@@ -106,7 +91,7 @@ export function EventAlternativeNamesField(props: Props) {
 					{...stylex.attrs(formStyles.label, styles.fieldLabel)}
 				>{t`Alternative Names`}</label>
 				<Button
-					onClick={addAltName}
+					onClick={props.field.append}
 					appearance="ghost"
 					tone="gray"
 					styles={styles.editButton}
@@ -114,16 +99,16 @@ export function EventAlternativeNamesField(props: Props) {
 					<PlusIcon {...stylex.attrs(styles.editIcon)} />
 				</Button>
 			</div>
-			<FormComp.ErrorList errors={alternativeNames.errors} />
+			<FormComp.ErrorList errors={props.field.errors} />
 			<ul {...stylex.attrs(styles.names)}>
 				<For
-					each={alternativeNames.items}
+					each={props.field.items}
 					fallback={<FieldArrayFallback />}
 				>
 					{(_, index) => (
 						<AlternativeNameRow
-							index={index()}
-							count={alternativeNames.items.length}
+							field={props.field}
+							index={index}
 						/>
 					)}
 				</For>

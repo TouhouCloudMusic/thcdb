@@ -16,8 +16,7 @@ pub use infra_observability::span::trace;
 pub use observation::observe;
 pub use proc_macros::observe;
 pub use rows::{
-    AddedRow, AlternativeNameRow, ListDiff, ListEdit, MovedRow,
-    OrderedRowChanges,
+    AddedRow, AlternativeNameRow, MovedRow, OrderedRowChanges, PositionColumns,
 };
 
 pub mod error;

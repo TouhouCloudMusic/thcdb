@@ -2,6 +2,7 @@ mod input;
 
 use axum::extract::{Path, State};
 use credit_role_repo::mutation::NewCreditRole;
+pub(crate) use input::CreditRoleInput;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 

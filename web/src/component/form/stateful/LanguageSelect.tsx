@@ -5,13 +5,16 @@ import { CheckIcon } from "@thc/icons/radix"
 import { createMemo, Show } from "solid-js"
 
 import { Combobox } from "~/component/atomic/Combobox"
+import { InvalidReferenceLabel } from "~/component/form/InvalidReferenceLabel"
+import { REFERENCE_TYPES, useValidReference } from "~/component/form/reference"
+import type { Reference } from "~/domain/shared/reference"
 import type { Language } from "~/hey-api"
 import { languageListQueryOptions } from "~/state/language"
 
 type Props = {
 	onChange: (value: Language | undefined) => void
 	placeholder?: string
-	value?: Language
+	value?: Reference<Language>
 	filter?: (language: Language) => boolean
 }
 
@@ -41,7 +44,11 @@ function LanguageSelectControl(props: {
 		>
 			<Combobox.Input
 				onKeyDown={(event) => {
-					if (event.key === "Enter" && event.currentTarget.value === "") {
+					if (
+						props.value
+						&& event.key === "Enter"
+						&& event.currentTarget.value === ""
+					) {
 						event.preventDefault()
 						combobox.close()
 						props.onChange(undefined)
@@ -59,14 +66,19 @@ export function LanguageSelect(props: Props) {
 	const { t } = useLingui()
 
 	const languages = useQuery(languageListQueryOptions)
+	const valid = useValidReference<Language>("languages", () => props.value)
+	const invalid = () => (valid() ? undefined : props.value)
 
 	const options = createMemo(() => {
-		const selected = props.value
+		const selected = valid()
 
 		const catalog = languages.isPending ? [] : (languages.data?.data ?? [])
 		const candidates = catalog.filter(
 			(language) =>
-				language.id === selected?.id || !props.filter || props.filter(language),
+				language.id !== invalid()?.id
+				&& (language.id === selected?.id
+					|| !props.filter
+					|| props.filter(language)),
 		)
 
 		if (selected) {
@@ -89,7 +101,8 @@ export function LanguageSelect(props: Props) {
 			optionValue="id"
 			optionTextValue="name"
 			optionLabel="name"
-			value={props.value ?? null}
+			validationState={invalid() ? "invalid" : undefined}
+			value={valid() ?? null}
 			onChange={(language) => props.onChange(language ?? undefined)}
 			itemComponent={(itemProps) => (
 				<Combobox.Item item={itemProps.item}>
@@ -102,8 +115,18 @@ export function LanguageSelect(props: Props) {
 				</Combobox.Item>
 			)}
 		>
+			<Show when={invalid()}>
+				{(reference) => (
+					<Combobox.Label>
+						<InvalidReferenceLabel
+							type={REFERENCE_TYPES.languages}
+							id={reference().id}
+						/>
+					</Combobox.Label>
+				)}
+			</Show>
 			<LanguageSelectControl
-				value={props.value}
+				value={valid()}
 				onChange={props.onChange}
 			/>
 

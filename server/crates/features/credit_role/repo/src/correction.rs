@@ -1,12 +1,11 @@
-use std::collections::HashSet;
-
 use catalog_model::diagnostics::warn_invalid_ident;
+pub use credit_role_core::Snapshot;
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
 use entity::{credit_role, credit_role_inheritance};
 use infra_db::DatabaseTransaction;
-use infra_db::error::{DatabaseError, DatabaseResultExt, MutationError};
+use infra_db::error::{DatabaseError, DatabaseResultExt};
 use infra_error::BoxedError;
 use sea_orm::ActiveValue::{Set, Unchanged};
 use sea_orm::{
@@ -14,112 +13,44 @@ use sea_orm::{
     PaginatorTrait, QueryFilter, QuerySelect, Statement,
 };
 use sea_query::LockType;
-use serde::{Deserialize, Serialize};
-use sorted_vec::{Change, SortedVec};
+use sorted_vec::Change;
 
-use crate::mutation::{self, NewCreditRole};
-
-#[derive(Serialize)]
-pub struct EditData {
-    name: String,
-    short_description: String,
-    description: String,
-    super_roles: SortedVec<i32>,
-}
-
-impl EditData {
-    pub fn super_role_ids(&self) -> HashSet<i32> {
-        self.super_roles.iter().copied().collect()
-    }
-}
-
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Snapshot {
-    name: String,
-    short_description: String,
-    description: String,
-    inherits: SortedVec<i32>,
-}
-
-impl Snapshot {
-    #[infra_db::observe("credit_role.correction.snapshot")]
-    pub async fn load(
-        db: &impl ConnectionTrait,
-        id: i32,
-    ) -> Result<Option<Self>, DatabaseError> {
-        let Some(role) = credit_role::Entity::find_by_id(id).one(db).await?
-        else {
-            return Ok(None);
-        };
-
-        let inherits = credit_role_inheritance::Entity::find()
-            .filter(credit_role_inheritance::Column::RoleId.eq(id))
-            .all(db)
-            .await?
-            .into_iter()
-            .map(|row| row.super_id)
-            .collect();
-
-        Ok(Some(Self::from_storage(role, inherits)))
-    }
-
-    fn from_storage(
-        role: credit_role::Model,
-        inherits: SortedVec<i32>,
-    ) -> Self {
-        warn_invalid_ident("credit_role", role.id, "name", &role.name);
-        Self {
-            name: role.name,
-            short_description: role.short_description,
-            description: role.description,
-            inherits,
-        }
-    }
-
-    pub fn into_edit_data(self) -> EditData {
-        EditData {
-            name: self.name,
-            short_description: self.short_description,
-            description: self.description,
-            super_roles: self.inherits,
-        }
-    }
-}
-
-impl From<NewCreditRole> for Snapshot {
-    fn from(
-        NewCreditRole {
-            name,
-            short_description,
-            description,
-            super_roles,
-        }: NewCreditRole,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            short_description: short_description.unwrap_or_default(),
-            description: description.unwrap_or_default(),
-            inherits: SortedVec::from_unsorted(super_roles.unwrap_or_default()),
-        }
-    }
-}
-
-pub async fn proposal(
+#[infra_db::observe("credit_role.correction.snapshot")]
+pub async fn load(
     db: &impl ConnectionTrait,
     id: i32,
-    input: NewCreditRole,
-) -> Result<Option<Snapshot>, MutationError> {
-    if !credit_role::Entity::find_by_id(id)
+) -> Result<Option<Snapshot>, DatabaseError> {
+    let Some(role) = credit_role::Entity::find_by_id(id).one(db).await? else {
+        return Ok(None);
+    };
+
+    let inherits = credit_role_inheritance::Entity::find()
+        .filter(credit_role_inheritance::Column::RoleId.eq(id))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|row| row.super_id)
+        .collect();
+
+    warn_invalid_ident("credit_role", role.id, "name", &role.name);
+    Ok(Some(
+        Snapshot::builder()
+            .name(role.name)
+            .short_description(role.short_description)
+            .description(role.description)
+            .inherits(inherits)
+            .build(),
+    ))
+}
+
+pub async fn target_exists(
+    db: &impl ConnectionTrait,
+    id: i32,
+) -> Result<bool, DatabaseError> {
+    credit_role::Entity::find_by_id(id)
         .exists(db)
         .await
-        .db_context("check credit role correction target")?
-    {
-        return Ok(None);
-    }
-
-    input.validate()?;
-    mutation::validate_references(db, &input).await?;
-    Ok(Some(input.into()))
+        .db_context("check credit role correction target")
 }
 
 #[infra_db::observe("credit_role.correction.lock")]
@@ -145,14 +76,14 @@ async fn write_changes(
         id: Unchanged(id),
         ..Default::default()
     };
-    if baseline.name != proposed.name {
-        role.name = Set(proposed.name);
+    if baseline.name() != proposed.name() {
+        role.name = Set(proposed.name().to_owned());
     }
-    if baseline.short_description != proposed.short_description {
-        role.short_description = Set(proposed.short_description);
+    if baseline.short_description() != proposed.short_description() {
+        role.short_description = Set(proposed.short_description().to_owned());
     }
-    if baseline.description != proposed.description {
-        role.description = Set(proposed.description);
+    if baseline.description() != proposed.description() {
+        role.description = Set(proposed.description().to_owned());
     }
     if role.is_changed() {
         role.update(tx).await?;
@@ -160,7 +91,7 @@ async fn write_changes(
 
     let mut removed = Vec::new();
     let mut added = Vec::new();
-    for change in baseline.inherits.diff(&proposed.inherits) {
+    for change in baseline.inherits().diff(proposed.inherits()) {
         match change {
             Change::Removed(&role) => removed.push(role),
             Change::Added(&role) => added.push(role),
@@ -200,7 +131,7 @@ pub async fn apply(
             return Ok(ApplyOutcome::NotFound);
         }
 
-        let Some(current) = Snapshot::load(tx, id).await? else {
+        let Some(current) = load(tx, id).await? else {
             return Ok(ApplyOutcome::NotFound);
         };
         if !matches_baseline(current, &baseline_snapshot)? {

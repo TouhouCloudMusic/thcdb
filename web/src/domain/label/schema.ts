@@ -1,6 +1,6 @@
 import * as v from "valibot"
 
-import { DateWithPrecision } from "~/domain/shared"
+import { DateRange } from "~/domain/shared"
 import {
 	EntityId,
 	EntityIdent,
@@ -12,8 +12,7 @@ import {
 export const NewLabel = v.object({
 	name: EntityIdent,
 	localized_names: v.nullish(v.array(NewLocalizedName)),
-	founded_date: v.undefinedable(DateWithPrecision.Schema),
-	dissolved_date: v.undefinedable(DateWithPrecision.Schema),
+	dates: DateRange.Schema,
 	founders: v.nullish(v.array(EntityId)),
 	links: v.nullish(v.array(HttpUrl)),
 })

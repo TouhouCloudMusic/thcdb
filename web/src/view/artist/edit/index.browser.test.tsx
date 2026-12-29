@@ -4,15 +4,25 @@ import { http, HttpResponse } from "msw/http"
 import { assert, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
-import type { NewArtist } from "~/hey-api"
+import type {
+	ConflictGroupArtistEditField,
+	CorrectionEditReferences,
+	NewArtist,
+} from "~/hey-api"
 import { createMockArtist } from "~/mock/artist"
 import { createMockNamedReference } from "~/mock/reference"
 import { worker } from "~/test/browser"
 import { EditArtistPage } from "~/view/artist/edit"
 import { createEntityEdit } from "~/view/correction/model"
+import type { CorrectionEdit, OutdatedEdit } from "~/view/correction/model"
 import { createEditReferences } from "~/view/entity/references"
 import { renderEditor } from "~/view/entity/test/edit_form"
-import { mockCorrectionEdit } from "~/view/entity/test/editor"
+import {
+	foundReference,
+	mockBaselineEdit,
+	mockCorrectionEdit,
+	mockEditorReferences,
+} from "~/view/entity/test/editor"
 import { getCapturedForm } from "~/view/entity/test/form_mock"
 
 import { prepareArtistEdit } from "./load"
@@ -20,11 +30,11 @@ import { prepareArtistEdit } from "./load"
 await vi.hoisted(() => import("~/view/entity/test/form_mock"))
 
 const language = { id: 1, code: "ja", name: "Japanese" }
-const relatedArtist = createMockNamedReference(2)
-const role = createMockNamedReference(3)
-const alias = createMockNamedReference(4)
-const otherArtist = createMockNamedReference(5)
-const otherRole = createMockNamedReference(6)
+const relatedArtist = foundReference(createMockNamedReference(2))
+const role = foundReference(createMockNamedReference(3))
+const alias = foundReference(createMockNamedReference(4))
+const otherArtist = foundReference(createMockNamedReference(5))
+const otherRole = foundReference(createMockNamedReference(6))
 
 const artist = createMockArtist(1, {
 	artist_type: "Solo",
@@ -38,6 +48,7 @@ const artist = createMockArtist(1, {
 
 async function renderExistingArtist(
 	order?: Pick<NewArtist, "aliases" | "text_aliases" | "links" | "memberships">,
+	roles: CorrectionEditReferences["roles"] = [role, otherRole],
 ) {
 	const candidate: NewArtist = {
 		name: artist.name,
@@ -45,8 +56,7 @@ async function renderExistingArtist(
 		aliases: [alias.id],
 		localized_names: [{ language_id: language.id, name: "アーティスト" }],
 		text_aliases: artist.text_aliases,
-		start_date: artist.start_date,
-		end_date: artist.end_date,
+		dates: { start: artist.start_date, end: artist.end_date },
 		start_location: artist.start_location,
 		current_location: artist.current_location,
 		links: artist.links,
@@ -61,8 +71,8 @@ async function renderExistingArtist(
 	}
 	const edit = mockCorrectionEdit(candidate, {
 		artists: [relatedArtist, alias, otherArtist],
-		roles: [role, otherRole],
-		languages: [language],
+		roles,
+		languages: [foundReference(language)],
 	})
 	const initialData = prepareArtistEdit(
 		candidate,
@@ -103,7 +113,124 @@ async function submitArtistUpdate(requests: unknown[], expected: NewArtist) {
 	)
 }
 
+async function renderArtistConflict(
+	fields: ConflictGroupArtistEditField["fields"],
+	changes?: Pick<OutdatedEdit, "proposed_changes" | "upstream_changes">,
+) {
+	const edit = {
+		...mockBaselineEdit({}),
+		kind: "Outdated",
+		submission: { correction_id: 18, submission_id: 5011n },
+		description: "",
+		merge: {
+			entity_type: "Artist",
+			merged: { name: artist.name },
+			conflicts: [{ fields }],
+		},
+		changes: [],
+		proposed_changes: changes?.proposed_changes ?? [],
+		upstream_changes: changes?.upstream_changes ?? [],
+		hasLocalChanges: false,
+		onPublishedChanged: vi.fn<(edit: OutdatedEdit) => void>(),
+	} satisfies CorrectionEdit
+	const data = prepareArtistEdit(
+		edit.merge.merged,
+		createEditReferences(edit.references),
+	)
+	await renderEditor(
+		() => (
+			<EditArtistPage
+				type="edit"
+				{...createEntityEdit(artist.id, edit, data)}
+			/>
+		),
+		[language],
+	)
+}
+
 describe("artist editor", () => {
+	it.each<ConflictGroupArtistEditField>([
+		{ fields: ["artist_type", "memberships"] },
+		{ fields: ["memberships", "artist_type"] },
+		{ fields: ["memberships"] },
+	])("confirms $fields once after the membership field", async ({ fields }) => {
+		expect.hasAssertions()
+		await renderArtistConflict(fields)
+		const preview = screen.getByRole("button", { name: "Preview" })
+		expect(preview).toBeDisabled()
+		const resolution = screen.getByRole("checkbox", {
+			name: /Mark as resolved/u,
+		})
+		expect(
+			screen.getByText("Membership").compareDocumentPosition(resolution),
+		).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+		await userEvent.click(resolution)
+		expect(preview).toBeEnabled()
+	})
+
+	it("shows both text alias changes from the artist snapshot", async () => {
+		expect.hasAssertions()
+		await renderArtistConflict(["text_aliases"], {
+			proposed_changes: [
+				{ path: "text_alias", before: [], after: ["My alias"] },
+			],
+			upstream_changes: [
+				{ path: "text_alias", before: [], after: ["Published alias"] },
+			],
+		})
+		await userEvent.click(screen.getByText("Compare changes to Text Aliases"))
+		expect(screen.getByText(/"My alias"/u)).toBeVisible()
+		expect(screen.getByText(/"Published alias"/u)).toBeVisible()
+	})
+
+	it("replaces an invalid membership role in place without offering an already selected role", async () => {
+		expect.hasAssertions()
+		const requests = captureArtistUpdates()
+		const membership = {
+			artist_id: relatedArtist.id,
+			roles: [17, role.id],
+			tenure: [{ join_year: 2010, leave_year: 2020 }],
+		}
+		const candidate = await renderExistingArtist(
+			{ memberships: [membership] },
+			[{ kind: "Unresolved", id: 17 }, role],
+		)
+		worker.use(
+			http.get("*/api/credit-role/summary", () =>
+				HttpResponse.json({
+					status: "Ok",
+					data: [role, otherRole].map(({ id, name }) => ({
+						id,
+						name,
+						short_description: "",
+					})),
+				}),
+			),
+		)
+		expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled()
+		await userEvent.click(screen.getByRole("button", { name: "Search Role" }))
+		const dialog = within(
+			await screen.findByRole("dialog", { name: "Search Role" }),
+		)
+		await userEvent.fill(
+			dialog.getByPlaceholderText("Search..."),
+			otherRole.name,
+		)
+		const replacement = await dialog.findByRole("button", {
+			name: otherRole.name,
+		})
+		expect(dialog.queryByRole("button", { name: role.name })).toBeNull()
+		await userEvent.click(replacement)
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled(),
+		)
+
+		await submitArtistUpdate(requests, {
+			...candidate,
+			memberships: [{ ...membership, roles: [otherRole.id, role.id] }],
+		})
+	})
+
 	it("submits memberships and their roles in the selected order with each membership's original periods", async () => {
 		expect.hasAssertions()
 		const requests = captureArtistUpdates()
@@ -222,6 +349,39 @@ describe("artist editor", () => {
 		})
 	})
 
+	it("blocks submission again when reset restores an alias rejected by the server", async () => {
+		expect.hasAssertions()
+		worker.use(
+			http.post("*/api/artist/1", () =>
+				HttpResponse.json(
+					{
+						status: "Err",
+						kind: "InvalidReferences",
+						references: mockEditorReferences({
+							artists: [{ kind: "Unresolved", id: alias.id }],
+						}),
+					},
+					{ status: 400 },
+				),
+			),
+		)
+		await renderExistingArtist()
+		const submit = screen.getByRole("button", { name: "Submit" })
+		const form = submit.closest("form")
+		assert(form)
+		await userEvent.click(submit)
+		const invalidAlias = await screen.findByText("[Invalid artist reference#4]")
+		const row = invalidAlias.closest("li")
+		assert(row)
+		await userEvent.click(within(row).getByRole("button", { name: "Remove" }))
+		expect(submit).toBeEnabled()
+
+		form.reset()
+
+		expect(screen.getByText("[Invalid artist reference#4]")).toBeVisible()
+		expect(submit).toBeDisabled()
+	})
+
 	it("resetting the form restores the artist type and memberships together", async () => {
 		expect.hasAssertions()
 		await renderExistingArtist()
@@ -247,16 +407,20 @@ describe("artist editor", () => {
 			data: {
 				name: artist.name,
 				artist_type: "Solo",
-				localized_names: [{ language, name: "アーティスト" }],
+				localized_names: [
+					{ language: foundReference(language), name: "アーティスト" },
+				],
 				aliases: [alias],
 				text_aliases: ["Another name"],
-				start_date: {
-					value: new Date("1990-04-01T00:00:00Z"),
-					precision: "Month",
-				},
-				end_date: {
-					value: new Date("2025-01-01T00:00:00Z"),
-					precision: "Year",
+				dates: {
+					start: {
+						value: new Date("1990-04-01T00:00:00Z"),
+						precision: "Month",
+					},
+					end: {
+						value: new Date("2025-01-01T00:00:00Z"),
+						precision: "Year",
+					},
 				},
 				start_location: { country: "Japan", province: "Kyoto", city: "Uji" },
 				current_location: {

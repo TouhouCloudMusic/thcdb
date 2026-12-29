@@ -17,7 +17,7 @@ use sea_orm::{
     ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder,
 };
 use serde_json::json;
-use song_repo::mutation::SongRelationDirection;
+use song_core::SongRelationDirection;
 
 use super::{find_detail, find_pending_correction};
 use crate::adapter::inbound::rest::state::ArcAppState;

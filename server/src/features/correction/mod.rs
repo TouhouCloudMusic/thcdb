@@ -1,22 +1,3 @@
-mod compare;
-mod detail;
-mod diff;
-mod edit;
-mod error;
-mod history;
-mod http;
-pub(crate) mod input;
-mod model;
-mod moderation;
-mod repo;
-pub mod service;
-mod shared;
-mod submission;
-mod submissions;
-pub(crate) mod subscription;
-#[cfg(all(test, feature = "integration-test"))]
-pub(crate) mod test_support;
-
 pub(crate) use correction_core::ModerationError;
 pub(crate) use error::{
     ReadError, SubmissionConflict, SubmissionError, SubmissionValidationError,
@@ -34,3 +15,23 @@ pub(crate) use repo::{
 pub(crate) use submission::{
     Submission, pending_candidate, record_auto_approved_creation,
 };
+
+mod compare;
+mod detail;
+mod diff;
+mod edit;
+mod error;
+mod history;
+mod http;
+pub(crate) mod input;
+mod model;
+mod moderation;
+mod preview;
+mod repo;
+pub mod service;
+mod shared;
+mod submission;
+mod submissions;
+pub(crate) mod subscription;
+#[cfg(all(test, feature = "integration-test"))]
+pub(crate) mod test_support;

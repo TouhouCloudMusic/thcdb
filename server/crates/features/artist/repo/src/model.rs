@@ -1,12 +1,10 @@
-pub(crate) mod membership;
-
+pub use artist_core::membership::Tenure;
 use catalog_model::diagnostics::{warn_invalid_credit, warn_invalid_ident};
 use domain::credit_role::CreditRoleRef;
 use domain::date::DateWithPrecision;
 use domain::pagination::Cursor;
 use entity::enums::ReleaseType;
 use macros::AutoMapper;
-pub use membership::Tenure;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

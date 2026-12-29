@@ -250,7 +250,9 @@ describe("artist memberships", () => {
 		const original = createMembership(1, 2001, 2009)
 		const { form, header, rowFor } = renderMemberships([original])
 		await userEvent.click(
-			within(rowFor(original.artist.name)).getByRole("button", { name: "" }),
+			within(rowFor(original.artist.name)).getByRole("button", {
+				name: "Remove",
+			}),
 		)
 		await addMembership(header, selectedArtist, "Multiple")
 		const memberships = getInput(form, { path: ["data", "memberships"] })
@@ -290,7 +292,7 @@ describe("artist memberships", () => {
 		const { form, rowFor } = renderMemberships([first, second, third])
 
 		await userEvent.click(
-			within(rowFor(first.artist.name)).getByRole("button", { name: "" }),
+			within(rowFor(first.artist.name)).getByRole("button", { name: "Remove" }),
 		)
 		expect(getInput(form, { path: ["data", "memberships"] })).toMatchObject([
 			second,
@@ -348,7 +350,9 @@ describe("artist memberships", () => {
 		const original = createMembership(1, 2001, 2009)
 		const { form, reset, header, rowFor } = renderMemberships([original])
 		await userEvent.click(
-			within(rowFor(original.artist.name)).getByRole("button", { name: "" }),
+			within(rowFor(original.artist.name)).getByRole("button", {
+				name: "Remove",
+			}),
 		)
 		await chooseArtistType("Group")
 		await addMembership(header, selectedArtist, "Solo")

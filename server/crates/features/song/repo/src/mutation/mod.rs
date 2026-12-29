@@ -1,10 +1,7 @@
-mod model;
-
 use std::collections::HashMap;
 
 use catalog_model::input::{ArtistCredit, NewLocalizedName};
 use domain::validation::ValidationError;
-use entity::enums::SongRelationType;
 use entity::{
     artist, credit_role, language, song, song_artist, song_credit,
     song_language, song_link, song_localized_title, song_relation,
@@ -15,13 +12,13 @@ use infra_db::error::{
     DatabaseError, DatabaseFailure, DatabaseResultExt, MutationError,
 };
 use infra_db::query::{lock_rows, references_exist};
-pub use model::{
-    NewSong, NewSongCredit, NewSongRelation, SongRelationDirection,
-};
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
     IntoActiveValue, QueryFilter, QuerySelect,
+};
+use song_core::{
+    NewSong, NewSongCredit, RelationAddition, SongRelationDirection,
 };
 
 #[infra_db::observe("song.insert_with_relations")]
@@ -31,38 +28,18 @@ async fn create_song_and_relations(
 ) -> Result<song::Model, DatabaseError> {
     let song_model = song::ActiveModel {
         id: NotSet,
-        title: data.title.to_string().into_active_value(),
+        title: data.title().to_owned().into_active_value(),
     };
 
     let song = song_model.insert(tx).await?;
 
     try_join!(
-        create_artists(
-            song.id,
-            data.artists.as_deref().unwrap_or_default(),
-            tx
-        ),
-        create_credits(
-            song.id,
-            data.credits.as_deref().unwrap_or_default(),
-            tx
-        ),
-        create_languages(
-            song.id,
-            data.languages.as_deref().unwrap_or_default(),
-            tx
-        ),
-        create_localized_titles(
-            song.id,
-            data.localized_titles.as_deref().unwrap_or_default(),
-            tx
-        ),
-        create_links(song.id, data.links.as_deref().unwrap_or_default(), tx),
-        create_relations(
-            song.id,
-            data.relations.as_deref().unwrap_or_default(),
-            tx
-        ),
+        create_artists(song.id, data.artists(), tx),
+        create_credits(song.id, data.credits(), tx),
+        create_languages(song.id, data.languages(), tx),
+        create_localized_titles(song.id, data.localized_titles(), tx),
+        create_links(song.id, data.links(), tx),
+        create_relations(song.id, data, tx),
     )?;
 
     Ok(song)
@@ -170,30 +147,13 @@ async fn create_localized_titles(
     Ok(())
 }
 
-pub(super) struct RelationRow<'a> {
-    pub index: usize,
-    pub related_song_id: i32,
-    pub relation_type: SongRelationType,
-    pub description: &'a str,
-}
-
 async fn create_relations(
     song_id: i32,
-    relations: &[NewSongRelation],
+    data: &NewSong,
     tx: &DatabaseTransaction,
 ) -> Result<(), DatabaseFailure> {
     for direction in SongRelationDirection::ALL {
-        let rows = relations
-            .iter()
-            .filter(|relation| relation.direction == direction)
-            .enumerate()
-            .map(|(index, relation)| RelationRow {
-                index,
-                related_song_id: relation.related_song_id,
-                relation_type: relation.relation_type,
-                description: &relation.description,
-            })
-            .collect();
+        let rows = data.relations_in_direction(direction);
         insert_relations(tx, song_id, direction, rows).await?;
     }
     Ok(())
@@ -203,7 +163,7 @@ pub(super) async fn insert_relations(
     tx: &DatabaseTransaction,
     song_id: i32,
     direction: SongRelationDirection,
-    rows: Vec<RelationRow<'_>>,
+    rows: Vec<RelationAddition<'_>>,
 ) -> Result<(), DatabaseFailure> {
     use song_relation::Column;
 
@@ -295,42 +255,15 @@ async fn create_links(
     Ok(())
 }
 
-pub(crate) async fn validate_references(
+pub async fn validate_references(
     db: &impl ConnectionTrait,
     input: &NewSong,
 ) -> Result<(), MutationError> {
-    let credits = input.credits.as_deref().unwrap_or_default();
-    let artists = input
-        .artists
-        .iter()
-        .flatten()
-        .map(|artist| artist.artist_id)
-        .chain(credits.iter().map(|credit| credit.artist_id));
-    let roles = credits.iter().filter_map(|credit| credit.role_id);
-
-    let title_languages = input
-        .localized_titles
-        .iter()
-        .flatten()
-        .map(|title| title.language_id);
-    let languages = input
-        .languages
-        .iter()
-        .flatten()
-        .copied()
-        .chain(title_languages);
-
-    let related_songs = input
-        .relations
-        .iter()
-        .flatten()
-        .map(|relation| relation.related_song_id);
-
     let (artists_exist, roles_exist, languages_exist, related_songs_exist) = tokio::try_join!(
-        references_exist(db, artist::Column::Id, artists),
-        references_exist(db, credit_role::Column::Id, roles),
-        references_exist(db, language::Column::Id, languages),
-        references_exist(db, song::Column::Id, related_songs),
+        references_exist(db, artist::Column::Id, input.artist_ids()),
+        references_exist(db, credit_role::Column::Id, input.role_ids()),
+        references_exist(db, language::Column::Id, input.language_ids()),
+        references_exist(db, song::Column::Id, input.related_song_ids()),
     )?;
 
     let mut missing = Vec::new();
@@ -364,15 +297,8 @@ pub async fn create(
     data: &NewSong,
 ) -> Result<i32, MutationError> {
     infra_db::trace("song.create", async {
-        data.validate(None)?;
         validate_references(tx, data).await?;
-        let related_songs = data
-            .relations
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .map(|relation| relation.related_song_id);
-        lock_rows(tx, song::Column::Id, related_songs)
+        lock_rows(tx, song::Column::Id, data.related_song_ids())
             .await
             .db_context("lock related songs for creation")?;
         Ok(create_song_and_relations(data, tx).await?.id)

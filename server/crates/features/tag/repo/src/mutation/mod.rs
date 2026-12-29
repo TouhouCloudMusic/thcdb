@@ -8,23 +8,14 @@ use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{
     ActiveModelTrait, ConnectionTrait, EntityTrait, IntoActiveValue,
 };
+pub use tag_core::{NewTag, NewTagRelation, NewTagRelations};
 
-mod model;
-
-pub use model::{NewTag, NewTagRelation, NewTagRelations};
-
-pub(crate) async fn validate_references(
+pub async fn validate_references(
     db: &impl ConnectionTrait,
-    input: &NewTag,
+    related_tag_ids: impl Iterator<Item = i32>,
 ) -> Result<(), MutationError> {
     infra_db::trace("tag.correction.validate_references", async {
-        let tag_ids = input
-            .relations
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .map(|row| row.related_tag_id);
-        if !references_exist(db, tag::Column::Id, tag_ids).await? {
+        if !references_exist(db, tag::Column::Id, related_tag_ids).await? {
             return Err(ValidationError::new(
                 "relations references a tag that does not exist",
             )
@@ -40,7 +31,7 @@ pub async fn create(
     data: &NewTag,
 ) -> Result<i32, MutationError> {
     infra_db::trace("tag.create", async {
-        validate_references(tx, data).await?;
+        validate_references(tx, data.related_tag_ids()).await?;
         Ok(create_impl(data, tx).await?.id)
     })
     .await
@@ -69,8 +60,8 @@ async fn create_impl(
 
     let tag = tag_model.insert(tx).await?;
 
-    if let Some(alt_names) = &data.alt_names {
-        create_alt_name(tag.id, alt_names, tx).await?;
+    if let Some(alternative_names) = &data.alternative_names {
+        create_alt_name(tag.id, alternative_names, tx).await?;
     }
 
     if let Some(relations) = &data.relations {
@@ -82,14 +73,14 @@ async fn create_impl(
 
 async fn create_alt_name(
     tag_id: i32,
-    alt_names: &[EntityIdent],
+    alternative_names: &[EntityIdent],
     tx: &DatabaseTransaction,
 ) -> Result<(), DatabaseFailure> {
-    if alt_names.is_empty() {
+    if alternative_names.is_empty() {
         return Ok(());
     }
 
-    let active_models = alt_names
+    let active_models = alternative_names
         .iter()
         .enumerate()
         .map(|(index, name)| {

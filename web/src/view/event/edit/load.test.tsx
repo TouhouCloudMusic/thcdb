@@ -1,77 +1,70 @@
 import { createForm, getInput } from "@formisch/solid"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { NewEventCorrection } from "~/domain/event"
-import { createMockEvent } from "~/mock/event"
-import { createMockNamedReference } from "~/mock/reference"
+import type { NewEvent } from "~/hey-api"
 import { createEntityEdit } from "~/view/correction/model"
-import { mockCorrectionEdit } from "~/view/entity/test/editor"
+import type { OutdatedEdit } from "~/view/correction/model"
+import { mockEditorReferences } from "~/view/entity/test/editor"
 
-import { prepareEventEdit } from "./load"
+import { createEventEditor } from "./load"
 
 describe("event form initialization", () => {
-	it("maps event fields for edit form", () => {
-		const firstName = createMockNamedReference(11)
-		const secondName = createMockNamedReference(12)
-		const event = createMockEvent(1, {
+	it("opens a pending correction with the proposed event and description", () => {
+		const candidate: NewEvent = {
+			name: "Convention",
 			short_description: "Touhou convention",
 			description: "Annual Touhou convention",
-			start_date: { value: "2023-05-01", precision: "Day" },
-			end_date: { value: "2023-05-03", precision: "Day" },
-			alternative_names: [firstName, secondName],
+			dates: {
+				start: { value: "2023-05-01", precision: "Day" },
+				end: { value: "2023-05-03", precision: "Day" },
+			},
+			alternative_names: ["First", "Second"],
 			location: {
 				country: "Japan",
 				province: null,
 				city: "Tokyo",
 			},
 			links: ["https://example.com/events/1"],
-		})
-
-		const candidate = {
-			...event,
-			alternative_names: [firstName.name, secondName.name],
 		}
-		const initialData = prepareEventEdit(candidate)
+		const edit = {
+			kind: "Edit" as const,
+			baseline_snapshot: { name: "Published" },
+			references: mockEditorReferences(),
+			initial: candidate,
+			description: "Revised dates",
+			submission: { correction_id: 18, submission_id: 5011n },
+		}
+		const { data } = createEventEditor(1, 18).prepare(edit)
 		const form = createForm({
 			schema: NewEventCorrection,
 			initialInput: createEntityEdit(
-				event.id,
-				mockCorrectionEdit(candidate),
-				initialData,
+				1,
+				{
+					...edit,
+					onPublishedChanged: vi.fn<(edit: OutdatedEdit) => void>(),
+					hasLocalChanges: false,
+				},
+				data,
 			).initialInput,
 		})
 		const result = getInput(form)
 
-		expect({
-			description: result.description,
-			name: result.data.name,
-			shortDescription: result.data.short_description,
-			descriptionInput: result.data.description,
-			alternativeNames: result.data.alternative_names,
-			location: result.data.location,
-			startDate: result.data.start_date,
-			endDate: result.data.end_date,
-			links: result.data.links,
-		}).toStrictEqual({
-			description: "",
-			name: event.name,
-			shortDescription: event.short_description,
-			descriptionInput: event.description,
-			alternativeNames: [firstName.name, secondName.name],
-			location: {
-				country: "Japan",
-				province: null,
-				city: "Tokyo",
+		expect(result).toStrictEqual({
+			description: "Revised dates",
+			data: {
+				...candidate,
+				dates: {
+					start: {
+						value: new Date("2023-05-01T00:00:00Z"),
+						precision: "Day",
+					},
+					end: {
+						value: new Date("2023-05-03T00:00:00Z"),
+						precision: "Day",
+					},
+				},
 			},
-			startDate: {
-				value: new Date("2023-05-01T00:00:00Z"),
-				precision: "Day",
-			},
-			endDate: {
-				value: new Date("2023-05-03T00:00:00Z"),
-				precision: "Day",
-			},
-			links: ["https://example.com/events/1"],
 		})
 	})
 })

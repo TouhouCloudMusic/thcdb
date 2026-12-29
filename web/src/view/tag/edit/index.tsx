@@ -1,11 +1,12 @@
 /* @refresh reload */
-import { Form, createForm } from "@formisch/solid"
+import { createForm, getInput } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { JSX } from "solid-js"
 import { Show, untrack } from "solid-js"
 
-import { FormActionBar } from "~/component/form"
+import { AlternativeNamesField } from "~/component/form/AlternativeNamesField"
+import { useArrayField } from "~/component/form/useArrayField"
 import {
 	createTagMutation,
 	upsertTagCorrectionMutation,
@@ -16,9 +17,9 @@ import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
+import { CorrectionFormActions } from "~/view/correction/submission/CorrectionFormActions"
 import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
-import { TagFormAltNamesField } from "./comp/TagAltNames"
 import { TagFormDescriptionField } from "./comp/TagDescription"
 import { TagFormDesc } from "./comp/TagFormActions"
 import { TagFormNameField } from "./comp/TagName"
@@ -97,14 +98,22 @@ function FormContent(props: Props) {
 		schema: TagFormSchema,
 		initialInput: untrack(() =>
 			props.type === "edit" ? props.initialInput : undefined,
-		) ?? { data: { alt_names: [], relations: [] } },
+		) ?? { data: { alternative_names: [], relations: [] } },
 	})
 
-	const { handleSubmit, isSubmitting, submissionError } =
+	const alternativeNames = useArrayField(form, {
+		path: ["data", "alternative_names"],
+	})
+
+	const { CorrectionForm, formProps, EditField, actionProps, submissionError } =
 		createEntityFormSubmit({
 			form,
 			entityType: "Tag",
 			target: props,
+			references() {
+				const { relations } = getInput(form).data
+				return { tags: relations?.map(({ tag }) => tag) ?? [] }
+			},
 			mutations: {
 				create: createTagMutation,
 				submit: upsertTagCorrectionMutation,
@@ -121,27 +130,57 @@ function FormContent(props: Props) {
 				formStore: form,
 			}}
 		>
-			<Form
+			<CorrectionForm
 				of={form}
-				onSubmit={handleSubmit}
+				{...formProps}
 			>
 				<div {...stylex.attrs(styles.form)}>
-					<TagFormNameField styles={styles.formField6} />
-					<TagFormTypeField styles={styles.formField4} />
-					<TagFormShortDescriptionField styles={styles.formField6} />
-					<TagFormDescriptionField styles={styles.formField6} />
-					<TagFormAltNamesField styles={styles.formField6} />
-					<TagFormRelationsField styles={styles.formField6} />
+					<EditField
+						field="name"
+						styles={styles.formField6}
+					>
+						<TagFormNameField styles={styles.formField6} />
+					</EditField>
+					<EditField
+						field="type"
+						styles={styles.formField4}
+					>
+						<TagFormTypeField styles={styles.formField4} />
+					</EditField>
+					<EditField
+						field="short_description"
+						styles={styles.formField6}
+					>
+						<TagFormShortDescriptionField styles={styles.formField6} />
+					</EditField>
+					<EditField
+						field="description"
+						styles={styles.formField6}
+					>
+						<TagFormDescriptionField styles={styles.formField6} />
+					</EditField>
+					<EditField
+						field="alternative_names"
+						styles={styles.formField6}
+					>
+						<AlternativeNamesField
+							field={alternativeNames}
+							styles={styles.formField6}
+						/>
+					</EditField>
+					<EditField
+						field="relations"
+						styles={styles.formField6}
+					>
+						<TagFormRelationsField styles={styles.formField6} />
+					</EditField>
 					<TagFormDesc
 						styles={styles.fullField}
 						error={submissionError()}
 					/>
 				</div>
-				<FormActionBar
-					submitting={isSubmitting()}
-					disabled={isSubmitting()}
-				/>
-			</Form>
+				<CorrectionFormActions {...actionProps} />
+			</CorrectionForm>
 		</TagFormProvider>
 	)
 }

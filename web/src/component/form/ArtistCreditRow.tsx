@@ -1,15 +1,21 @@
-import type { DeepErrorEntry } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
+import type { SimpleArtist } from "@thc/api"
 import { Cross1Icon } from "@thc/icons/radix"
 import { createUniqueId, Show } from "solid-js"
 
 import { inputStyles } from "~/component/atomic/Input"
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
+import {
+	InvalidReferenceLabel,
+	invalidReferenceStyles,
+} from "~/component/form/InvalidReferenceLabel"
+import { useReferenceInvalidity } from "~/component/form/reference"
 import { fontSizes, px } from "~/style/tokens.stylex"
 
 import { ReorderButtons } from "./ReorderButtons"
+import { ArtistSearchDialog } from "./SearchDialog"
 import type { FieldBinding } from "./types"
 
 const styles = stylex.create({
@@ -41,14 +47,16 @@ const styles = stylex.create({
 	},
 })
 
-export function artistListErrors<T>(entries: DeepErrorEntry<T>[]) {
-	return entries
-		.filter(({ path }) => path.at(-1) !== "credit_name")
-		.flatMap(({ errors }) => errors)
+export type ArtistCreditReference = {
+	id: number | undefined
+	name?: string
+	kind?: "Resolved" | "Unresolved"
 }
 
 export function ArtistCreditRow(props: {
-	name: string | undefined
+	artist: ArtistCreditReference
+	filter: (artist: SimpleArtist) => boolean
+	onReplace: (artist: SimpleArtist) => void
 	creditName: FieldBinding<string | null>
 	joinPhrase: FieldBinding<string | null>
 	index: number
@@ -58,12 +66,38 @@ export function ArtistCreditRow(props: {
 }) {
 	const { t } = useLingui()
 	const errorId = createUniqueId()
+	const isInvalid = useReferenceInvalidity()
+	const invalidId = () => {
+		const { id, kind } = props.artist
+		if (id !== undefined && (kind === "Unresolved" || isInvalid("artists", id)))
+			return id
+	}
 	const creditNameError = () => props.creditName.errors?.[0]
 
 	return (
 		<li {...stylex.attrs(styles.row)}>
 			<div {...stylex.attrs(styles.header)}>
-				<span {...stylex.attrs(styles.name)}>{props.name}</span>
+				<span
+					{...stylex.attrs(
+						styles.name,
+						invalidId() !== undefined && invalidReferenceStyles.actions,
+					)}
+				>
+					<Show
+						when={invalidId() !== undefined}
+						fallback={props.artist.name}
+					>
+						<InvalidReferenceLabel
+							type="Artist"
+							id={invalidId()!}
+						/>
+						<ArtistSearchDialog
+							onSelect={props.onReplace}
+							filter={props.filter}
+							icon={t`Replace`}
+						/>
+					</Show>
+				</span>
 				<div {...stylex.attrs(styles.controls)}>
 					<ReorderButtons
 						index={props.index}

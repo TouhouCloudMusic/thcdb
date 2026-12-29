@@ -3,6 +3,7 @@ pub(crate) mod service;
 
 pub mod find;
 
+pub(crate) use http::TagInput;
 pub use http::router;
 
 impl crate::features::correction::CorrectionEntity

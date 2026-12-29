@@ -10,9 +10,11 @@ import { FormComp, Select } from "~/component/atomic"
 import { inputStyles } from "~/component/atomic/Input"
 import { Button } from "~/component/atomic/button"
 import { FieldArrayFallback } from "~/component/form"
+import { ReferenceValue } from "~/component/form/ReferenceValue"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { SongSearchDialog } from "~/component/form/SearchDialog"
 import type { FieldBinding } from "~/component/form/types"
+import type { Reference } from "~/domain/shared/reference"
 import {
 	SONG_RELATION_DIRECTIONS,
 	SONG_RELATION_GROUP_LABELS,
@@ -115,7 +117,7 @@ const rowStyles = stylex.create({
 })
 
 function SongRelationRow(props: {
-	song: FieldBinding<SongRef>
+	song: FieldBinding<Reference<SongRef>>
 	direction: FieldBinding<SongRelationDirection>
 	relationType: FieldBinding<SongRelationType>
 	description: FieldBinding<string>
@@ -129,13 +131,20 @@ function SongRelationRow(props: {
 	relationDirectionLabel: (direction: SongRelationDirection) => string
 }) {
 	const { t } = useLingui()
-
 	return (
 		<li {...stylex.attrs(rowStyles.root)}>
 			<div {...stylex.attrs(rowStyles.selection)}>
-				<span {...stylex.attrs(textStyles.ellipsis, rowStyles.value)}>
-					{props.song.input?.title}
-				</span>
+				<ReferenceValue
+					group="songs"
+					value={props.song.input}
+					empty={<div></div>}
+				>
+					{(value) => (
+						<span {...stylex.attrs(textStyles.ellipsis, rowStyles.value)}>
+							{value().title}
+						</span>
+					)}
+				</ReferenceValue>
 				<SongSearchDialog
 					onSelect={props.selectSong}
 					filter={props.canSelectSong}

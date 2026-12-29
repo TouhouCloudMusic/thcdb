@@ -288,13 +288,20 @@ workspace = true
 [dependencies]
 catalog_model.workspace                = true
 infra_observability.workspace          = true
+artist_core.workspace                  = true
 artist_repo.workspace                  = true
+credit_role_core.workspace             = true
 credit_role_repo.workspace             = true
+event_core.workspace                   = true
 event_repo.workspace                   = true
+label_core.workspace                   = true
 label_repo.workspace                   = true
+release_core.workspace                 = true
 release_repo.workspace                 = true
+song_core.workspace                    = true
 song_repo.workspace                    = true
 song_lyrics_repo.workspace             = true
+tag_core.workspace                     = true
 tag_repo.workspace                     = true
 visit_core.workspace                   = true
 popularity_core.workspace              = true
@@ -355,7 +362,7 @@ config = { version = "0.15.8", features = [
     "convert-case",
 ], default-features = false }
 dashmap = "6.1.0"
-derive_more.workspace = true
+derive_more = { workspace = true, features = [ "debug" ] }
 dotenvy.workspace = true
 enumset.workspace = true
 fastrace.workspace = true

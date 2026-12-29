@@ -1,6 +1,6 @@
 import * as v from "valibot"
 
-import { DateWithPrecision } from "~/domain/shared"
+import { DateRange } from "~/domain/shared"
 import type { NewArtist } from "~/hey-api"
 import { vNewArtist } from "~/hey-api/valibot.gen"
 import { defineCorrectionEditor } from "~/view/correction/editor"
@@ -11,9 +11,9 @@ import { StoredLinks } from "~/view/entity/schema"
 import type { ArtistFormInput } from "./schema"
 
 export function prepareArtistEdit(
-	data: NewArtist,
+	data: Partial<NewArtist>,
 	references: EditReferences,
-): ArtistFormInput["data"] {
+): Partial<ArtistFormInput["data"]> {
 	return {
 		...data,
 		localized_names: localizedNames(data.localized_names, references.language),
@@ -24,8 +24,7 @@ export function prepareArtistEdit(
 			tenure: membership.tenure,
 		})),
 		text_aliases: data.text_aliases ?? [],
-		start_date: DateWithPrecision.toInput(data.start_date),
-		end_date: DateWithPrecision.toInput(data.end_date),
+		dates: DateRange.toInput(data.dates),
 		links: data.links ?? [],
 	}
 }

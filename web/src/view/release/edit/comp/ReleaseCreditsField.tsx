@@ -11,7 +11,7 @@ import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import { Cross1Icon, PlusIcon } from "@thc/icons/radix"
 import type { JSX } from "solid-js"
-import { createMemo, For, Show } from "solid-js"
+import { createMemo, For } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
@@ -23,15 +23,9 @@ import {
 } from "~/component/form/SearchDialog"
 import { palette } from "~/style/color/palette.stylex"
 import { formStyles } from "~/style/primitives"
-import {
-	radius,
-	colors,
-	lineHeights,
-	fontSizes,
-	px,
-} from "~/style/tokens.stylex"
+import { radius, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
+import { CreditReferenceName } from "~/view/entity/CreditReferenceName"
 
-import { entityInfoStyles } from "./entityInfo.stylex"
 import type { ReleaseFormStore } from "./types"
 
 const styles = stylex.create({
@@ -61,7 +55,6 @@ const styles = stylex.create({
 })
 
 const rowStyles = stylex.create({
-	placeholder: { color: colors.textTertiary },
 	icon: { width: px[16], height: px[16], color: palette.slate[600] },
 	tracks: {
 		display: "flex",
@@ -145,18 +138,10 @@ function CreditRow(props: {
 	return (
 		<li {...stylex.attrs(rowStyles.item)}>
 			<div {...stylex.attrs(rowStyles.controls)}>
-				<Show
-					when={artist.input}
-					fallback={
-						<span
-							{...stylex.attrs(rowStyles.placeholder)}
-						>{t`Select artist`}</span>
-					}
-				>
-					<span {...stylex.attrs(entityInfoStyles.name)}>
-						{artist.input?.name}
-					</span>
-				</Show>
+				<CreditReferenceName
+					group="artists"
+					value={artist.input}
+				/>
 				<For each={artist.errors}>
 					{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
 				</For>
@@ -164,18 +149,10 @@ function CreditRow(props: {
 					onSelect={artist.onInput}
 					icon={<PlusIcon {...stylex.attrs(rowStyles.icon)} />}
 				/>
-				<Show
-					when={role.input}
-					fallback={
-						<span
-							{...stylex.attrs(rowStyles.placeholder)}
-						>{t`Select role`}</span>
-					}
-				>
-					<span {...stylex.attrs(entityInfoStyles.name)}>
-						{role.input?.name}
-					</span>
-				</Show>
+				<CreditReferenceName
+					group="roles"
+					value={role.input}
+				/>
 				<For each={role.errors}>
 					{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
 				</For>
@@ -184,6 +161,7 @@ function CreditRow(props: {
 					icon={<PlusIcon {...stylex.attrs(rowStyles.icon)} />}
 				/>
 				<Button
+					aria-label={t`Remove credit`}
 					onClick={removeCredit}
 					appearance="ghost"
 					tone="gray"

@@ -85,6 +85,7 @@ function LocalizedTitleRow(props: { of: ReleaseFormStore; index: number }) {
 				onChange={language.onInput}
 			/>
 			<Button
+				aria-label={t`Remove localized title`}
 				onClick={removeTitle}
 				appearance="ghost"
 				tone="gray"

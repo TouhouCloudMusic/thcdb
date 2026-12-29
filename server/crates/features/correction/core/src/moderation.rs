@@ -3,11 +3,11 @@ use auth_core::permission::{Permission, user_has_permission};
 use chrono::Utc;
 use domain::correction::{ApplyOutcome, SubmittedChanges};
 use entity::correction;
-use entity::enums::CorrectionStatus;
+use entity::enums::{CorrectionStatus, EntityType};
 use fastrace::prelude::LocalSpan;
 use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
-use infra_error::BoxedError;
+use infra_error::{BoxedError, ContextError};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ActiveModelTrait, IntoActiveModel};
 
@@ -24,8 +24,10 @@ enum ConflictReason {
     SubmissionChanged,
     #[display("The formal data has changed since this correction was edited")]
     Outdated,
-    #[display("A referenced entity no longer exists or has changed type")]
-    InvalidReference(InvalidMembershipReference),
+    #[display("{_0}")]
+    InvalidMembershipReference(InvalidMembershipReference),
+    #[display("{_0}")]
+    InvalidReference(catalog::InvalidReference),
 }
 
 #[derive(Debug, derive_more::Display)]
@@ -49,7 +51,7 @@ pub enum ModerationError {
     #[display("Correction conflict")]
     Conflict(ModerationConflict),
     #[display("Failed to moderate the correction")]
-    #[from(DatabaseError, BoxedError)]
+    #[from(DatabaseError, BoxedError, ContextError)]
     Internal(#[error(source)] BoxedError),
 }
 
@@ -72,9 +74,11 @@ impl From<ApplyError> for ModerationError {
     fn from(source: ApplyError) -> Self {
         match source {
             ApplyError::Internal(error) => Self::Internal(error),
-            ApplyError::InvalidReference(reference) => Self::Conflict(
-                ModerationConflict(ConflictReason::InvalidReference(reference)),
-            ),
+            ApplyError::InvalidReference(reference) => {
+                Self::Conflict(ModerationConflict(
+                    ConflictReason::InvalidMembershipReference(reference),
+                ))
+            }
         }
     }
 }
@@ -122,6 +126,24 @@ impl Decision {
         let mut correction = correction.into_active_model();
         let operation = match self {
             Self::Approved { moderator_id } => {
+                if !matches!(
+                    entity_type,
+                    EntityType::Event | EntityType::SongLyrics
+                ) {
+                    let proposed = catalog::Snapshot::decode(
+                        entity_type,
+                        &submission.proposed_snapshot,
+                    )?;
+                    let invalid =
+                        proposed.lock_references(tx, entity_id).await?;
+                    if let Some(reference) = invalid.into_iter().next() {
+                        return Err(ModerationError::Conflict(
+                            ModerationConflict(
+                                ConflictReason::InvalidReference(reference),
+                            ),
+                        ));
+                    }
+                }
                 let changes = SubmittedChanges {
                     entity_id,
                     baseline_snapshot: submission.baseline_snapshot,

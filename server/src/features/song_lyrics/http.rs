@@ -1,5 +1,3 @@
-mod input;
-
 use axum::extract::{Path, State};
 use song_lyrics_repo::mutation::{NewSongLyrics, NewSongLyricsEdit};
 use utoipa_axum::router::OpenApiRouter;
@@ -45,9 +43,7 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
 async fn create_song_lyrics(
     CurrentUser(user): CurrentUser,
     State(service): State<service::Service>,
-    SubmissionJson(dto): SubmissionJson<
-        NewCorrectionRequest<input::SongLyricsInput>,
-    >,
+    SubmissionJson(dto): SubmissionJson<NewCorrectionRequest<NewSongLyrics>>,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let result = service.create(dto.into_correction(user)?).await?;
 
@@ -69,7 +65,7 @@ async fn update_song_lyrics(
     State(app): State<ArcAppState>,
     Path(lyrics_id): Path<i32>,
     SubmissionJson(dto): SubmissionJson<
-        CreateCorrectionRequest<input::EditSongLyricsInput>,
+        CreateCorrectionRequest<NewSongLyricsEdit>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission = dto.try_into_submission::<NewSongLyricsEdit>(lyrics_id)?;
@@ -98,7 +94,7 @@ async fn update_song_lyrics_pending_correction(
     State(app): State<ArcAppState>,
     Path((lyrics_id, correction_id)): Path<(i32, i32)>,
     SubmissionJson(dto): SubmissionJson<
-        UpdateCorrectionRequest<input::EditSongLyricsInput>,
+        UpdateCorrectionRequest<NewSongLyricsEdit>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
     let submission =

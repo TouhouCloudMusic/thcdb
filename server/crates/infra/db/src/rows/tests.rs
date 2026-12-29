@@ -1,42 +1,26 @@
-use hegel::{TestCase, generators as gs};
 use itertools::Itertools;
 
-use super::{AlternativeNameRow, ListDiff, OrderedRowChanges};
+use super::{AlternativeNameRow, OrderedRowChanges, PositionColumns};
+use crate::error::DatabaseFailure;
 
-#[hegel::test]
-fn list_diff_reports_only_insertions_removals_moves_and_content_changes(
-    tc: TestCase,
-) {
-    let items = gs::vecs(gs::tuples2(
-        gs::integers::<u8>().max_value(15),
-        gs::booleans(),
-    ))
-    .max_size(16)
-    .unique_by(|&(id, _)| id);
-    let before = tc.draw(&items);
-    let after = tc.draw(&items);
-    let diff = ListDiff::by_key(&before, &after, |&(id, _)| id);
+#[test]
+fn unchanged_values_need_no_position_writes() -> Result<(), DatabaseFailure> {
+    assert!(PositionColumns::between(&[10, 20], &[10, 20])?.is_none());
+    Ok(())
+}
 
-    let removed = before
-        .iter()
-        .filter(|(id, _)| !after.iter().any(|(other, _)| other == id))
-        .counts();
-    assert_eq!(diff.removed.into_iter().counts(), removed);
+#[test]
+fn only_inserted_and_moved_values_get_new_positions()
+-> Result<(), DatabaseFailure> {
+    let columns =
+        PositionColumns::between(&[10, 20, 30, 40], &[30, 20, 50, 10])?.expect(
+            "a change in membership and order should produce position columns",
+        );
 
-    let expected = after
-        .iter()
-        .enumerate()
-        .filter(|&(index, item)| before.get(index) != Some(item))
-        .map(|(index, (id, _))| {
-            let old = before.iter().position(|(other, _)| other == id);
-            (old, index)
-        });
-    itertools::assert_equal(
-        diff.changed
-            .iter()
-            .map(|edit| (edit.old_index, edit.new_index)),
-        expected,
-    );
+    assert_eq!(columns.removed, [40]);
+    assert_eq!(columns.values, [30, 50, 10]);
+    assert_eq!(columns.positions, [0, 2, 3]);
+    Ok(())
 }
 
 #[test]

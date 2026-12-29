@@ -1,31 +1,29 @@
 import {
 	getDeepErrorEntries,
 	getInput,
+	setInput,
 	move,
 	useField,
 	useFieldArray,
 } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
-import type { SimpleArtist, SongRef } from "@thc/api"
-import { Cross1Icon, Pencil1Icon, PlusIcon } from "@thc/icons/radix"
-import { For, Show } from "solid-js"
+import type { SongRef } from "@thc/api"
+import { Cross1Icon, Pencil1Icon } from "@thc/icons/radix"
+import { createMemo, createUniqueId, For, Match, Show, Switch } from "solid-js"
 
 import { Button } from "~/component/atomic/button"
 import { FormComp } from "~/component/atomic/form"
 import { InputField } from "~/component/atomic/form/Input"
-import {
-	ArtistCreditRow,
-	artistListErrors,
-} from "~/component/form/ArtistCreditRow"
+import { ArtistCreditList } from "~/component/form/ArtistCreditList"
+import { InvalidReferenceLabel } from "~/component/form/InvalidReferenceLabel"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
-import {
-	ArtistSearchDialog,
-	SongSearchDialog,
-} from "~/component/form/SearchDialog"
+import { SongSearchDialog } from "~/component/form/SearchDialog"
+import { useValidReference } from "~/component/form/reference"
+import type { Reference } from "~/domain/shared/reference"
 import { palette } from "~/style/color/palette.stylex"
-import { formStyles } from "~/style/primitives"
-import { px } from "~/style/tokens.stylex"
+import { px, fontSizes } from "~/style/tokens.stylex"
+import { CreditReferenceName } from "~/view/entity/CreditReferenceName"
 
 import { removeTrack } from "../model"
 import type { ReleaseTracksModel } from "../model"
@@ -48,6 +46,7 @@ const styles = stylex.create({
 		justifyContent: "flex-end",
 		gap: px[8],
 	},
+	warning: { fontSize: fontSizes.sm, overflowWrap: "anywhere" },
 	trackNumber: {
 		appearance: "textfield",
 		"::-webkit-outer-spin-button": { WebkitAppearance: "none", margin: 0 },
@@ -62,43 +61,46 @@ const styles = stylex.create({
 	},
 	songName: { color: palette.slate[700] },
 	placeholder: { color: palette.slate[400] },
-	artists: {
-		display: "flex",
-		flexDirection: "column",
-		gap: px[8],
-		paddingLeft: px[4],
-	},
-	header: {
-		display: "flex",
-		alignItems: "center",
-		justifyContent: "space-between",
-		gap: px[8],
-	},
-	label: { margin: "0rem" },
-	icon: { width: px[16], height: px[16], color: palette.slate[600] },
-	list: { display: "flex", flexDirection: "column", gap: px[4] },
 })
 
 function TrackSongPicker(props: {
-	song?: SongRef
+	song: Reference<SongRef> | undefined
+	validSong: SongRef | undefined
+	hasError: boolean
 	onSelect: (s: SongRef) => void
 }) {
 	const { t } = useLingui()
 	return (
 		<div {...stylex.attrs(styles.songPicker)}>
 			<div {...stylex.attrs(styles.songName)}>
-				<Show
-					when={props.song}
+				<Switch
 					fallback={
 						<span
 							{...stylex.attrs(styles.placeholder)}
 						>{t`No song selected`}</span>
 					}
 				>
-					<span {...stylex.attrs(entityInfoStyles.name)}>
-						{props.song?.title}
-					</span>
-				</Show>
+					<Match when={props.validSong}>
+						{(value) => (
+							<span {...stylex.attrs(entityInfoStyles.name)}>
+								{value().title}
+							</span>
+						)}
+					</Match>
+					<Match when={props.song}>
+						{(reference) => (
+							<InvalidReferenceLabel
+								type="Song"
+								id={reference().id}
+							/>
+						)}
+					</Match>
+					<Match when={props.hasError}>
+						<FormComp.ErrorMessage role="alert">
+							{t`Select a song for this track.`}
+						</FormComp.ErrorMessage>
+					</Match>
+				</Switch>
 			</div>
 			<SongSearchDialog
 				onSelect={props.onSelect}
@@ -113,7 +115,6 @@ function TrackArtistsField(props: {
 	trackIndex: number
 	model: ReleaseTracksModel
 }) {
-	const { t } = useLingui()
 	const artists = useFieldArray(
 		() => props.of,
 		() => ({ path: ["data", "tracks", props.trackIndex, "artists"] }),
@@ -122,62 +123,29 @@ function TrackArtistsField(props: {
 		() => props.of,
 		() => ({ path: artists.path }),
 	)
-	const canAddArtist = (artist: SimpleArtist) =>
-		!props.model.hasArtist(selected, artist.id)
-	const onAddArtist = (artist: SimpleArtist) =>
-		props.model.addArtist(selected, artist)
 
 	return (
-		<div {...stylex.attrs(styles.artists)}>
-			<div {...stylex.attrs(styles.header)}>
-				<label
-					{...stylex.attrs(formStyles.label, styles.label)}
-				>{t`Track Artists`}</label>
-				<ArtistSearchDialog
-					onSelect={onAddArtist}
-					filter={canAddArtist}
-					icon={<PlusIcon {...stylex.attrs(styles.icon)} />}
-				/>
-			</div>
-
-			<ul {...stylex.attrs(styles.list)}>
-				<FormComp.ErrorList
-					errors={artistListErrors(
-						getDeepErrorEntries(props.of, { path: artists.path }),
-					)}
-				/>
-				<For each={artists.items}>
-					{(_, index) => {
-						const creditName = useField(
-							() => props.of,
-							() => ({ path: [...artists.path, index(), "credit_name"] }),
-						)
-						const joinPhrase = useField(
-							() => props.of,
-							() => ({ path: [...artists.path, index(), "join_phrase"] }),
-						)
-						return (
-							<ArtistCreditRow
-								name={getInput(props.of, {
-									path: [...artists.path, index(), "name"],
-								})}
-								creditName={creditName}
-								joinPhrase={joinPhrase}
-								index={index()}
-								count={artists.items.length}
-								onRemove={() => {
-									const id = selected.input[index()]?.id
-									if (id !== undefined) props.model.removeArtist(selected, id)
-								}}
-								onMove={(from, to) =>
-									move(props.of, { path: artists.path, from, to })
-								}
-							/>
-						)
-					}}
-				</For>
-			</ul>
-		</div>
+		<ArtistCreditList
+			variant="track"
+			items={artists.items}
+			selected={selected.input}
+			errors={getDeepErrorEntries(props.of, { path: artists.path })}
+			fieldAt={(index, key) =>
+				useField(
+					() => props.of,
+					() => ({ path: [...artists.path, index(), key] }),
+				)
+			}
+			onAdd={(artist) => props.model.addArtist(selected, artist)}
+			onReplace={(index, input) =>
+				setInput(props.of, { path: [...artists.path, index], input })
+			}
+			onMove={(from, to) => move(props.of, { path: artists.path, from, to })}
+			onRemove={(index) => {
+				const id = selected.input[index]?.id
+				if (id !== undefined) props.model.removeArtist(selected, id)
+			}}
+		/>
 	)
 }
 
@@ -218,10 +186,47 @@ export function TrackItem(props: {
 		}),
 	)
 
+	const validSong = useValidReference<SongRef>("songs", () => song.input)
+	const warningId = createUniqueId()
+	const affectedCredits = createMemo(() => {
+		if (!song.input || validSong()) return []
+		return getInput(props.of, { path: ["data", "credits"] }).filter((credit) =>
+			credit.on?.includes(props.index),
+		)
+	})
+
 	const onRemoveTrack = () => removeTrack(props.of, props.index)
 
 	return (
 		<>
+			<Show when={affectedCredits().length > 0}>
+				<ul
+					id={warningId}
+					{...stylex.attrs(styles.warning)}
+				>
+					<For each={affectedCredits()}>
+						{(credit) => (
+							<li>
+								<CreditReferenceName
+									group="artists"
+									value={credit.artist}
+									readOnly
+								/>
+								{" · "}
+								<CreditReferenceName
+									group="roles"
+									value={credit.role}
+									readOnly
+								/>
+								{" — "}
+								{credit.on?.length === 1
+									? t`Removing this track will delete this credit.`
+									: t`If you remove this track, this credit will remain on the other selected tracks.`}
+							</li>
+						)}
+					</For>
+				</ul>
+			</Show>
 			<div {...stylex.attrs(styles.trackFields)}>
 				<InputField.Root>
 					<InputField.Input
@@ -243,6 +248,10 @@ export function TrackItem(props: {
 				</InputField.Root>
 				<div {...stylex.attrs(styles.trackActions)}>
 					<Button
+						aria-label={t`Remove track`}
+						aria-describedby={
+							affectedCredits().length > 0 ? warningId : undefined
+						}
 						onClick={onRemoveTrack}
 						appearance="ghost"
 						tone="gray"
@@ -269,11 +278,10 @@ export function TrackItem(props: {
 			</InputField.Root>
 			<TrackSongPicker
 				song={song.input}
+				validSong={validSong()}
+				hasError={song.errors !== null}
 				onSelect={song.onInput}
 			/>
-			<For each={song.errors}>
-				{(error) => <FormComp.ErrorMessage>{error}</FormComp.ErrorMessage>}
-			</For>
 			<TrackArtistsField
 				of={props.of}
 				trackIndex={props.index}

@@ -97,6 +97,7 @@ function LocalizedNameRow(props: { index: number }) {
 				onChange={language.onInput}
 			/>
 			<Button
+				aria-label={t`Remove`}
 				onClick={removeLocalizedName}
 				appearance="ghost"
 				tone="gray"

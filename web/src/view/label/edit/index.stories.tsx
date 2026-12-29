@@ -1,11 +1,12 @@
 import type { Label } from "@thc/api"
 import type { Meta, StoryObj } from "storybook-solidjs-vite"
 
+import { DateRange } from "~/domain/shared"
 import { withStoryApi } from "~/storybook/api"
 import { withEntityDetailStoryState } from "~/storybook/entityDetail"
 import { StoryLayout, withStoryRouter } from "~/utils/adapter/storybook"
 import { createEntityEdit } from "~/view/correction/model"
-import { mockCorrectionEdit } from "~/view/entity/test/editor"
+import { mockBaselineEdit } from "~/view/entity/test/editor"
 
 import { EditLabelPage } from "."
 
@@ -22,19 +23,19 @@ const LABEL: Label = {
 	dissolved_date: null,
 }
 
-const edit = mockCorrectionEdit({
-	...LABEL,
+const dates = { start: LABEL.founded_date, end: LABEL.dissolved_date }
+const edit = mockBaselineEdit({
+	name: LABEL.name,
+	dates,
+	links: LABEL.links,
+	localized_names: [],
 	founders: LABEL.founders.map((founder) => founder.id),
 })
 const initialData = {
 	name: LABEL.name,
 	founders: LABEL.founders,
 	localized_names: [],
-	founded_date: {
-		precision: "Month" as const,
-		value: new Date("2008-01-01"),
-	},
-	dissolved_date: undefined,
+	dates: DateRange.toInput(dates),
 	links: [],
 }
 const meta = {

@@ -1,128 +1,91 @@
-use std::collections::HashMap;
-
-use entity::enums::ArtistType;
-use entity::{
-    artist, artist_link, artist_localized_name, artist_membership,
-    artist_membership_role, artist_membership_tenure,
-};
+use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
+use catalog_model::value::LocalizedName;
+use domain::date::DateRange;
+use domain::location::Location;
+use entity::{artist, artist_link, artist_localized_name};
 use infra_db::error::DatabaseError;
-use infra_error::{ContextError, ResultExt};
-use itertools::izip;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, LoaderTrait, QueryFilter,
-    QueryOrder, QuerySelect,
+    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
 };
 
 use super::Snapshot;
-use super::memberships::{InvalidMembershipReference, MembershipChanges};
-use crate::aliases;
-use crate::model::membership::{Membership, MembershipEndpoint, Tenure};
+use crate::{aliases, memberships};
 
-pub async fn invalid_membership_references(
+#[infra_db::observe("artist.load_correction_snapshot")]
+pub async fn load(
     db: &impl ConnectionTrait,
     id: i32,
-    baseline: &Snapshot,
-    proposed: &Snapshot,
-) -> Result<Vec<InvalidMembershipReference>, ContextError> {
-    let changes = MembershipChanges::between(id, baseline, proposed)
-        .context("compare artist memberships")?;
-    let ids = changes.added_artist_ids().collect::<Vec<_>>();
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    let artist_types = artist::Entity::find()
-        .select_only()
-        .column(artist::Column::Id)
-        .column(artist::Column::ArtistType)
-        .filter(artist::Column::Id.is_in(ids))
-        .into_tuple::<(i32, ArtistType)>()
-        .all(db)
-        .await
-        .context("load artist membership types")?
-        .into_iter()
-        .collect::<HashMap<_, _>>();
-    Ok(changes.invalid_references(&artist_types).collect())
-}
-
-async fn load_memberships(
-    db: &impl ConnectionTrait,
-    endpoint: MembershipEndpoint,
-) -> Result<Vec<Membership>, DbErr> {
-    use artist_membership::Column;
-
-    let (owner, position) = match endpoint {
-        MembershipEndpoint::Member(id) => {
-            (Column::MemberId.eq(id), Column::GroupPosition)
-        }
-        MembershipEndpoint::Group(id) => {
-            (Column::GroupId.eq(id), Column::MemberPosition)
-        }
+) -> Result<Option<Snapshot>, DatabaseError> {
+    let Some(row) = artist::Entity::find_by_id(id).one(db).await? else {
+        return Ok(None);
     };
-    let memberships = artist_membership::Entity::find()
-        .filter(owner)
-        .order_by_asc(position)
+
+    let aliases = aliases::load_ids_by_artist(db, &[id])
+        .await?
+        .remove(&id)
+        .unwrap_or_default();
+    let links = artist_link::Entity::find()
+        .filter(artist_link::Column::ArtistId.eq(id))
+        .order_by_asc(artist_link::Column::Position)
         .all(db)
         .await?;
-    let roles = memberships
-        .load_many(
-            artist_membership_role::Entity::find()
-                .order_by_asc(artist_membership_role::Column::Position),
-            db,
-        )
+    let localized_names = artist_localized_name::Entity::find()
+        .filter(artist_localized_name::Column::ArtistId.eq(id))
+        .all(db)
         .await?;
-    let tenures = memberships
-        .load_many(artist_membership_tenure::Entity, db)
-        .await?;
+    let memberships = memberships::load_snapshot(db, &row).await?;
 
-    Ok(izip!(&memberships, &roles, &tenures)
-        .map(|(membership, roles, tenures)| {
-            let roles = roles.iter().map(|role| role.role_id).collect();
-            let tenures = tenures.iter().map(Tenure::from).collect();
+    let id = row.id;
+    warn_invalid_ident("artist", id, "name", &row.name);
+    for alias in row.text_alias.iter().flatten() {
+        warn_invalid_ident("artist", id, "text_alias", alias);
+    }
 
-            Membership {
-                key: membership.into(),
-                roles,
-                tenures,
+    let links = links
+        .into_iter()
+        .enumerate()
+        .map(|(index, link)| {
+            warn_invalid_link("artist", id, index, &link.url);
+            link.url
+        })
+        .collect();
+
+    let localized_names = localized_names
+        .into_iter()
+        .map(|row| {
+            warn_invalid_ident("artist", id, "localized_names", &row.name);
+            LocalizedName {
+                language_id: row.language_id,
+                name: row.name,
             }
         })
-        .collect())
-}
+        .collect();
 
-impl Snapshot {
-    #[infra_db::observe("artist.load_correction_snapshot")]
-    pub async fn load(
-        db: &impl ConnectionTrait,
-        id: i32,
-    ) -> Result<Option<Self>, DatabaseError> {
-        let Some(row) = artist::Entity::find_by_id(id).one(db).await? else {
-            return Ok(None);
-        };
+    let dates = DateRange {
+        start: row.start_date.zip(row.start_date_precision).map(Into::into),
+        end: row.end_date.zip(row.end_date_precision).map(Into::into),
+    };
 
-        let aliases = aliases::load_ids_by_artist(db, &[id])
-            .await?
-            .remove(&id)
-            .unwrap_or_default();
-        let links = artist_link::Entity::find()
-            .filter(artist_link::Column::ArtistId.eq(id))
-            .order_by_asc(artist_link::Column::Position)
-            .all(db)
-            .await?;
-        let localized_names = artist_localized_name::Entity::find()
-            .filter(artist_localized_name::Column::ArtistId.eq(id))
-            .all(db)
-            .await?;
-        let memberships =
-            match MembershipEndpoint::for_artist(id, row.artist_type) {
-                Some(endpoint) => load_memberships(db, endpoint).await?,
-                None => Vec::new(),
-            };
-
-        Ok(Some(Self::from_storage(
-            row,
-            aliases,
-            links,
-            localized_names,
-            memberships,
-        )))
-    }
+    Ok(Some(
+        Snapshot::builder()
+            .name(row.name)
+            .artist_type(row.artist_type)
+            .text_alias(row.text_alias.unwrap_or_default())
+            .dates(dates)
+            .start_location(Location::new_unchecked(
+                row.start_location_country,
+                row.start_location_province,
+                row.start_location_city,
+            ))
+            .current_location(Location::new_unchecked(
+                row.current_location_country,
+                row.current_location_province,
+                row.current_location_city,
+            ))
+            .aliases(aliases)
+            .links(links)
+            .localized_names(localized_names)
+            .memberships(memberships)
+            .build(),
+    ))
 }

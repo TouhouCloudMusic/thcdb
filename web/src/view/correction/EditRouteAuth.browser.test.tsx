@@ -23,19 +23,27 @@ import {
 
 const TAG_ID = 12
 const tag = createMockTag(TAG_ID, { name: "Route auth fixture" })
+const baseline = {
+	name: tag.name,
+	type: tag.type,
+	short_description: tag.short_description,
+	description: tag.description,
+	alternative_names: [],
+	relations: [],
+}
 
 function pendingEditResponse(correctionId: number, name: string) {
 	const data: CorrectionEditData = {
 		kind: "Edit",
 		references: mockEditorReferences({
-			tags: [{ id: 78, name: "Proposed parent" }],
+			tags: [{ kind: "Resolved", id: 78, name: "Proposed parent" }],
 		}),
 		submission: { correction_id: correctionId, submission_id: correctionId },
 		description: "",
-		baseline_snapshot: {},
+		baseline_snapshot: baseline,
 		initial: {
+			...baseline,
 			name,
-			type: tag.type,
 			relations: [{ related_tag_id: 78, type: "Inherit" }],
 		},
 	}
@@ -46,8 +54,7 @@ function newEditResponse(name: string) {
 	const data: CorrectionEditData = {
 		kind: "New",
 		references: mockEditorReferences(),
-		baseline_snapshot: {},
-		initial: { name, type: tag.type },
+		baseline_snapshot: { ...baseline, name },
 	}
 	return HttpResponse.json({ status: "Ok", data })
 }

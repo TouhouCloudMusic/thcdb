@@ -58,33 +58,50 @@ async fn participants(
 }
 
 async fn review_issues(
-    db: &impl ConnectionTrait,
+    tx: &DatabaseTransaction,
     target: &entity::correction::Model,
     submission: &entity::correction_submission::Model,
 ) -> Result<Vec<ReviewIssue>, InternalError> {
-    use artist_repo::correction::{self, Snapshot};
-
-    if target.entity_type != EntityType::Artist {
+    if matches!(
+        target.entity_type,
+        EntityType::Event | EntityType::SongLyrics
+    ) {
         return Ok(Vec::new());
     }
 
-    let baseline = Snapshot::deserialize(&submission.baseline_snapshot)
+    let proposed =
+        Snapshot::decode(target.entity_type, &submission.proposed_snapshot)
+            .map_err(InternalError::new)?;
+    let memberships = if let Snapshot::Artist(artist) = &proposed {
+        let baseline =
+            artist_core::Snapshot::deserialize(&submission.baseline_snapshot)
+                .map_err(InternalError::new)?;
+        artist_repo::correction::review_memberships(
+            tx,
+            target.entity_id,
+            &baseline,
+            artist,
+        )
+        .await
+        .map_err(InternalError::new)?
+    } else {
+        artist_repo::correction::MembershipReview::default()
+    };
+    let invalid = proposed
+        .invalid_references(tx, target.entity_id, memberships.checked_artists)
+        .await
         .map_err(InternalError::new)?;
-    let proposed = Snapshot::deserialize(&submission.proposed_snapshot)
-        .map_err(InternalError::new)?;
-    let references = correction::invalid_membership_references(
-        db,
-        target.entity_id,
-        &baseline,
-        &proposed,
-    )
-    .await
-    .map_err(InternalError::new)?;
-
-    Ok(references
+    let issues = memberships
+        .invalid
         .into_iter()
         .map(|reference| ReviewIssue::InvalidMembershipReference { reference })
-        .collect())
+        .chain(
+            invalid
+                .into_iter()
+                .map(|reference| ReviewIssue::InvalidReference { reference }),
+        )
+        .collect();
+    Ok(issues)
 }
 
 impl PendingReview {

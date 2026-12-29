@@ -11,16 +11,18 @@ import type { StyleXStyles } from "@stylexjs/stylex"
 import * as stylex from "@stylexjs/stylex"
 import type { Tag, TagRelationType } from "@thc/api"
 import { Cross1Icon, Pencil1Icon, PlusIcon } from "@thc/icons/radix"
-import { For, Show } from "solid-js"
+import { For } from "solid-js"
 
 import { FormComp } from "~/component/atomic"
 import { Button } from "~/component/atomic/button"
 import { Select } from "~/component/atomic/form/select"
 import { Dialog } from "~/component/dialog"
 import { FieldArrayFallback } from "~/component/form"
+import { ReferenceValue } from "~/component/form/ReferenceValue"
 import { ReorderButtons } from "~/component/form/ReorderButtons"
 import { TagSearchDialog } from "~/component/form/SearchDialog"
 import type { FieldBinding } from "~/component/form/types"
+import type { Reference } from "~/domain/shared/reference"
 import type { TagRef } from "~/hey-api"
 import { formStyles } from "~/style/primitives"
 import { colors, px } from "~/style/tokens.stylex"
@@ -135,8 +137,10 @@ const rowStyles = stylex.create({
 	primary: { color: colors.textPrimary },
 })
 
+type RelatedTag = Pick<TagRef, "id" | "name">
+
 type TagRelationRowProps = {
-	tag: FieldBinding<Pick<TagRef, "id" | "name">>
+	tag: FieldBinding<Reference<RelatedTag>>
 	type: FieldBinding<TagRelationType>
 	filter: (tag: Tag) => boolean
 	onSelect: (tag: Tag) => void
@@ -148,18 +152,20 @@ type TagRelationRowProps = {
 
 function TagRelationRow(props: TagRelationRowProps) {
 	const { t } = useLingui()
-
 	return (
 		<li {...stylex.attrs(rowStyles.relationRow)}>
 			<div {...stylex.attrs(rowStyles.tagSelection)}>
-				<Show
-					when={props.tag.input?.name}
-					fallback={
+				<ReferenceValue
+					group="tags"
+					value={props.tag.input}
+					empty={
 						<span {...stylex.attrs(rowStyles.muted)}>{t`Select tag`}</span>
 					}
 				>
-					{(name) => <span {...stylex.attrs(rowStyles.primary)}>{name()}</span>}
-				</Show>
+					{(value) => (
+						<span {...stylex.attrs(rowStyles.primary)}>{value().name}</span>
+					)}
+				</ReferenceValue>
 				<TagSearchDialog
 					filter={props.filter}
 					onSelect={props.onSelect}

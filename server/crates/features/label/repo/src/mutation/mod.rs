@@ -1,18 +1,17 @@
-use catalog_model::input::NewLocalizedName;
+use catalog_model::value::LocalizedName;
+use domain::date::DateRange;
 use domain::validation::ValidationError;
 use entity::{artist, label, label_localized_name, language};
 use infra_db::error::{DatabaseError, DatabaseFailure, MutationError};
 use infra_db::query::references_exist;
-use infra_db::{DatabaseTransaction, ListDiff};
+use infra_db::{DatabaseTransaction, PositionColumns};
+pub use label_core::NewLabel;
+use label_core::Snapshot;
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{
     ActiveModelTrait, ConnectionTrait, DbErr, EntityTrait, IntoActiveValue,
     Statement,
 };
-
-mod model;
-
-pub use model::NewLabel;
 
 pub(crate) async fn apply_founders(
     tx: &DatabaseTransaction,
@@ -20,17 +19,9 @@ pub(crate) async fn apply_founders(
     before: &[i32],
     after: &[i32],
 ) -> Result<(), DatabaseFailure> {
-    let diff = ListDiff::by_key(before, after, |&artist| artist);
-    if diff.removed.is_empty() && diff.changed.is_empty() {
+    let Some(columns) = PositionColumns::between(before, after)? else {
         return Ok(());
-    }
-
-    let removed: Vec<_> = diff.removed.into_iter().copied().collect();
-    let (artists, positions) = diff
-        .changed
-        .into_iter()
-        .map(|edit| Ok((after[edit.new_index], i32::try_from(edit.new_index)?)))
-        .collect::<Result<(Vec<_>, Vec<_>), DatabaseFailure>>()?;
+    };
     tx.execute(Statement::from_sql_and_values(
         tx.get_database_backend(),
         "WITH removed AS (
@@ -40,7 +31,7 @@ pub(crate) async fn apply_founders(
         INSERT INTO label_founder (label_id, artist_id, position)
         SELECT $1, artist_id, pos FROM unnest($3::int[], $4::int[]) AS changed(artist_id, pos)
         ON CONFLICT (label_id, artist_id) DO UPDATE SET position = EXCLUDED.position",
-        [id.into(), removed.into(), artists.into(), positions.into()],
+        [id.into(), columns.removed.into(), columns.values.into(), columns.positions.into()],
     ))
     .await?;
     Ok(())
@@ -52,22 +43,9 @@ pub(crate) async fn apply_links(
     before: &[String],
     after: &[String],
 ) -> Result<(), DatabaseFailure> {
-    let diff = ListDiff::by_key(before, after, String::as_str);
-    if diff.removed.is_empty() && diff.changed.is_empty() {
+    let Some(columns) = PositionColumns::between(before, after)? else {
         return Ok(());
-    }
-
-    let removed: Vec<_> = diff.removed.into_iter().cloned().collect();
-    let (urls, positions) = diff
-        .changed
-        .into_iter()
-        .map(|edit| {
-            Ok((
-                after[edit.new_index].clone(),
-                i32::try_from(edit.new_index)?,
-            ))
-        })
-        .collect::<Result<(Vec<_>, Vec<_>), DatabaseFailure>>()?;
+    };
     tx.execute(Statement::from_sql_and_values(
         tx.get_database_backend(),
         "WITH removed AS (
@@ -77,18 +55,18 @@ pub(crate) async fn apply_links(
         INSERT INTO label_link (label_id, url, position)
         SELECT $1, url, pos FROM unnest($3::text[], $4::int[]) AS changed(url, pos)
         ON CONFLICT (label_id, url) DO UPDATE SET position = EXCLUDED.position",
-        [id.into(), removed.into(), urls.into(), positions.into()],
+        [id.into(), columns.removed.into(), columns.values.into(), columns.positions.into()],
     ))
     .await?;
     Ok(())
 }
 
-pub(crate) async fn validate_references(
+pub async fn validate_references(
     db: &impl ConnectionTrait,
-    input: &NewLabel,
+    snapshot: &Snapshot,
 ) -> Result<(), MutationError> {
     infra_db::trace("label.correction.validate_references", async {
-        let founders = input.founders.iter().flatten().copied();
+        let founders = snapshot.founders().iter().copied();
         if !references_exist(db, artist::Column::Id, founders).await? {
             return Err(ValidationError::new(
                 "founders references an artist that does not exist",
@@ -96,11 +74,10 @@ pub(crate) async fn validate_references(
             .into());
         }
 
-        let languages = input
-            .localized_names
+        let languages = snapshot
+            .localized_names()
             .iter()
-            .flatten()
-            .map(|row| row.language_id);
+            .map(|name| name.language_id);
         if !references_exist(db, language::Column::Id, languages).await? {
             return Err(ValidationError::new(
                 "localized_names references a language that does not exist",
@@ -114,73 +91,47 @@ pub(crate) async fn validate_references(
 
 pub async fn create(
     tx: &DatabaseTransaction,
-    data: &NewLabel,
+    data: NewLabel,
 ) -> Result<i32, MutationError> {
     infra_db::trace("label.create", async {
-        data.validate()?;
-        validate_references(tx, data).await?;
-        Ok(save_label_and_link_relations(data, tx).await?.id)
+        let snapshot = data.try_into()?;
+        validate_references(tx, &snapshot).await?;
+        Ok(save_label_and_link_relations(&snapshot, tx).await?.id)
     })
     .await
 }
 
 #[infra_db::observe("label.insert_with_relations")]
 async fn save_label_and_link_relations(
-    data: &NewLabel,
+    data: &Snapshot,
     conn: &DatabaseTransaction,
 ) -> Result<label::Model, DatabaseError> {
-    let label = label::ActiveModel::from(data).insert(conn).await?;
-
-    apply_founders(
-        conn,
-        label.id,
-        &[],
-        data.founders.as_deref().unwrap_or_default(),
-    )
-    .await?;
-
-    if let Some(names) = &data.localized_names {
-        create_localized_names(label.id, names, conn).await?;
+    let DateRange { start, end } = data.dates();
+    let label = label::ActiveModel {
+        id: NotSet,
+        name: Set(data.name().to_owned()),
+        founded_date: Set(start.map(|date| date.value)),
+        founded_date_precision: start
+            .map(|date| date.precision)
+            .into_active_value(),
+        dissolved_date: Set(end.map(|date| date.value)),
+        dissolved_date_precision: end
+            .map(|date| date.precision)
+            .into_active_value(),
     }
-    apply_links(
-        conn,
-        label.id,
-        &[],
-        data.links.as_deref().unwrap_or_default(),
-    )
+    .insert(conn)
     .await?;
+
+    apply_founders(conn, label.id, &[], data.founders()).await?;
+    create_localized_names(label.id, data.localized_names(), conn).await?;
+    apply_links(conn, label.id, &[], data.links()).await?;
 
     Ok(label)
 }
 
-impl From<&NewLabel> for label::ActiveModel {
-    fn from(data: &NewLabel) -> Self {
-        Self {
-            id: NotSet,
-            name: data.name.to_string().into_active_value(),
-            founded_date: data
-                .founded_date
-                .map(|d| d.value)
-                .into_active_value(),
-            founded_date_precision: data
-                .founded_date
-                .map(|d| d.precision)
-                .into_active_value(),
-            dissolved_date: data
-                .dissolved_date
-                .map(|d| d.value)
-                .into_active_value(),
-            dissolved_date_precision: data
-                .dissolved_date
-                .map(|d| d.precision)
-                .into_active_value(),
-        }
-    }
-}
-
 async fn create_localized_names(
     label_id: i32,
-    names: &[NewLocalizedName],
+    names: &[LocalizedName],
     conn: &impl ConnectionTrait,
 ) -> Result<(), DbErr> {
     if names.is_empty() {
@@ -190,7 +141,7 @@ async fn create_localized_names(
     let models = names.iter().map(|name| label_localized_name::ActiveModel {
         label_id: Set(label_id),
         language_id: Set(name.language_id),
-        name: Set(name.name.to_string()),
+        name: Set(name.name.clone()),
     });
 
     label_localized_name::Entity::insert_many(models)

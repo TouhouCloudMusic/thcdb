@@ -36,6 +36,17 @@ const upstreamChange = {
 	before: "Old name",
 	after: "Published name",
 }
+const invalidReferences: PendingReview["issues"] = [
+	{
+		kind: "InvalidReference",
+		reference: { entity_type: "CreditRole", id: 3021 },
+	},
+	{
+		kind: "InvalidReference",
+		reference: { entity_type: "Language", id: 42 },
+	},
+]
+
 const membershipIssues: PendingReview["issues"] = [
 	{
 		kind: "InvalidMembershipReference",
@@ -214,9 +225,17 @@ describe("correction review", () => {
 			feedback: ['"Published name"'],
 		},
 		{
+			conflict: "referenced entities become invalid",
+			review: { upstream_changes: [], issues: invalidReferences },
+			feedback: [
+				"[Invalid credit role reference#3021]",
+				"[Invalid language reference#42]",
+			],
+		},
+		{
 			conflict: "memberships become invalid",
 			review: { upstream_changes: [], issues: membershipIssues },
-			feedback: [/#42\b/u, /#73\b.*Group.*Solo Artist/u],
+			feedback: ["[Invalid artist reference#42]", /#73\b.*Group.*Solo Artist/u],
 		},
 	])(
 		"blocks approval and keeps the draft comment when $conflict",

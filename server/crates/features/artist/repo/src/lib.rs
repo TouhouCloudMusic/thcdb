@@ -3,6 +3,7 @@ pub mod correction;
 pub mod credits;
 pub mod find;
 pub mod list;
+mod memberships;
 pub mod model;
 pub mod mutation;
 mod read_model;

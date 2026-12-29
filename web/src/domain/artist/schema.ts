@@ -1,6 +1,6 @@
 import * as v from "valibot"
 
-import { DateWithPrecision } from "../shared"
+import { DateRange } from "../shared"
 import {
 	EntityId,
 	EntityIdent,
@@ -35,8 +35,7 @@ export const NewArtist = v.object({
 	artist_type: ArtistType,
 	aliases: v.nullish(v.array(EntityId)),
 	text_aliases: v.nullish(v.array(EntityIdent)),
-	start_date: v.undefinedable(DateWithPrecision.Schema),
-	end_date: v.undefinedable(DateWithPrecision.Schema),
+	dates: DateRange.Schema,
 	links: v.nullish(v.array(HttpUrl)),
 	start_location: v.nullish(Location),
 	current_location: v.nullish(Location),

@@ -1,20 +1,20 @@
-import type { NewTag } from "~/hey-api"
-import { vNewTag } from "~/hey-api/valibot.gen"
+import * as v from "valibot"
+
+import type { MergedTag } from "~/hey-api"
+import { vMergedTag } from "~/hey-api/valibot.gen"
 import { defineCorrectionEditor } from "~/view/correction/editor"
 import type { EditReferences } from "~/view/entity/references"
 
 import type { TagFormInput } from "./schema"
 
-export function prepareTagEdit(
-	data: NewTag,
+function prepareTagEdit(
+	{ alternative_names, relations, ...fields }: MergedTag,
 	references: EditReferences,
-): TagFormInput["data"] {
+): Partial<TagFormInput["data"]> {
 	return {
-		...data,
-		short_description: data.short_description ?? undefined,
-		description: data.description ?? undefined,
-		alt_names: data.alt_names ?? [],
-		relations: (data.relations ?? []).map(({ related_tag_id, type }) => ({
+		...fields,
+		alternative_names: alternative_names ?? [],
+		relations: (relations ?? []).map(({ related_tag_id, type }) => ({
 			tag: references.tag(related_tag_id),
 			type,
 		})),
@@ -23,6 +23,6 @@ export function prepareTagEdit(
 
 export const createTagEditor = defineCorrectionEditor(
 	"Tag",
-	vNewTag,
+	v.required(vMergedTag),
 	prepareTagEdit,
 )

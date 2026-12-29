@@ -12,10 +12,11 @@ name = "song_lyrics_repo"
 path = "src/lib.rs"
 
 [dependencies]
-domain.workspace      = true
-entity.workspace      = true
-infra_db.workspace    = true
-infra_error.workspace = true
-sea-orm.workspace     = true
-serde.workspace       = true
-utoipa.workspace      = true
+domain.workspace           = true
+entity.workspace           = true
+infra_db.workspace         = true
+infra_error.workspace      = true
+sea-orm.workspace          = true
+serde.workspace            = true
+utoipa.workspace           = true
+song_lyrics_core.workspace = true

@@ -5,6 +5,7 @@ use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::response::{IntoResponse, Response};
 use axum_typed_multipart::{FieldData, TryFromMultipart, TypedMultipart};
 use constants::REQUEST_BODY_MAX_SIZE;
+pub(crate) use input::ReleaseInput;
 use release_repo::mutation::NewRelease;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;

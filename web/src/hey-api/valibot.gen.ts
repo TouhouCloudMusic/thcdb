@@ -183,6 +183,99 @@ export const vCommentPage = v.object({
 	),
 })
 
+export const vConflictGroupArtistEditField = v.object({
+	fields: v.array(
+		v.picklist([
+			"name",
+			"artist_type",
+			"aliases",
+			"text_aliases",
+			"dates",
+			"links",
+			"localized_names",
+			"start_location",
+			"current_location",
+			"memberships",
+		]),
+	),
+})
+
+export const vConflictGroupCreditRoleEditField = v.object({
+	fields: v.array(
+		v.picklist(["name", "short_description", "description", "inherits"]),
+	),
+})
+
+export const vConflictGroupEventEditField = v.object({
+	fields: v.array(
+		v.picklist([
+			"name",
+			"description",
+			"short_description",
+			"dates",
+			"location",
+			"alternative_names",
+			"links",
+		]),
+	),
+})
+
+export const vConflictGroupLabelEditField = v.object({
+	fields: v.array(
+		v.picklist(["name", "dates", "founders", "localized_names", "links"]),
+	),
+})
+
+export const vConflictGroupReleaseEditField = v.object({
+	fields: v.array(
+		v.picklist([
+			"title",
+			"release_type",
+			"release_date",
+			"recording_period",
+			"artists",
+			"catalog_numbers",
+			"credits",
+			"discs",
+			"release_events",
+			"localized_titles",
+			"links",
+			"tracks",
+		]),
+	),
+})
+
+export const vConflictGroupSongEditField = v.object({
+	fields: v.array(
+		v.picklist([
+			"title",
+			"artists",
+			"credits",
+			"languages",
+			"localized_titles",
+			"links",
+			"relations",
+		]),
+	),
+})
+
+export const vConflictGroupSongLyricsEditField = v.object({
+	fields: v.array(v.picklist(["content", "is_main"])),
+})
+
+export const vConflictGroupTagEditField = v.object({
+	fields: v.array(
+		v.picklist([
+			"name",
+			"type",
+			"short_description",
+			"description",
+			"alternative_names",
+			"relations",
+		]),
+	),
+})
+
 export const vCorrectionDecision = v.picklist(["Approve", "Close"])
 
 export const vCorrectionDiffEntry = v.object({
@@ -421,6 +514,17 @@ export const vDataCorrectionSubmitResult = v.object({
 	}),
 })
 
+export const vDataVecCorrectionDiffEntry = v.object({
+	status: v.picklist(["Ok"]),
+	data: v.array(
+		v.object({
+			path: v.string(),
+			before: v.optional(v.unknown()),
+			after: v.optional(v.unknown()),
+		}),
+	),
+})
+
 export const vDataI32 = v.object({
 	status: v.picklist(["Ok"]),
 	data: v.pipe(
@@ -439,6 +543,11 @@ export const vDatePrecision = v.picklist(["Day", "Month", "Year"])
 export const vDateWithPrecision = v.object({
 	value: v.pipe(v.string(), v.isoDate()),
 	precision: vDatePrecision,
+})
+
+export const vDateRange = v.strictObject({
+	start: v.nullish(vDateWithPrecision),
+	end: v.nullish(vDateWithPrecision),
 })
 
 export const vDeleteVoteBody = v.object({
@@ -524,6 +633,131 @@ export const vDiscInput = v.object({
 		),
 	),
 	name: v.nullish(v.string()),
+})
+
+export const vEditReferenceLanguage = v.union([
+	v.intersect([
+		v.object({
+			id: v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+			code: v.string(),
+			name: v.string(),
+		}),
+		v.object({
+			kind: v.picklist(["Resolved"]),
+		}),
+	]),
+	v.object({
+		id: v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(
+				-2147483648,
+				"Invalid value: Expected int32 to be >= -2147483648",
+			),
+			v.maxValue(
+				2147483647,
+				"Invalid value: Expected int32 to be <= 2147483647",
+			),
+		),
+		kind: v.picklist(["Unresolved"]),
+	}),
+])
+
+export const vEditReferenceNamedReference = v.union([
+	v.intersect([
+		v.object({
+			id: v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+			name: v.string(),
+		}),
+		v.object({
+			kind: v.picklist(["Resolved"]),
+		}),
+	]),
+	v.object({
+		id: v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(
+				-2147483648,
+				"Invalid value: Expected int32 to be >= -2147483648",
+			),
+			v.maxValue(
+				2147483647,
+				"Invalid value: Expected int32 to be <= 2147483647",
+			),
+		),
+		kind: v.picklist(["Unresolved"]),
+	}),
+])
+
+export const vEditReferenceSongRef = v.union([
+	v.intersect([
+		v.object({
+			id: v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+			title: v.string(),
+		}),
+		v.object({
+			kind: v.picklist(["Resolved"]),
+		}),
+	]),
+	v.object({
+		id: v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(
+				-2147483648,
+				"Invalid value: Expected int32 to be >= -2147483648",
+			),
+			v.maxValue(
+				2147483647,
+				"Invalid value: Expected int32 to be <= 2147483647",
+			),
+		),
+		kind: v.picklist(["Unresolved"]),
+	}),
+])
+
+export const vCorrectionEditReferences = v.object({
+	artists: v.array(vEditReferenceNamedReference),
+	roles: v.array(vEditReferenceNamedReference),
+	labels: v.array(vEditReferenceNamedReference),
+	events: v.array(vEditReferenceNamedReference),
+	songs: v.array(vEditReferenceSongRef),
+	tags: v.array(vEditReferenceNamedReference),
+	languages: v.array(vEditReferenceLanguage),
 })
 
 export const vEditableUserRole = v.picklist(["Moderator"])
@@ -737,6 +971,11 @@ export const vEntityUserCollectionTarget = v.picklist([
 export const vError = v.object({
 	status: v.picklist(["Err"]),
 	message: v.string(),
+})
+
+export const vEventDates = v.object({
+	start: vDateWithPrecision,
+	end: v.nullish(vDateWithPrecision),
 })
 
 export const vEventSummary = v.object({
@@ -975,22 +1214,36 @@ export const vMarkUnreadRequest = v.object({
 	from_seq: v.string(),
 })
 
+export const vMergedCreditRole = v.object({
+	name: v.optional(v.string()),
+	short_description: v.optional(v.string()),
+	description: v.optional(v.string()),
+	inherits: v.optional(
+		v.array(
+			v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+		),
+	),
+})
+
+export const vMergedSongLyrics = v.object({
+	content: v.optional(v.string()),
+	is_main: v.optional(v.boolean()),
+})
+
 export const vMessage = v.object({
 	status: v.picklist(["Ok"]),
 	message: v.string(),
-})
-
-export const vNamedReference = v.object({
-	id: v.pipe(
-		v.number(),
-		v.integer(),
-		v.minValue(
-			-2147483648,
-			"Invalid value: Expected int32 to be >= -2147483648",
-		),
-		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
-	),
-	name: v.string(),
 })
 
 export const vNewCorrectionNewCreditRole = v.object({
@@ -1088,8 +1341,7 @@ export const vNewLocalizedName = v.object({
 export const vCreateCorrectionRequestNewLabel = v.strictObject({
 	data: v.object({
 		name: vEntityIdent,
-		founded_date: v.nullish(vDateWithPrecision),
-		dissolved_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vDateRange),
 		founders: v.nullish(
 			v.array(
 				v.pipe(
@@ -1116,8 +1368,7 @@ export const vCreateCorrectionRequestNewLabel = v.strictObject({
 export const vNewCorrectionNewLabel = v.object({
 	data: v.object({
 		name: vEntityIdent,
-		founded_date: v.nullish(vDateWithPrecision),
-		dissolved_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vDateRange),
 		founders: v.nullish(
 			v.array(
 				v.pipe(
@@ -1142,8 +1393,7 @@ export const vNewCorrectionNewLabel = v.object({
 
 export const vNewLabel = v.object({
 	name: vEntityIdent,
-	founded_date: v.nullish(vDateWithPrecision),
-	dissolved_date: v.nullish(vDateWithPrecision),
+	dates: v.nullish(vDateRange),
 	founders: v.nullish(
 		v.array(
 			v.pipe(
@@ -1278,8 +1528,7 @@ export const vCreateCorrectionRequestNewEvent = v.strictObject({
 		short_description: v.nullish(v.string()),
 		description: v.nullish(v.string()),
 		location: v.nullish(vLocation),
-		start_date: v.nullish(vDateWithPrecision),
-		end_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vEventDates),
 		alternative_names: v.nullish(v.array(vEntityIdent)),
 		links: v.nullish(vLinks),
 	}),
@@ -1425,14 +1674,23 @@ export const vEventListItem = v.object({
 	short_description: v.string(),
 })
 
+export const vMergedEvent = v.object({
+	name: v.optional(v.string()),
+	description: v.optional(v.string()),
+	short_description: v.optional(v.string()),
+	dates: v.nullish(vEventDates),
+	location: v.nullish(vLocation),
+	alternative_names: v.optional(v.array(v.string())),
+	links: v.optional(v.array(v.string())),
+})
+
 export const vNewCorrectionNewEvent = v.object({
 	data: v.object({
 		name: vEntityIdent,
 		short_description: v.nullish(v.string()),
 		description: v.nullish(v.string()),
 		location: v.nullish(vLocation),
-		start_date: v.nullish(vDateWithPrecision),
-		end_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vEventDates),
 		alternative_names: v.nullish(v.array(vEntityIdent)),
 		links: v.nullish(vLinks),
 	}),
@@ -1444,8 +1702,7 @@ export const vNewEvent = v.object({
 	short_description: v.nullish(v.string()),
 	description: v.nullish(v.string()),
 	location: v.nullish(vLocation),
-	start_date: v.nullish(vDateWithPrecision),
-	end_date: v.nullish(vDateWithPrecision),
+	dates: v.nullish(vEventDates),
 	alternative_names: v.nullish(v.array(vEntityIdent)),
 	links: v.nullish(vLinks),
 })
@@ -1629,6 +1886,33 @@ export const vPermission = v.picklist([
 	"admin.user.role.write",
 ])
 
+export const vPreviewCorrectionRequest = v.object({
+	correction_id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
+	submission_id: v.pipe(
+		v.union([v.number(), v.string(), v.bigint()]),
+		v.transform((x) => BigInt(x)),
+		v.minValue(
+			BigInt("-9223372036854775808"),
+			"Invalid value: Expected int64 to be >= -9223372036854775808",
+		),
+		v.maxValue(
+			BigInt("9223372036854775807"),
+			"Invalid value: Expected int64 to be <= 9223372036854775807",
+		),
+	),
+	description: v.string(),
+	data: v.record(v.string(), v.unknown()),
+	baseline_snapshot: v.record(v.string(), v.unknown()),
+})
+
 export const vRating = v.picklist([0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5])
 
 export const vDataRatingSummary = v.object({
@@ -1662,8 +1946,94 @@ export const vRatingSummary = v.object({
 	user_rating: v.nullish(vRating),
 })
 
+export const vRawArtistCredit = v.object({
+	artist_id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
+	credit_name: v.nullish(v.string()),
+	join_phrase: v.nullish(v.string()),
+})
+
+export const vRawLocalizedName = v.object({
+	language_id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
+	name: v.string(),
+})
+
+export const vMergedLabel = v.object({
+	name: v.optional(v.string()),
+	dates: v.nullish(vDateRange),
+	founders: v.optional(
+		v.array(
+			v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+		),
+	),
+	localized_names: v.optional(v.array(vRawLocalizedName)),
+	links: v.optional(v.array(v.string())),
+})
+
+export const vRawLocalizedTitle = v.object({
+	language_id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
+	title: v.string(),
+})
+
 export const vReadAllRequest = v.object({
 	snapshot_inbox_seq: v.string(),
+})
+
+export const vReferenceType = v.picklist([
+	"Artist",
+	"CreditRole",
+	"Label",
+	"Event",
+	"Song",
+	"Tag",
+	"Language",
+])
+
+export const vInvalidReference = v.object({
+	entity_type: vReferenceType,
+	id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
 })
 
 export const vReleaseArtist = v.object({
@@ -2168,10 +2538,16 @@ export const vResetPasswordRequest = v.object({
 	password: v.string(),
 })
 
-export const vReviewIssue = v.object({
-	reference: vInvalidMembershipReference,
-	kind: v.picklist(["InvalidMembershipReference"]),
-})
+export const vReviewIssue = v.union([
+	v.object({
+		reference: vInvalidReference,
+		kind: v.picklist(["InvalidReference"]),
+	}),
+	v.object({
+		reference: vInvalidMembershipReference,
+		kind: v.picklist(["InvalidMembershipReference"]),
+	}),
+])
 
 export const vPendingReview = v.object({
 	upstream_changes: v.array(vCorrectionDiffEntry),
@@ -2549,16 +2925,6 @@ export const vSongRef = v.object({
 	title: v.string(),
 })
 
-export const vCorrectionEditReferences = v.object({
-	artists: v.array(vNamedReference),
-	roles: v.array(vNamedReference),
-	labels: v.array(vNamedReference),
-	events: v.array(vNamedReference),
-	songs: v.array(vSongRef),
-	tags: v.array(vNamedReference),
-	languages: v.array(vLanguage),
-})
-
 export const vReleaseTrack = v.object({
 	id: v.pipe(
 		v.number(),
@@ -2695,6 +3061,31 @@ export const vCreateCorrectionRequestNewSong = v.strictObject({
 	}),
 	description: v.string(),
 	baseline_snapshot: v.record(v.string(), v.unknown()),
+})
+
+export const vMergedSong = v.object({
+	title: v.optional(v.string()),
+	artists: v.optional(v.array(vRawArtistCredit)),
+	credits: v.optional(v.array(vNewSongCredit)),
+	languages: v.optional(
+		v.array(
+			v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+		),
+	),
+	localized_titles: v.optional(v.array(vRawLocalizedName)),
+	links: v.optional(v.array(v.string())),
+	relations: v.optional(v.array(vNewSongRelation)),
 })
 
 export const vNewCorrectionNewSong = v.object({
@@ -2848,27 +3239,6 @@ export const vSongSummary = v.object({
 
 export const vSortDirection = v.picklist(["asc", "desc"])
 
-export const vSubmissionConflict = v.intersect([
-	vError,
-	v.object({
-		correction_id: v.pipe(
-			v.number(),
-			v.integer(),
-			v.minValue(
-				-2147483648,
-				"Invalid value: Expected int32 to be >= -2147483648",
-			),
-			v.maxValue(
-				2147483647,
-				"Invalid value: Expected int32 to be <= 2147483647",
-			),
-		),
-	}),
-	v.object({
-		kind: v.picklist(["SubmissionChanged"]),
-	}),
-])
-
 export const vSubmissionRef = v.object({
 	correction_id: v.pipe(
 		v.number(),
@@ -2893,45 +3263,6 @@ export const vSubmissionRef = v.object({
 	),
 })
 
-export const vCorrectionEditMode = v.union([
-	v.object({
-		kind: v.picklist(["New"]),
-	}),
-	v.object({
-		submission: vSubmissionRef,
-		description: v.string(),
-		kind: v.picklist(["Edit"]),
-	}),
-	v.object({
-		submission: vSubmissionRef,
-		description: v.string(),
-		proposed_changes: v.array(vCorrectionDiffEntry),
-		upstream_changes: v.array(vCorrectionDiffEntry),
-		kind: v.picklist(["Outdated"]),
-	}),
-])
-
-export const vCorrectionEditData = v.intersect([
-	vCorrectionEditMode,
-	v.object({
-		initial: v.unknown(),
-		references: vCorrectionEditReferences,
-		baseline_snapshot: v.record(v.string(), v.unknown()),
-	}),
-])
-
-export const vDataCorrectionEditData = v.object({
-	status: v.picklist(["Ok"]),
-	data: v.intersect([
-		vCorrectionEditMode,
-		v.object({
-			initial: v.unknown(),
-			references: vCorrectionEditReferences,
-			baseline_snapshot: v.record(v.string(), v.unknown()),
-		}),
-	]),
-})
-
 export const vSubmissionValidationError = v.union([
 	v.intersect([
 		vError,
@@ -2951,6 +3282,10 @@ export const vSubmissionValidationError = v.union([
 			kind: v.picklist(["InvalidInput"]),
 		}),
 	]),
+	v.object({
+		references: vCorrectionEditReferences,
+		kind: v.picklist(["InvalidReferences"]),
+	}),
 ])
 
 export const vSubscriptionStatus = v.object({
@@ -3081,36 +3416,45 @@ export const vNewTagRelation = v.object({
 export const vTagType = v.picklist(["Descriptor", "Genre", "Movement", "Scene"])
 
 export const vCreateCorrectionRequestNewTag = v.strictObject({
-	data: v.object({
+	data: v.strictObject({
 		name: vEntityIdent,
 		type: vTagType,
 		short_description: v.nullish(v.string()),
 		description: v.nullish(v.string()),
-		alt_names: v.nullish(v.array(vEntityIdent)),
+		alternative_names: v.nullish(v.array(vEntityIdent)),
 		relations: v.nullish(v.array(vNewTagRelation)),
 	}),
 	description: v.string(),
 	baseline_snapshot: v.record(v.string(), v.unknown()),
 })
 
+export const vMergedTag = v.object({
+	name: v.optional(v.string()),
+	type: v.optional(vTagType),
+	short_description: v.optional(v.string()),
+	description: v.optional(v.string()),
+	alternative_names: v.optional(v.array(v.string())),
+	relations: v.optional(v.array(vNewTagRelation)),
+})
+
 export const vNewCorrectionNewTag = v.object({
-	data: v.object({
+	data: v.strictObject({
 		name: vEntityIdent,
 		type: vTagType,
 		short_description: v.nullish(v.string()),
 		description: v.nullish(v.string()),
-		alt_names: v.nullish(v.array(vEntityIdent)),
+		alternative_names: v.nullish(v.array(vEntityIdent)),
 		relations: v.nullish(v.array(vNewTagRelation)),
 	}),
 	description: v.string(),
 })
 
-export const vNewTag = v.object({
+export const vNewTag = v.strictObject({
 	name: vEntityIdent,
 	type: vTagType,
 	short_description: v.nullish(v.string()),
 	description: v.nullish(v.string()),
-	alt_names: v.nullish(v.array(vEntityIdent)),
+	alternative_names: v.nullish(v.array(vEntityIdent)),
 	relations: v.nullish(v.array(vNewTagRelation)),
 })
 
@@ -3546,8 +3890,7 @@ export const vCreateCorrectionRequestNewArtist = v.strictObject({
 			),
 		),
 		text_aliases: v.nullish(v.array(vEntityIdent)),
-		start_date: v.nullish(vDateWithPrecision),
-		end_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vDateRange),
 		links: v.nullish(vLinks),
 		localized_names: v.nullish(v.array(vNewLocalizedName)),
 		start_location: v.nullish(vLocation),
@@ -3556,6 +3899,34 @@ export const vCreateCorrectionRequestNewArtist = v.strictObject({
 	}),
 	description: v.string(),
 	baseline_snapshot: v.record(v.string(), v.unknown()),
+})
+
+export const vMergedArtist = v.object({
+	name: v.optional(v.string()),
+	artist_type: v.optional(vArtistType),
+	aliases: v.optional(
+		v.array(
+			v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+		),
+	),
+	text_aliases: v.optional(v.array(v.string())),
+	dates: v.nullish(vDateRange),
+	links: v.optional(v.array(v.string())),
+	localized_names: v.optional(v.array(vRawLocalizedName)),
+	start_location: v.nullish(vLocation),
+	current_location: v.nullish(vLocation),
+	memberships: v.optional(v.array(vNewMembership)),
 })
 
 export const vNewArtist = v.object({
@@ -3578,8 +3949,7 @@ export const vNewArtist = v.object({
 		),
 	),
 	text_aliases: v.nullish(v.array(vEntityIdent)),
-	start_date: v.nullish(vDateWithPrecision),
-	end_date: v.nullish(vDateWithPrecision),
+	dates: v.nullish(vDateRange),
 	links: v.nullish(vLinks),
 	localized_names: v.nullish(v.array(vNewLocalizedName)),
 	start_location: v.nullish(vLocation),
@@ -3608,8 +3978,7 @@ export const vNewCorrectionNewArtist = v.object({
 			),
 		),
 		text_aliases: v.nullish(v.array(vEntityIdent)),
-		start_date: v.nullish(vDateWithPrecision),
-		end_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vDateRange),
 		links: v.nullish(vLinks),
 		localized_names: v.nullish(v.array(vNewLocalizedName)),
 		start_location: v.nullish(vLocation),
@@ -3620,6 +3989,208 @@ export const vNewCorrectionNewArtist = v.object({
 })
 
 export const vThumbnailSize = v.picklist([6, 7, 8, 9, 10, 11])
+
+export const vTrack = v.object({
+	id: v.nullish(
+		v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(
+				-2147483648,
+				"Invalid value: Expected int32 to be >= -2147483648",
+			),
+			v.maxValue(
+				2147483647,
+				"Invalid value: Expected int32 to be <= 2147483647",
+			),
+		),
+	),
+	song_id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
+	track_number: v.nullish(v.string()),
+	display_title: v.nullish(v.string()),
+	duration: v.nullish(
+		v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(
+				-2147483648,
+				"Invalid value: Expected int32 to be >= -2147483648",
+			),
+			v.maxValue(
+				2147483647,
+				"Invalid value: Expected int32 to be <= 2147483647",
+			),
+		),
+	),
+	disc_index: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	artists: v.array(vRawArtistCredit),
+})
+
+export const vMergedRelease = v.object({
+	title: v.optional(v.string()),
+	release_type: v.optional(vReleaseType),
+	release_date: v.nullish(vDateWithPrecision),
+	recording_period: v.nullish(vDateRange),
+	artists: v.optional(v.array(vRawArtistCredit)),
+	catalog_numbers: v.optional(v.array(vCatalogNumberInput)),
+	credits: v.optional(v.array(vCreditInput)),
+	discs: v.optional(v.array(vDiscInput)),
+	release_events: v.optional(
+		v.array(
+			v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+		),
+	),
+	localized_titles: v.optional(v.array(vRawLocalizedTitle)),
+	links: v.optional(v.array(v.string())),
+	tracks: v.optional(v.array(vTrack)),
+})
+
+export const vCorrectionMerge = v.union([
+	v.object({
+		merged: vMergedArtist,
+		conflicts: v.array(vConflictGroupArtistEditField),
+		entity_type: v.picklist(["Artist"]),
+	}),
+	v.object({
+		merged: vMergedLabel,
+		conflicts: v.array(vConflictGroupLabelEditField),
+		entity_type: v.picklist(["Label"]),
+	}),
+	v.object({
+		merged: vMergedRelease,
+		conflicts: v.array(vConflictGroupReleaseEditField),
+		entity_type: v.picklist(["Release"]),
+	}),
+	v.object({
+		merged: vMergedSong,
+		conflicts: v.array(vConflictGroupSongEditField),
+		entity_type: v.picklist(["Song"]),
+	}),
+	v.object({
+		merged: vMergedTag,
+		conflicts: v.array(vConflictGroupTagEditField),
+		entity_type: v.picklist(["Tag"]),
+	}),
+	v.object({
+		merged: vMergedEvent,
+		conflicts: v.array(vConflictGroupEventEditField),
+		entity_type: v.picklist(["Event"]),
+	}),
+	v.object({
+		merged: vMergedSongLyrics,
+		conflicts: v.array(vConflictGroupSongLyricsEditField),
+		entity_type: v.picklist(["SongLyrics"]),
+	}),
+	v.object({
+		merged: vMergedCreditRole,
+		conflicts: v.array(vConflictGroupCreditRoleEditField),
+		entity_type: v.picklist(["CreditRole"]),
+	}),
+])
+
+export const vCorrectionEditMode = v.union([
+	v.object({
+		initial: v.optional(v.record(v.string(), v.unknown())),
+		kind: v.picklist(["New"]),
+	}),
+	v.object({
+		initial: v.unknown(),
+		submission: vSubmissionRef,
+		description: v.string(),
+		kind: v.picklist(["Edit"]),
+	}),
+	v.object({
+		submission: vSubmissionRef,
+		description: v.string(),
+		proposed_changes: v.array(vCorrectionDiffEntry),
+		upstream_changes: v.array(vCorrectionDiffEntry),
+		changes: v.array(vCorrectionDiffEntry),
+		merge: vCorrectionMerge,
+		kind: v.picklist(["Outdated"]),
+	}),
+])
+
+export const vCorrectionEditData = v.intersect([
+	vCorrectionEditMode,
+	v.object({
+		references: vCorrectionEditReferences,
+		baseline_snapshot: v.record(v.string(), v.unknown()),
+	}),
+])
+
+export const vDataCorrectionEditData = v.object({
+	status: v.picklist(["Ok"]),
+	data: v.intersect([
+		vCorrectionEditMode,
+		v.object({
+			references: vCorrectionEditReferences,
+			baseline_snapshot: v.record(v.string(), v.unknown()),
+		}),
+	]),
+})
+
+export const vSubmissionConflict = v.union([
+	v.intersect([
+		vError,
+		v.object({
+			correction_id: v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+		}),
+		v.object({
+			kind: v.picklist(["SubmissionChanged"]),
+		}),
+	]),
+	v.intersect([
+		vError,
+		v.object({
+			correction_id: v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(
+					-2147483648,
+					"Invalid value: Expected int32 to be >= -2147483648",
+				),
+				v.maxValue(
+					2147483647,
+					"Invalid value: Expected int32 to be <= 2147483647",
+				),
+			),
+			edit: vCorrectionEditData,
+		}),
+		v.object({
+			kind: v.picklist(["PublishedChanged"]),
+		}),
+	]),
+])
 
 export const vTrackInput = v.object({
 	id: v.nullish(
@@ -3666,17 +4237,16 @@ export const vTrackInput = v.object({
 })
 
 export const vCreateCorrectionRequestNewRelease = v.strictObject({
-	data: v.object({
+	data: v.strictObject({
 		title: vEntityIdent,
 		release_type: vReleaseType,
 		release_date: v.nullish(vDateWithPrecision),
-		recording_date_start: v.nullish(vDateWithPrecision),
-		recording_date_end: v.nullish(vDateWithPrecision),
+		recording_period: v.nullish(vDateRange),
 		artists: v.array(vArtistCredit),
-		catalog_nums: v.array(vCatalogNumberInput),
+		catalog_numbers: v.array(vCatalogNumberInput),
 		credits: v.array(vCreditInput),
 		discs: v.array(vDiscInput),
-		events: v.array(
+		release_events: v.array(
 			v.pipe(
 				v.number(),
 				v.integer(),
@@ -3699,17 +4269,16 @@ export const vCreateCorrectionRequestNewRelease = v.strictObject({
 })
 
 export const vNewCorrectionNewRelease = v.object({
-	data: v.object({
+	data: v.strictObject({
 		title: vEntityIdent,
 		release_type: vReleaseType,
 		release_date: v.nullish(vDateWithPrecision),
-		recording_date_start: v.nullish(vDateWithPrecision),
-		recording_date_end: v.nullish(vDateWithPrecision),
+		recording_period: v.nullish(vDateRange),
 		artists: v.array(vArtistCredit),
-		catalog_nums: v.array(vCatalogNumberInput),
+		catalog_numbers: v.array(vCatalogNumberInput),
 		credits: v.array(vCreditInput),
 		discs: v.array(vDiscInput),
-		events: v.array(
+		release_events: v.array(
 			v.pipe(
 				v.number(),
 				v.integer(),
@@ -3730,17 +4299,16 @@ export const vNewCorrectionNewRelease = v.object({
 	description: v.string(),
 })
 
-export const vNewRelease = v.object({
+export const vNewRelease = v.strictObject({
 	title: vEntityIdent,
 	release_type: vReleaseType,
 	release_date: v.nullish(vDateWithPrecision),
-	recording_date_start: v.nullish(vDateWithPrecision),
-	recording_date_end: v.nullish(vDateWithPrecision),
+	recording_period: v.nullish(vDateRange),
 	artists: v.array(vArtistCredit),
-	catalog_nums: v.array(vCatalogNumberInput),
+	catalog_numbers: v.array(vCatalogNumberInput),
 	credits: v.array(vCreditInput),
 	discs: v.array(vDiscInput),
-	events: v.array(
+	release_events: v.array(
 		v.pipe(
 			v.number(),
 			v.integer(),
@@ -3794,8 +4362,7 @@ export const vUpdateCorrectionRequestNewArtist = v.object({
 			),
 		),
 		text_aliases: v.nullish(v.array(vEntityIdent)),
-		start_date: v.nullish(vDateWithPrecision),
-		end_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vDateRange),
 		links: v.nullish(vLinks),
 		localized_names: v.nullish(v.array(vNewLocalizedName)),
 		start_location: v.nullish(vLocation),
@@ -3862,8 +4429,7 @@ export const vUpdateCorrectionRequestNewEvent = v.object({
 		short_description: v.nullish(v.string()),
 		description: v.nullish(v.string()),
 		location: v.nullish(vLocation),
-		start_date: v.nullish(vDateWithPrecision),
-		end_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vEventDates),
 		alternative_names: v.nullish(v.array(vEntityIdent)),
 		links: v.nullish(vLinks),
 	}),
@@ -3886,8 +4452,7 @@ export const vUpdateCorrectionRequestNewEvent = v.object({
 export const vUpdateCorrectionRequestNewLabel = v.object({
 	data: v.object({
 		name: vEntityIdent,
-		founded_date: v.nullish(vDateWithPrecision),
-		dissolved_date: v.nullish(vDateWithPrecision),
+		dates: v.nullish(vDateRange),
 		founders: v.nullish(
 			v.array(
 				v.pipe(
@@ -3924,17 +4489,16 @@ export const vUpdateCorrectionRequestNewLabel = v.object({
 })
 
 export const vUpdateCorrectionRequestNewRelease = v.object({
-	data: v.object({
+	data: v.strictObject({
 		title: vEntityIdent,
 		release_type: vReleaseType,
 		release_date: v.nullish(vDateWithPrecision),
-		recording_date_start: v.nullish(vDateWithPrecision),
-		recording_date_end: v.nullish(vDateWithPrecision),
+		recording_period: v.nullish(vDateRange),
 		artists: v.array(vArtistCredit),
-		catalog_nums: v.array(vCatalogNumberInput),
+		catalog_numbers: v.array(vCatalogNumberInput),
 		credits: v.array(vCreditInput),
 		discs: v.array(vDiscInput),
-		events: v.array(
+		release_events: v.array(
 			v.pipe(
 				v.number(),
 				v.integer(),
@@ -4031,12 +4595,12 @@ export const vUpdateCorrectionRequestNewSongLyricsEdit = v.object({
 })
 
 export const vUpdateCorrectionRequestNewTag = v.object({
-	data: v.object({
+	data: v.strictObject({
 		name: vEntityIdent,
 		type: vTagType,
 		short_description: v.nullish(v.string()),
 		description: v.nullish(v.string()),
-		alt_names: v.nullish(v.array(vEntityIdent)),
+		alternative_names: v.nullish(v.array(vEntityIdent)),
 		relations: v.nullish(v.array(vNewTagRelation)),
 	}),
 	description: v.string(),
@@ -5438,6 +6002,32 @@ export const vGetCorrectionEditDataQuery = v.object({
 })
 
 export const vGetCorrectionEditDataResponse = vDataCorrectionEditData
+
+export const vPreviewCorrectionBody = vPreviewCorrectionRequest
+
+export const vPreviewCorrectionPath = v.object({
+	entity_type: v.picklist([
+		"artist",
+		"label",
+		"release",
+		"song",
+		"tag",
+		"event",
+		"song-lyrics",
+		"credit-role",
+	]),
+	entity_id: v.pipe(
+		v.number(),
+		v.integer(),
+		v.minValue(
+			-2147483648,
+			"Invalid value: Expected int32 to be >= -2147483648",
+		),
+		v.maxValue(2147483647, "Invalid value: Expected int32 to be <= 2147483647"),
+	),
+})
+
+export const vPreviewCorrectionResponse = vDataVecCorrectionDiffEntry
 
 export const vCompareCorrectionsPath = v.object({
 	id1: v.pipe(

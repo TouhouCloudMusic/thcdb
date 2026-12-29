@@ -27,6 +27,8 @@ import { dividerStyles, formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
 import { useArtistForm } from "../../context"
+import type { ArtistSearchProps } from "../ArtistReferenceField"
+import { ArtistReferenceField } from "../ArtistReferenceField"
 import { MembershipRoleField } from "./role"
 import { TenureFieldArray } from "./tenure"
 
@@ -85,7 +87,10 @@ const itemStyles = stylex.create({
 	},
 })
 
-function MembershipRow(props: { membershipIndex: number; count: number }) {
+function MembershipRow(
+	props: { membershipIndex: number; count: number } & ArtistSearchProps,
+) {
+	const { t } = useLingui()
 	const { formStore } = useArtistForm()
 
 	const artist = useField(formStore, () => ({
@@ -101,7 +106,12 @@ function MembershipRow(props: { membershipIndex: number; count: number }) {
 	return (
 		<li {...stylex.attrs(itemStyles.entry)}>
 			<div {...stylex.attrs(itemStyles.entryHeader)}>
-				<div>{artist.input?.name}</div>
+				<ArtistReferenceField
+					field={artist}
+					filter={props.filter}
+					queryFilter={props.queryFilter}
+					disabled={props.disabled}
+				/>
 				<ReorderButtons
 					index={props.membershipIndex}
 					count={props.count}
@@ -110,6 +120,7 @@ function MembershipRow(props: { membershipIndex: number; count: number }) {
 					}
 				/>
 				<Button
+					aria-label={t`Remove`}
 					onClick={removeMembership}
 					appearance="ghost"
 					tone="gray"
@@ -209,6 +220,9 @@ export function ArtistFormMembership(props: {
 				>
 					{(_, index) => (
 						<MembershipRow
+							filter={isAvailableArtist}
+							queryFilter={artistSearchFilter()}
+							disabled={targetArtistType() === undefined}
 							membershipIndex={index()}
 							count={memberships.items.length}
 						/>

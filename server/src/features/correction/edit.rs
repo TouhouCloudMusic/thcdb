@@ -2,6 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::header::CACHE_CONTROL;
 use axum::response::IntoResponse;
 use correction_core::SubmissionRef;
+use correction_core::catalog::merge::{CorrectionMerge, RebasedEdit};
 use correction_core::catalog::{CorrectionEditReferences, EditData, Snapshot};
 use entity::correction_submission;
 use entity::enums::EntityType;
@@ -22,10 +23,10 @@ use crate::shared::http::api_response::Data;
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Path)]
-struct EditPath {
+pub(super) struct EditPath {
     #[param(inline)]
-    entity_type: EntityTypePath,
-    entity_id: i32,
+    pub(super) entity_type: EntityTypePath,
+    pub(super) entity_id: i32,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -37,8 +38,14 @@ struct EditQuery {
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "kind")]
 enum CorrectionEditMode {
-    New,
+    New {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[schema(value_type = std::collections::HashMap<String, Value>)]
+        initial: Option<EditData>,
+    },
     Edit {
+        #[schema(value_type = Value)]
+        initial: EditData,
         submission: SubmissionRef,
         description: String,
     },
@@ -47,55 +54,13 @@ enum CorrectionEditMode {
         description: String,
         proposed_changes: Vec<CorrectionDiffEntry>,
         upstream_changes: Vec<CorrectionDiffEntry>,
+        changes: Vec<CorrectionDiffEntry>,
+        merge: CorrectionMerge,
     },
 }
 
-impl CorrectionEditMode {
-    fn initial_snapshot(
-        published: Snapshot,
-        baseline: &Value,
-        entity_type: EntityType,
-        latest: Option<correction_submission::Model>,
-    ) -> Result<(Snapshot, Self), InternalError> {
-        let Some(latest) = latest else {
-            return Ok((published, Self::New));
-        };
-
-        let submission = SubmissionRef {
-            correction_id: latest.correction_id,
-            submission_id: latest.id,
-        };
-
-        if latest.baseline_snapshot != *baseline {
-            let mode = Self::Outdated {
-                submission,
-                description: latest.description,
-                proposed_changes: repo::diff_snapshots(
-                    &latest.baseline_snapshot,
-                    &latest.proposed_snapshot,
-                ),
-                upstream_changes: repo::diff_snapshots(
-                    &latest.baseline_snapshot,
-                    baseline,
-                ),
-            };
-            return Ok((published, mode));
-        }
-
-        let proposed = Snapshot::decode(entity_type, latest.proposed_snapshot)
-            .map_err(InternalError::new)?;
-        let mode = Self::Edit {
-            submission,
-            description: latest.description,
-        };
-        Ok((proposed, mode))
-    }
-}
-
 #[derive(Serialize, ToSchema)]
-struct CorrectionEditData {
-    #[schema(value_type = Value)]
-    initial: EditData,
+pub(crate) struct CorrectionEditData {
     references: CorrectionEditReferences,
     #[schema(value_type = std::collections::HashMap<String, Value>)]
     baseline_snapshot: Value,
@@ -114,21 +79,122 @@ impl CorrectionEditData {
         let baseline_snapshot =
             serde_json::to_value(&current).map_err(InternalError::new)?;
 
-        let (initial, mode) = CorrectionEditMode::initial_snapshot(
-            current,
-            &baseline_snapshot,
-            entity_type,
-            latest,
-        )?;
-        let initial = initial
+        let Some(latest) = latest else {
+            return Self::from_snapshot(
+                tx,
+                entity_id,
+                baseline_snapshot,
+                current,
+                |initial| CorrectionEditMode::New {
+                    initial: match initial {
+                        EditData::Artist(_)
+                        | EditData::Song(_)
+                        | EditData::SongLyrics(_) => Some(initial),
+                        EditData::Label(_)
+                        | EditData::Release(_)
+                        | EditData::Tag(_)
+                        | EditData::Event(_)
+                        | EditData::CreditRole(_) => None,
+                    },
+                },
+            )
+            .await;
+        };
+
+        let submission = SubmissionRef {
+            correction_id: latest.correction_id,
+            submission_id: latest.id,
+        };
+        let proposed = Snapshot::decode(entity_type, latest.proposed_snapshot)
+            .map_err(InternalError::new)?;
+        if latest.baseline_snapshot != baseline_snapshot {
+            let base = Snapshot::decode(entity_type, latest.baseline_snapshot)
+                .map_err(InternalError::new)?;
+            return Self::rebase(
+                tx,
+                entity_id,
+                submission,
+                latest.description,
+                base,
+                proposed,
+                current,
+            )
+            .await;
+        }
+        Self::from_snapshot(
+            tx,
+            entity_id,
+            baseline_snapshot,
+            proposed,
+            |initial| CorrectionEditMode::Edit {
+                initial,
+                submission,
+                description: latest.description,
+            },
+        )
+        .await
+    }
+
+    async fn from_snapshot(
+        tx: &DatabaseTransaction,
+        entity_id: i32,
+        baseline_snapshot: Value,
+        snapshot: Snapshot,
+        mode: impl FnOnce(EditData) -> CorrectionEditMode,
+    ) -> Result<Self, SubmissionError> {
+        let ids = snapshot
+            .reference_ids(entity_id)
+            .map_err(InternalError::new)?;
+        let initial = snapshot
             .into_edit_data(entity_id)
             .map_err(InternalError::new)?;
-        let references = CorrectionEditReferences::load(tx, &initial).await?;
+        let references = CorrectionEditReferences::load(tx, ids).await?;
         Ok(Self {
-            initial,
             references,
             baseline_snapshot,
-            mode,
+            mode: mode(initial),
+        })
+    }
+
+    pub(super) async fn rebase(
+        tx: &DatabaseTransaction,
+        entity_id: i32,
+        submission: SubmissionRef,
+        description: String,
+        base: Snapshot,
+        proposed: Snapshot,
+        current: Snapshot,
+    ) -> Result<Self, SubmissionError> {
+        let baseline_snapshot =
+            serde_json::to_value(&current).map_err(InternalError::new)?;
+        let original =
+            serde_json::to_value(&base).map_err(InternalError::new)?;
+        let proposed_changes = repo::diff_snapshots(
+            &original,
+            &serde_json::to_value(&proposed).map_err(InternalError::new)?,
+        );
+        let upstream_changes =
+            repo::diff_snapshots(&original, &baseline_snapshot);
+        let RebasedEdit {
+            applied,
+            references,
+            merge,
+        } = base
+            .merge(entity_id, proposed, current)
+            .map_err(InternalError::new)?;
+        let changes = repo::diff_snapshots(&baseline_snapshot, &applied);
+        let references = CorrectionEditReferences::load(tx, references).await?;
+        Ok(Self {
+            references,
+            baseline_snapshot,
+            mode: CorrectionEditMode::Outdated {
+                submission,
+                description,
+                proposed_changes,
+                upstream_changes,
+                changes,
+                merge,
+            },
         })
     }
 }

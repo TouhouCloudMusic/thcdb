@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::iter;
 
+use artist_core::membership::{InvalidMembershipReference, MembershipChanges};
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
@@ -9,6 +10,7 @@ use entity::enums::ArtistType;
 use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use infra_error::{BoxedError, ContextError, ResultExt};
+use list_diff::OrderedSetChanges;
 use sea_orm::ActiveValue::{Set, Unchanged};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
@@ -18,9 +20,8 @@ use sea_query::LockType;
 use sorted_vec::Changes;
 
 use super::Snapshot;
-use super::memberships::{InvalidMembershipReference, MembershipChanges};
-use crate::aliases::AliasChanges;
 use crate::mutation::{ArtistActiveModelExt, relations};
+use crate::{aliases, memberships};
 
 #[derive(
     Debug, derive_more::Display, derive_more::Error, derive_more::From,
@@ -38,7 +39,7 @@ struct LockedChanges<'a> {
     id: i32,
     baseline: &'a Snapshot,
     proposed: &'a Snapshot,
-    aliases: Option<AliasChanges<'a>>,
+    aliases: Option<OrderedSetChanges<'a, i32>>,
     memberships: MembershipChanges<'a>,
 }
 
@@ -67,11 +68,18 @@ async fn prepare<'a>(
     baseline: &'a Snapshot,
     proposed: &'a Snapshot,
 ) -> Result<Option<LockedChanges<'a>>, ApplyError> {
-    let aliases = AliasChanges::between(&baseline.aliases, &proposed.aliases);
-    let memberships = MembershipChanges::between(id, baseline, proposed)
+    let aliases =
+        OrderedSetChanges::between(baseline.aliases(), proposed.aliases());
+    let memberships = baseline
+        .diff_membership_changes(id, proposed)
         .context("compare artist memberships")?;
     let ids = iter::once(id)
-        .chain(aliases.iter().flat_map(AliasChanges::affected_artists))
+        .chain(
+            aliases
+                .iter()
+                .flat_map(OrderedSetChanges::symmetric_difference)
+                .copied(),
+        )
         .chain(memberships.affected_artists())
         .collect::<HashSet<_>>();
 
@@ -111,42 +119,47 @@ impl LockedChanges<'_> {
             id: Unchanged(id),
             ..Default::default()
         };
-        if baseline.name != proposed.name {
-            changes.name = Set(proposed.name.clone());
+        if baseline.name() != proposed.name() {
+            changes.name = Set(proposed.name().to_owned());
         }
-        if baseline.artist_type != proposed.artist_type {
-            changes.artist_type = Set(proposed.artist_type);
+        if baseline.artist_type() != proposed.artist_type() {
+            changes.artist_type = Set(proposed.artist_type());
         }
-        if baseline.text_alias != proposed.text_alias {
-            changes.text_alias = Set((!proposed.text_alias.is_empty())
-                .then(|| proposed.text_alias.clone()));
+        if baseline.text_alias() != proposed.text_alias() {
+            changes.text_alias = Set(if proposed.text_alias().is_empty() {
+                None
+            } else {
+                Some(proposed.text_alias().to_vec())
+            });
         }
-        if baseline.start_date != proposed.start_date {
-            changes.set_start_date(proposed.start_date);
+        if baseline.dates() != proposed.dates() {
+            changes.set_dates(proposed.dates());
         }
-        if baseline.end_date != proposed.end_date {
-            changes.set_end_date(proposed.end_date);
+        if baseline.start_location() != proposed.start_location() {
+            changes.set_start_location(proposed.start_location().clone());
         }
-        if baseline.start_location != proposed.start_location {
-            changes.set_start_location(proposed.start_location.clone());
-        }
-        if baseline.current_location != proposed.current_location {
-            changes.set_current_location(proposed.current_location.clone());
+        if baseline.current_location() != proposed.current_location() {
+            changes.set_current_location(proposed.current_location().clone());
         }
         if changes.is_changed() {
             changes.update(tx).await?;
         }
 
         if let Some(aliases) = aliases {
-            aliases.apply(tx, id).await?;
+            aliases::apply(tx, id, aliases).await?;
         }
 
-        relations::apply_link_changes(tx, id, &baseline.links, &proposed.links)
-            .await?;
+        relations::apply_link_changes(
+            tx,
+            id,
+            baseline.links(),
+            proposed.links(),
+        )
+        .await?;
 
         let Changes { removed, added } = baseline
-            .localized_names
-            .diff(&proposed.localized_names)
+            .localized_names()
+            .diff(proposed.localized_names())
             .collect();
         relations::apply_localized_name_changes(
             tx,
@@ -157,7 +170,7 @@ impl LockedChanges<'_> {
                 .map(|row| (row.language_id, row.name.as_str())),
         )
         .await?;
-        memberships.apply(tx).await?;
+        memberships::apply(tx, memberships).await?;
 
         Ok(())
     }
@@ -178,7 +191,7 @@ pub async fn apply(
         return Ok(ApplyOutcome::NotFound);
     };
 
-    let Some(current) = Snapshot::load(tx, id).await? else {
+    let Some(current) = super::load(tx, id).await? else {
         return Ok(ApplyOutcome::NotFound);
     };
     if !matches_baseline(current, &baseline_snapshot)? {

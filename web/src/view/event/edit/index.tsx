@@ -1,10 +1,10 @@
-import { Form, createForm, getInput } from "@formisch/solid"
+import { createForm, getInput } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { JSX } from "solid-js"
 import { createEffect, Show, untrack } from "solid-js"
 
-import { FormActionBar } from "~/component/form"
+import { AlternativeNamesField } from "~/component/form/AlternativeNamesField"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
 import { NewEventCorrection } from "~/domain/event"
@@ -18,9 +18,9 @@ import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
+import { CorrectionFormActions } from "~/view/correction/submission/CorrectionFormActions"
 import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
-import { EventAlternativeNamesField } from "./comp/EventAlternativeNamesField"
 import { EventDateFields } from "./comp/EventDateFields"
 import { EventDescriptionField } from "./comp/EventDescriptionField"
 import { EventFormDesc } from "./comp/EventFormDesc"
@@ -93,6 +93,9 @@ function FormContent(props: Props) {
 		) ?? { data: { alternative_names: [], links: [] } },
 	})
 
+	const alternativeNames = useArrayField(form, {
+		path: ["data", "alternative_names"],
+	})
 	const links = useArrayField(form, { path: ["data", "links"] })
 
 	if (import.meta.env.DEV) {
@@ -102,11 +105,14 @@ function FormContent(props: Props) {
 		})
 	}
 
-	const { handleSubmit, isSubmitting, submissionError } =
+	const { CorrectionForm, formProps, EditField, actionProps, submissionError } =
 		createEntityFormSubmit({
 			form,
 			entityType: "Event",
 			target: props,
+			references() {
+				return {}
+			},
 			mutations: {
 				create: createEventMutation,
 				submit: upsertEventCorrectionMutation,
@@ -116,31 +122,66 @@ function FormContent(props: Props) {
 
 	return (
 		<EventFormProvider value={{ formStore: form }}>
-			<Form
+			<CorrectionForm
 				of={form}
-				onSubmit={handleSubmit}
+				{...formProps}
 			>
 				<div {...stylex.attrs(styles.form)}>
-					<EventNameField styles={styles.formField7} />
-					<EventShortDescriptionField styles={styles.formField7} />
-					<EventDateFields styles={styles.formField7} />
-					<EventLocationField styles={styles.formField7} />
-					<EventDescriptionField styles={styles.formField7} />
-					<EventAlternativeNamesField styles={styles.formField7} />
-					<ExternalLinksField
-						field={links}
+					<EditField
+						field="name"
 						styles={styles.formField7}
-					/>
+					>
+						<EventNameField styles={styles.formField7} />
+					</EditField>
+					<EditField
+						field="short_description"
+						styles={styles.formField7}
+					>
+						<EventShortDescriptionField styles={styles.formField7} />
+					</EditField>
+					<EditField
+						field="dates"
+						styles={styles.formField7}
+					>
+						<EventDateFields styles={styles.formField7} />
+					</EditField>
+					<EditField
+						field="location"
+						styles={styles.formField7}
+					>
+						<EventLocationField styles={styles.formField7} />
+					</EditField>
+					<EditField
+						field="description"
+						styles={styles.formField7}
+					>
+						<EventDescriptionField styles={styles.formField7} />
+					</EditField>
+					<EditField
+						field="alternative_names"
+						styles={styles.formField7}
+					>
+						<AlternativeNamesField
+							field={alternativeNames}
+							styles={styles.formField7}
+						/>
+					</EditField>
+					<EditField
+						field="links"
+						styles={styles.formField7}
+					>
+						<ExternalLinksField
+							field={links}
+							styles={styles.formField7}
+						/>
+					</EditField>
 					<EventFormDesc
 						styles={styles.formField7}
 						error={submissionError()}
 					/>
 				</div>
-				<FormActionBar
-					submitting={isSubmitting()}
-					disabled={isSubmitting()}
-				/>
-			</Form>
+				<CorrectionFormActions {...actionProps} />
+			</CorrectionForm>
 		</EventFormProvider>
 	)
 }

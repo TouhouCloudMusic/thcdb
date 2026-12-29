@@ -4,12 +4,13 @@ import { createMemo, createResource, onCleanup, Show } from "solid-js"
 import type { JSX } from "solid-js"
 
 import { SessionGuard, AuthRequired } from "~/component/route"
-import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
+import { px } from "~/style/tokens.stylex"
 import { NotFound } from "~/view/NotFound"
 
-import { DiffEntries } from "./DiffEntries"
+import { MergedEditor } from "./CorrectionMerge"
 import type { CorrectionEditor } from "./editor"
-import type { CorrectionEdit, EntityEdit } from "./model"
+import { createEntityEdit } from "./model"
+import type { EntityEdit, OutdatedEdit } from "./model"
 
 const styles = stylex.create({
 	container: {
@@ -22,48 +23,7 @@ const styles = stylex.create({
 		paddingBottom: px[32],
 		paddingLeft: px[32],
 	},
-	body: {
-		paddingLeft: px[16],
-		paddingRight: px[16],
-		paddingTop: px[16],
-		paddingBottom: px[16],
-	},
-	description: {
-		fontSize: fontSizes.sm,
-		lineHeight: "1.5rem",
-		color: colors.textSecondary,
-	},
-	diffHeading: {
-		paddingInline: px[16],
-		paddingBlock: px[12],
-		fontSize: fontSizes.sm,
-		lineHeight: lineHeights.sm,
-		fontWeight: 500,
-		color: colors.textPrimary,
-		backgroundColor: colors.backgroundSecondary,
-	},
 })
-
-function OutdatedChanges(props: {
-	edit: Extract<CorrectionEdit, { kind: "Outdated" }>
-}) {
-	const { t } = useLingui()
-	return (
-		<div>
-			<p {...stylex.attrs(styles.body, styles.description)}>
-				<output>
-					{t`The published data differs from the submission baseline. This form starts from the latest published values. Review the previous proposal and reapply the changes you want to keep.`}
-				</output>
-			</p>
-			<h2 {...stylex.attrs(styles.diffHeading)}>{t`Proposed changes`}</h2>
-			<DiffEntries changes={props.edit.proposed_changes} />
-			<h2
-				{...stylex.attrs(styles.diffHeading)}
-			>{t`Published data compared with the submission baseline`}</h2>
-			<DiffEntries changes={props.edit.upstream_changes} />
-		</div>
-	)
-}
 
 type CorrectionEditBoundaryProps<Data> = {
 	editor: CorrectionEditor<Data>
@@ -75,7 +35,12 @@ function CorrectionEditContent<Data>(props: CorrectionEditBoundaryProps<Data>) {
 	const controller = new AbortController()
 	onCleanup(() => controller.abort())
 
-	const [result] = createResource(() => props.editor.load(controller.signal))
+	const [result, { mutate }] = createResource(() =>
+		props.editor.load(controller.signal),
+	)
+	const onPublishedChanged = (edit: OutdatedEdit) => {
+		mutate({ kind: "Ready", edit, hasLocalChanges: true })
+	}
 
 	return (
 		<Show
@@ -86,13 +51,23 @@ function CorrectionEditContent<Data>(props: CorrectionEditBoundaryProps<Data>) {
 			{(state) => {
 				switch (state.kind) {
 					case "Ready": {
+						const { hasLocalChanges } = state
+						const { edit, data } = props.editor.prepare(state.edit)
+						const form = createEntityEdit(
+							props.editor.entityId,
+							edit.kind === "New"
+								? edit
+								: { ...edit, onPublishedChanged, hasLocalChanges },
+							data,
+						)
+						if (edit.kind !== "Outdated") return props.children(form)
 						return (
-							<>
-								{state.form.edit.kind === "Outdated" && (
-									<OutdatedChanges edit={state.form.edit} />
-								)}
-								{props.children(state.form)}
-							</>
+							<MergedEditor
+								edit={edit}
+								hasLocalChanges={hasLocalChanges}
+							>
+								{props.children(form)}
+							</MergedEditor>
 						)
 					}
 					case "Unauthorized": {

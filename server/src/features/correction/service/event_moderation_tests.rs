@@ -164,9 +164,10 @@ async fn editing_an_event_with_a_broken_link_requires_repairing_it_before_submis
         test_support::request(&app, Request::get(&path).body(Body::empty())?)
             .await?;
     assert_eq!(detail["links"], json!(["not a URL"]));
-    let mut editor =
+    let editor =
         test_support::open_editor(&app, &author, "event", id, None).await?;
-    let mut data = editor["initial"].take();
+    assert!(editor.get("initial").is_none());
+    let mut data = editor["baseline_snapshot"].clone();
     assert_eq!(data["links"], detail["links"]);
     data["name"] = json!("Renamed");
     test_support::assert_bad_request(

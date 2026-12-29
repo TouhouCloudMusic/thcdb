@@ -1,11 +1,12 @@
 mod input;
 
-use artist_repo::mutation::NewArtist;
+use artist_core::ArtistForm;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::response::{IntoResponse, Response};
 use axum_typed_multipart::{FieldData, TryFromMultipart, TypedMultipart};
 use bytes::Bytes;
 use constants::REQUEST_BODY_MAX_SIZE;
+pub(crate) use input::ArtistInput;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -51,7 +52,7 @@ pub fn router() -> OpenApiRouter<ArcAppState> {
     post,
     tag = TAG,
     path = "/artist",
-    request_body = NewCorrectionRequest<NewArtist>,
+    request_body = NewCorrectionRequest<ArtistForm>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
         (status = 400, body = SubmissionValidationError),
@@ -72,7 +73,7 @@ async fn create_artist(
     post,
     tag = TAG,
     path = "/artist/{id}",
-    request_body = CreateCorrectionRequest<NewArtist>,
+    request_body = CreateCorrectionRequest<ArtistForm>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
         (status = 400, body = SubmissionValidationError),
@@ -86,7 +87,7 @@ async fn upsert_artist_correction(
         CreateCorrectionRequest<input::ArtistInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = dto.try_into_submission::<NewArtist>(id)?;
+    let submission = dto.try_into_submission::<ArtistForm>(id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))
@@ -100,7 +101,7 @@ async fn upsert_artist_correction(
         ("id" = i32, Path, description = "Artist id"),
         ("correction_id" = i32, Path, description = "Pending correction id"),
     ),
-    request_body = UpdateCorrectionRequest<NewArtist>,
+    request_body = UpdateCorrectionRequest<ArtistForm>,
     responses(
         (status = 200, body = Data<CorrectionSubmitResult>),
         (status = 400, body = SubmissionValidationError),
@@ -115,7 +116,8 @@ async fn update_artist_pending_correction(
         UpdateCorrectionRequest<input::ArtistInput>,
     >,
 ) -> Result<Data<CorrectionSubmitResult>, SubmissionError> {
-    let submission = dto.try_into_submission::<NewArtist>(id, correction_id)?;
+    let submission =
+        dto.try_into_submission::<ArtistForm>(id, correction_id)?;
     let result = submission.submit(&app, user).await?;
 
     Ok(Data::from(result))

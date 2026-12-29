@@ -1,4 +1,4 @@
-use domain::date::DateWithPrecision;
+use domain::date::DateRange;
 use domain::validation::ValidationError;
 use label_repo::mutation::NewLabel;
 
@@ -7,10 +7,10 @@ use crate::features::correction::input::{
 };
 
 #[derive(serde::Deserialize)]
-pub(super) struct LabelInput {
+#[serde(deny_unknown_fields)]
+pub(crate) struct LabelInput {
     name: String,
-    founded_date: Option<DateWithPrecision>,
-    dissolved_date: Option<DateWithPrecision>,
+    dates: Option<DateRange>,
     founders: Option<Vec<i32>>,
     localized_names: Option<Vec<LocalizedNameInput>>,
     links: Option<Vec<String>>,
@@ -22,8 +22,7 @@ impl TryFrom<LabelInput> for NewLabel {
     fn try_from(input: LabelInput) -> Result<Self, Self::Error> {
         Ok(Self {
             name: input.name.try_into()?,
-            founded_date: input.founded_date,
-            dissolved_date: input.dissolved_date,
+            dates: input.dates,
             founders: input.founders,
             localized_names: input
                 .localized_names

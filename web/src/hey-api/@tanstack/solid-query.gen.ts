@@ -84,6 +84,7 @@ import {
 	type Options,
 	pendingImageQueue,
 	pendingImageQueueCount,
+	previewCorrection,
 	profile,
 	profileImageQueue,
 	profileImageQueueWithName,
@@ -360,6 +361,9 @@ import type {
 	PendingImageQueueData,
 	PendingImageQueueError,
 	PendingImageQueueResponse,
+	PreviewCorrectionData,
+	PreviewCorrectionError,
+	PreviewCorrectionResponse,
 	ProfileData,
 	ProfileError,
 	ProfileImageQueueData,
@@ -1757,6 +1761,35 @@ export const getCorrectionEditDataOptions = (
 		},
 		queryKey: getCorrectionEditDataQueryKey(options),
 	})
+
+export const previewCorrectionMutationKey = (
+	options?: Partial<Options<PreviewCorrectionData>>,
+) => createMutationKey("previewCorrection", options, ["Correction"])
+
+export const previewCorrectionMutation = (
+	options?: Partial<Options<PreviewCorrectionData>>,
+): MutationOptions<
+	PreviewCorrectionResponse,
+	PreviewCorrectionError,
+	Options<PreviewCorrectionData>
+> => {
+	const mutationOptions: MutationOptions<
+		PreviewCorrectionResponse,
+		PreviewCorrectionError,
+		Options<PreviewCorrectionData>
+	> = {
+		mutationFn: async (fnOptions) => {
+			const { data } = await previewCorrection({
+				...options,
+				...fnOptions,
+				throwOnError: true,
+			})
+			return data
+		},
+		mutationKey: previewCorrectionMutationKey(options),
+	}
+	return mutationOptions
+}
 
 export const compareCorrectionsQueryKey = (
 	options: Options<CompareCorrectionsData>,

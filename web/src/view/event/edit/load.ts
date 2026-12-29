@@ -1,19 +1,20 @@
 import * as v from "valibot"
 
 import type { NewEventCorrection } from "~/domain/event"
-import { DateWithPrecision } from "~/domain/shared"
+import { DateRange } from "~/domain/shared"
 import type { NewEvent } from "~/hey-api"
 import { vNewEvent } from "~/hey-api/valibot.gen"
 import { defineCorrectionEditor } from "~/view/correction/editor"
 import { StoredLinks } from "~/view/entity/schema"
 
-export function prepareEventEdit(data: NewEvent): NewEventCorrection["data"] {
+function prepareEventEdit(
+	data: Partial<NewEvent>,
+): Partial<NewEventCorrection["data"]> {
 	return {
 		...data,
 		short_description: data.short_description ?? undefined,
 		description: data.description ?? undefined,
-		start_date: DateWithPrecision.toInput(data.start_date),
-		end_date: DateWithPrecision.toInput(data.end_date),
+		dates: DateRange.toInput(data.dates),
 		alternative_names: data.alternative_names ?? [],
 		location: data.location ?? undefined,
 		links: data.links ?? [],

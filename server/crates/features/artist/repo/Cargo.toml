@@ -15,9 +15,11 @@ path = "src/lib.rs"
 integration-test = [  ]
 
 [dependencies]
+artist_core.workspace   = true
 catalog_model.workspace = true
 chrono.workspace        = true
 derive_more.workspace   = true
+list_diff.workspace     = true
 domain.workspace        = true
 entity.workspace        = true
 enumset.workspace       = true
@@ -38,6 +40,5 @@ utoipa.workspace        = true
 
 [dev-dependencies]
 anyhow.workspace        = true
-hegel.workspace         = true
 infra_testing.workspace = true
 serde_json.workspace    = true

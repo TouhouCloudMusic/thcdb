@@ -146,7 +146,7 @@ const releaseChanges: Record<number, CorrectionDiff["changes"]> = {
 	})),
 	98: [
 		{
-			path: "catalog_nums",
+			path: "catalog_numbers",
 			before: [],
 			after: CRADLE_RELEASE.catalog_nums,
 		},
@@ -175,7 +175,7 @@ const releaseChanges: Record<number, CorrectionDiff["changes"]> = {
 			after: originalTracks,
 		},
 		{
-			path: "events",
+			path: "release_events",
 			after: CRADLE_RELEASE.events,
 		},
 	],

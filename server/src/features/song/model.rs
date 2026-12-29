@@ -4,14 +4,14 @@ use domain::language::Language;
 use entity::enums::EntityType;
 use rating_core::RatingSummary;
 use serde::Serialize;
+use song_core::SongForm;
 use song_lyrics_repo::SongLyrics;
-use song_repo::mutation::NewSong;
 use song_repo::read::{SongCredit, SongRelation, SongRelease};
 use utoipa::ToSchema;
 
 use crate::features::correction::CorrectionEntity;
 
-impl CorrectionEntity for NewSong {
+impl CorrectionEntity for SongForm {
     fn entity_type() -> EntityType {
         EntityType::Song
     }

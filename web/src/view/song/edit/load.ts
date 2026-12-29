@@ -10,9 +10,9 @@ import { StoredLinks } from "~/view/entity/schema"
 import type { SongFormInput } from "./schema"
 
 export function prepareSongEdit(
-	data: NewSong,
+	data: Partial<NewSong>,
 	references: EditReferences,
-): SongFormInput["data"] {
+): Partial<SongFormInput["data"]> {
 	return {
 		...data,
 		artists: creditedArtists(data.artists ?? [], references.artist),

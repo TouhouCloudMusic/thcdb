@@ -1,11 +1,10 @@
 /* @refresh reload */
-import { Form, createForm } from "@formisch/solid"
+import { createForm, getInput } from "@formisch/solid"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { JSX } from "solid-js"
 import { Show, untrack } from "solid-js"
 
-import { FormActionBar } from "~/component/form"
 import { ExternalLinksField } from "~/component/form/ExternalLinksField"
 import { useArrayField } from "~/component/form/useArrayField"
 import {
@@ -18,6 +17,7 @@ import { palette } from "~/style/color/palette.stylex"
 import { px } from "~/style/tokens.stylex"
 import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
+import { CorrectionFormActions } from "~/view/correction/submission/CorrectionFormActions"
 import { createEntityFormSubmit } from "~/view/correction/submission/form"
 
 import { LabelDateFields } from "./comp/LabelDateFields"
@@ -87,11 +87,18 @@ export function EditLabelPage(props: Props): JSX.Element {
 
 	const links = useArrayField(form, { path: ["data", "links"] })
 
-	const { handleSubmit, isSubmitting, submissionError } =
+	const { CorrectionForm, formProps, EditField, actionProps, submissionError } =
 		createEntityFormSubmit({
 			form,
 			entityType: "Label",
 			target: props,
+			references() {
+				const { founders, localized_names } = getInput(form).data
+				return {
+					artists: founders,
+					languages: localized_names?.map(({ language }) => language) ?? [],
+				}
+			},
 			mutations: {
 				create: createLabelMutation,
 				submit: upsertLabelCorrectionMutation,
@@ -103,29 +110,51 @@ export function EditLabelPage(props: Props): JSX.Element {
 		<PageLayout styles={styles.page}>
 			<PageHeader type={props.type} />
 			<LabelFormProvider value={{ formStore: form }}>
-				<Form
+				<CorrectionForm
 					of={form}
-					onSubmit={handleSubmit}
+					{...formProps}
 				>
 					<div {...stylex.attrs(styles.form)}>
-						<LabelNameField styles={styles.fieldPlacement} />
-						<LabelDateFields styles={styles.fieldPlacement} />
-						<LabelLocalizedNamesField styles={styles.fieldPlacement} />
-						<LabelFoundersField styles={styles.fieldPlacement} />
-						<ExternalLinksField
-							field={links}
+						<EditField
+							field="name"
 							styles={styles.fieldPlacement}
-						/>
+						>
+							<LabelNameField styles={styles.fieldPlacement} />
+						</EditField>
+						<EditField
+							field="dates"
+							styles={styles.fieldPlacement}
+						>
+							<LabelDateFields styles={styles.fieldPlacement} />
+						</EditField>
+						<EditField
+							field="localized_names"
+							styles={styles.fieldPlacement}
+						>
+							<LabelLocalizedNamesField styles={styles.fieldPlacement} />
+						</EditField>
+						<EditField
+							field="founders"
+							styles={styles.fieldPlacement}
+						>
+							<LabelFoundersField styles={styles.fieldPlacement} />
+						</EditField>
+						<EditField
+							field="links"
+							styles={styles.fieldPlacement}
+						>
+							<ExternalLinksField
+								field={links}
+								styles={styles.fieldPlacement}
+							/>
+						</EditField>
 						<LabelFormDesc
 							styles={styles.fieldPlacement}
 							error={submissionError()}
 						/>
 					</div>
-					<FormActionBar
-						submitting={isSubmitting()}
-						disabled={isSubmitting()}
-					/>
-				</Form>
+					<CorrectionFormActions {...actionProps} />
+				</CorrectionForm>
 			</LabelFormProvider>
 		</PageLayout>
 	)

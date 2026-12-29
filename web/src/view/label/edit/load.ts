@@ -1,6 +1,6 @@
 import * as v from "valibot"
 
-import { DateWithPrecision } from "~/domain/shared"
+import { DateRange } from "~/domain/shared"
 import type { NewLabel } from "~/hey-api"
 import { vNewLabel } from "~/hey-api/valibot.gen"
 import { defineCorrectionEditor } from "~/view/correction/editor"
@@ -10,16 +10,15 @@ import { StoredLinks } from "~/view/entity/schema"
 
 import type { LabelFormInput } from "./schema"
 
-export function prepareLabelEdit(
-	data: NewLabel,
+function prepareLabelEdit(
+	data: Partial<NewLabel>,
 	references: EditReferences,
-): LabelFormInput["data"] {
+): Partial<LabelFormInput["data"]> {
 	return {
 		...data,
 		localized_names: localizedNames(data.localized_names, references.language),
 		founders: (data.founders ?? []).map(references.artist),
-		founded_date: DateWithPrecision.toInput(data.founded_date),
-		dissolved_date: DateWithPrecision.toInput(data.dissolved_date),
+		dates: DateRange.toInput(data.dates),
 		links: data.links ?? [],
 	}
 }

@@ -1,5 +1,5 @@
 use infra_db::error::DatabaseFailure;
-use infra_db::{DatabaseTransaction, ListDiff};
+use infra_db::{DatabaseTransaction, PositionColumns};
 use sea_orm::{ConnectionTrait, Statement};
 
 pub(crate) async fn update_release_events(
@@ -8,17 +8,9 @@ pub(crate) async fn update_release_events(
     before: &[i32],
     after: &[i32],
 ) -> Result<(), DatabaseFailure> {
-    let diff = ListDiff::by_key(before, after, |&id| id);
-    if diff.removed.is_empty() && diff.changed.is_empty() {
+    let Some(columns) = PositionColumns::between(before, after)? else {
         return Ok(());
-    }
-
-    let removed = diff.removed.into_iter().copied().collect::<Vec<_>>();
-    let (events, positions) = diff
-        .changed
-        .into_iter()
-        .map(|edit| Ok((after[edit.new_index], i32::try_from(edit.new_index)?)))
-        .collect::<Result<(Vec<_>, Vec<_>), DatabaseFailure>>()?;
+    };
     tx.execute(Statement::from_sql_and_values(
         tx.get_database_backend(),
         "WITH removed AS (
@@ -29,7 +21,7 @@ pub(crate) async fn update_release_events(
         SELECT $1, event_id, position
         FROM unnest($3::int[], $4::int[]) AS changed(event_id, position)
         ON CONFLICT (release_id, event_id) DO UPDATE SET position = EXCLUDED.position",
-        [id.into(), removed.into(), events.into(), positions.into()],
+        [id.into(), columns.removed.into(), columns.values.into(), columns.positions.into()],
     ))
     .await?;
     Ok(())

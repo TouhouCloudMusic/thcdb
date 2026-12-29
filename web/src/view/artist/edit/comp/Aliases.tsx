@@ -26,6 +26,8 @@ import { dividerStyles, formStyles } from "~/style/primitives"
 import { px } from "~/style/tokens.stylex"
 
 import { useArtistForm } from "../context"
+import type { ArtistSearchProps } from "./ArtistReferenceField"
+import { ArtistReferenceField } from "./ArtistReferenceField"
 
 const styles = stylex.create({
 	field: {
@@ -70,7 +72,8 @@ const rowStyles = stylex.create({
 	},
 })
 
-function AliasRow(props: { index: number; count: number }) {
+function AliasRow(props: { index: number; count: number } & ArtistSearchProps) {
+	const { t } = useLingui()
 	const { formStore } = useArtistForm()
 
 	const field = useField(formStore, () => ({
@@ -85,7 +88,11 @@ function AliasRow(props: { index: number; count: number }) {
 
 	return (
 		<li {...stylex.attrs(rowStyles.entry)}>
-			<div>{field.input?.name}</div>
+			<ArtistReferenceField
+				field={field}
+				filter={props.filter}
+				queryFilter={props.queryFilter}
+			/>
 			<ReorderButtons
 				index={props.index}
 				count={props.count}
@@ -94,6 +101,7 @@ function AliasRow(props: { index: number; count: number }) {
 				}
 			/>
 			<Button
+				aria-label={t`Remove`}
 				onClick={removeAlias}
 				appearance="ghost"
 				tone="gray"
@@ -167,6 +175,8 @@ export function ArtistFormAliasesField(props: { styles?: StyleXStyles }) {
 				>
 					{(_, index) => (
 						<AliasRow
+							filter={isAvailableArtist}
+							queryFilter={artistSearchFilter()}
 							index={index()}
 							count={aliases.items.length}
 						/>
