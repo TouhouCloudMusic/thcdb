@@ -13,6 +13,8 @@ mod cmp_chain;
 mod field_name;
 mod from_ref_arc;
 mod getters;
+mod merge;
+mod merged_fields;
 mod observe;
 mod utils;
 
@@ -75,6 +77,47 @@ pub fn derive_from_ref_arc(input: TokenStream) -> TokenStream {
 pub fn derive_field_name(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match field_name::derive_impl(&input) {
+        Ok(v) => v.into(),
+        Err(e) => e.to_compile_error().into(),
+    }
+}
+
+/// Generates an enum identifying edit fields and a struct that serializes
+/// only the resolved fields.
+///
+/// Apply `#[derive(MergedFields)]` and `#[merge(base_name = Artist)]`
+/// to a struct with named fields. The derive generates an `ArtistEditField`
+/// variant for each field and an `into_merged` method that consumes the edit
+/// and returns a `MergedArtist`. Both generated types derive `serde::Serialize`
+/// and `utoipa::ToSchema`.
+///
+/// `edit.into_merged(unresolved)` calls `unresolved` with a reference to each
+/// field's variant. Each field of type `T` becomes an `Option<T>`. If the
+/// predicate returns `true`, the field is `None` and serialization omits it.
+/// Otherwise, the field is `Some(value)`, even when `value` is itself `None`.
+///
+/// # Examples
+///
+/// Suppose an artist edit has two fields, `name: String` and
+/// `dates: Option<DateRange>`. The name is disputed and the edit clears
+/// the date range by setting `dates` to `None`. The result of
+/// `edit.into_merged(|field| *field == ArtistEditField::Name)` serializes
+/// to JSON with `name` omitted and `dates` set to `null`.
+///
+/// ```json
+/// {"dates": null}
+/// ```
+///
+/// # `OpenAPI` schema
+///
+/// Merged fields inherit the edit fields' `#[schema(...)]` attributes.
+/// By default, each field is optional and retains its original type and
+/// nullability. To override the schema type for a custom collection that
+/// serializes as an array of strings, use `#[schema(value_type = Vec<String>)]`.
+#[proc_macro_derive(MergedFields, attributes(merge, schema))]
+pub fn derive_merged_fields(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    match merged_fields::derive_impl(&input) {
         Ok(v) => v.into(),
         Err(e) => e.to_compile_error().into(),
     }

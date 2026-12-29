@@ -3324,6 +3324,9 @@ name = "macros"
 version = "0.1.0"
 dependencies = [
  "proc_macros",
+ "serde",
+ "serde_json",
+ "utoipa",
 ]
 
 [[package]]
