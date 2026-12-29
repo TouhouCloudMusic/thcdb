@@ -6,7 +6,11 @@ import { createMemo, Show } from "solid-js"
 
 import { Combobox } from "~/component/atomic/Combobox"
 import { InvalidReferenceLabel } from "~/component/form/InvalidReferenceLabel"
-import { REFERENCE_TYPES, useValidReference } from "~/component/form/reference"
+import {
+	REFERENCE_TYPES,
+	useReferenceInvalidity,
+	useValidReference,
+} from "~/component/form/reference"
 import type { Reference } from "~/domain/shared/reference"
 import type { Language } from "~/hey-api"
 import { languageListQueryOptions } from "~/state/language"
@@ -66,6 +70,7 @@ export function LanguageSelect(props: Props) {
 	const { t } = useLingui()
 
 	const languages = useQuery(languageListQueryOptions)
+	const isInvalid = useReferenceInvalidity()
 	const valid = useValidReference<Language>("languages", () => props.value)
 	const invalid = () => (valid() ? undefined : props.value)
 
@@ -76,6 +81,7 @@ export function LanguageSelect(props: Props) {
 		const candidates = catalog.filter(
 			(language) =>
 				language.id !== invalid()?.id
+				&& !isInvalid("languages", language.id)
 				&& (language.id === selected?.id
 					|| !props.filter
 					|| props.filter(language)),

@@ -5,6 +5,8 @@ import { SongQueryOption } from "@thc/query"
 import { id } from "@thc/toolkit"
 import type { JSX } from "solid-js"
 
+import { useReferenceFilter } from "~/component/form/reference"
+
 import { EntitySearchDialog } from "./EntitySearchDialog"
 import { useSearchTerm } from "./useSearchTerm"
 
@@ -17,6 +19,7 @@ type SongSearchDialogProps = {
 
 export function SongSearchDialog(props: SongSearchDialogProps): JSX.Element {
 	const { t } = useLingui()
+	const filter = useReferenceFilter("songs", () => props.filter)
 	const { searchKeyword, onInput, searchTerm } = useSearchTerm({ trim: false })
 
 	const songsQuery = useQuery(() => ({
@@ -28,6 +31,7 @@ export function SongSearchDialog(props: SongSearchDialogProps): JSX.Element {
 	return (
 		<EntitySearchDialog
 			{...props}
+			filter={filter}
 			title={t`Search Song`}
 			value={searchKeyword()}
 			onInput={onInput}

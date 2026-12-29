@@ -5,6 +5,8 @@ import { LabelQueryOption } from "@thc/query"
 import { id } from "@thc/toolkit"
 import type { JSX } from "solid-js"
 
+import { useReferenceFilter } from "~/component/form/reference"
+
 import { EntitySearchDialog } from "./EntitySearchDialog"
 import { useSearchTerm } from "./useSearchTerm"
 
@@ -16,6 +18,7 @@ type LabelSearchDialogProps = {
 
 export function LabelSearchDialog(props: LabelSearchDialogProps): JSX.Element {
 	const { t } = useLingui()
+	const filter = useReferenceFilter("labels")
 	const { searchKeyword, onInput, searchTerm } = useSearchTerm()
 
 	const labelsQuery = useQuery(() => ({
@@ -27,6 +30,7 @@ export function LabelSearchDialog(props: LabelSearchDialogProps): JSX.Element {
 	return (
 		<EntitySearchDialog
 			{...props}
+			filter={filter}
 			title={t`Search Label`}
 			value={searchKeyword()}
 			onInput={onInput}

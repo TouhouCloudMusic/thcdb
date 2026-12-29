@@ -5,6 +5,8 @@ import { EventQueryOption } from "@thc/query"
 import { id } from "@thc/toolkit"
 import type { JSX } from "solid-js"
 
+import { useReferenceFilter } from "~/component/form/reference"
+
 import { EntitySearchDialog } from "./EntitySearchDialog"
 import { useSearchTerm } from "./useSearchTerm"
 
@@ -17,6 +19,7 @@ type Props = {
 
 export function EventSearchDialog(props: Props): JSX.Element {
 	const { t } = useLingui()
+	const filter = useReferenceFilter("events", () => props.filter)
 	const { searchKeyword, onInput, searchTerm } = useSearchTerm()
 
 	const eventsQuery = useQuery(() => ({
@@ -28,6 +31,7 @@ export function EventSearchDialog(props: Props): JSX.Element {
 	return (
 		<EntitySearchDialog
 			{...props}
+			filter={filter}
 			title={t`Search Event`}
 			value={searchKeyword()}
 			onInput={onInput}

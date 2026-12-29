@@ -18,10 +18,3 @@ export function useSearchTerm(options?: { trim: boolean }) {
 		reset: () => setSearchKeyword(""),
 	}
 }
-
-export function filterSearchItems<T>(
-	items: T[] | undefined,
-	filter: ((item: T) => boolean) | undefined,
-) {
-	return filter ? items?.filter(filter) : items
-}
