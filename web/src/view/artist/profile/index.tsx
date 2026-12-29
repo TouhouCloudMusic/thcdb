@@ -7,7 +7,7 @@ import type {
 	Discography,
 	ReleaseType,
 } from "@thc/api"
-import { createContext, Suspense } from "solid-js"
+import { createContext, Show, Suspense } from "solid-js"
 
 import { Image } from "~/component/image"
 import { PageLayout } from "~/layout/PageLayout"
@@ -161,11 +161,11 @@ export function ArtistProfilePage(props: ArtistProfilePageProps) {
 									size={9}
 								>
 									<Image.Fallback>
-										{(state) =>
-											state === Image.State.Error && (
+										{(state) => (
+											<Show when={state === Image.State.Error}>
 												<Image.FallbackWithRetry state={state} />
-											)
-										}
+											</Show>
+										)}
 									</Image.Fallback>
 									<Image.Img styles={[styles.image]} />
 								</Image.Root>
