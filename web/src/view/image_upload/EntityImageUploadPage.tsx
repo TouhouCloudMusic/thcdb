@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import type { StyleXStyles } from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
-import { For, Show } from "solid-js"
+import { For, Match, Show, Switch } from "solid-js"
 
 import * as ImageCropDialog from "~/component/ImageCropDialog"
 import { formatBytes } from "~/component/ImageCropDialog/utils"
@@ -196,22 +196,25 @@ function PreviewBox(props: PreviewBoxProps) {
 		<div {...stylex.attrs(styles.previewBox, styles.figureChild)}>
 			<Image.Root url={props.src}>
 				<Image.Fallback>
-					{(state) => {
-						if (state === Image.State.Missing) {
-							return (
+					{(state) => (
+						<Switch>
+							<Match when={state === Image.State.Missing}>
 								<span {...stylex.attrs(styles.emptyPreview)}>
 									{props.emptyText}
 								</span>
-							)
-						}
-						if (state === Image.State.Error) {
-							return props.src?.startsWith("blob:") ? (
+							</Match>
+							<Match
+								when={
+									state === Image.State.Error && props.src?.startsWith("blob:")
+								}
+							>
 								<Image.Fallback state={state} />
-							) : (
+							</Match>
+							<Match when={state === Image.State.Error}>
 								<Image.FallbackWithRetry state={state} />
-							)
-						}
-					}}
+							</Match>
+						</Switch>
+					)}
 				</Image.Fallback>
 				<Image.Img
 					alt={props.alt}
