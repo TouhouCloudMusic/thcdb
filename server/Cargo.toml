@@ -47,14 +47,18 @@ members = [
     "crates/infra/worker",
     "crates/json_matcher",
     "crates/libfp",
+    "crates/list_diff",
     "crates/macros",
     "crates/migration",
     "crates/proc_macros",
     "crates/sorted_vec",
+    "crates/three_way",
     "crates/fast_lrc",
 ]
 
 [workspace.dependencies]
+list_diff                    = { package = "thcdb-list-diff", path = "crates/list_diff" }
+three_way                    = { package = "thcdb-three-way", path = "crates/three_way" }
 catalog_model                = { package = "thcdb-feature-catalog-model", path = "crates/features/catalog/model" }
 artist_repo                  = { package = "thcdb-feature-artist-repo", path = "crates/features/artist/repo" }
 credit_role_repo             = { package = "thcdb-feature-credit-role-repo", path = "crates/features/credit_role/repo" }

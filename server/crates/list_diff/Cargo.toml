@@ -1,0 +1,16 @@
+[package]
+edition = "2024"
+name    = "thcdb-list-diff"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "list_diff"
+path = "src/lib.rs"
+
+[dev-dependencies]
+hegel.workspace     = true
+itertools.workspace = true

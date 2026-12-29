@@ -6693,6 +6693,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "thcdb-list-diff"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "itertools 0.14.0",
+]
+
+[[package]]
 name = "thcdb-rs"
 version = "0.1.0"
 dependencies = [
@@ -6821,6 +6829,14 @@ dependencies = [
  "itertools 0.14.0",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "thcdb-three-way"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "itertools 0.14.0",
 ]
 
 [[package]]
