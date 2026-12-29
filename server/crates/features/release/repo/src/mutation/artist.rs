@@ -1,4 +1,4 @@
-use catalog_model::snapshot::ArtistCredit;
+use catalog_model::value::ArtistCredit;
 use entity::release_artist;
 use infra_db::DatabaseTransaction;
 use infra_db::error::DatabaseFailure;

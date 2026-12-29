@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
-use catalog_model::snapshot::LocalizedName;
+use catalog_model::value::LocalizedName;
 use domain::date::DateWithPrecision;
 use domain::location::Location;
 use domain::validation::ValidationError;

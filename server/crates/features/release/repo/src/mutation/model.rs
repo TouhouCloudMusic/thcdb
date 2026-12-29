@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use catalog_model::input::{ArtistCredit, EntityIdent, Links};
-use catalog_model::snapshot::LocalizedTitle;
+use catalog_model::value::LocalizedTitle;
 use domain::date::DateWithPrecision;
 use domain::validation::ValidationError;
 use entity::sea_orm_active_enums::ReleaseType;
@@ -63,7 +63,7 @@ pub struct Track {
     pub display_title: Option<String>,
     pub duration: Option<i32>,
     pub disc_index: usize,
-    pub artists: Vec<catalog_model::snapshot::ArtistCredit>,
+    pub artists: Vec<catalog_model::value::ArtistCredit>,
 }
 
 impl From<TrackInput> for Track {

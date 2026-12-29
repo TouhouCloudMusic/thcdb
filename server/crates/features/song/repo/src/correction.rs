@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use catalog_model::snapshot::{ArtistCredit, LocalizedName, LocalizedTitle};
+use catalog_model::value::{ArtistCredit, LocalizedName, LocalizedTitle};
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };

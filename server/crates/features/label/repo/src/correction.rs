@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
-use catalog_model::snapshot::LocalizedName;
+use catalog_model::value::LocalizedName;
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };

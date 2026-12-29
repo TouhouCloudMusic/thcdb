@@ -1,4 +1,4 @@
-use catalog_model::snapshot::LocalizedName;
+use catalog_model::value::LocalizedName;
 use entity::enums::ArtistType;
 use entity::{
     artist_membership, artist_membership_role, artist_membership_tenure,

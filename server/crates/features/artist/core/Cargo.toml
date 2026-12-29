@@ -1,0 +1,33 @@
+[package]
+edition = "2024"
+name    = "thcdb-feature-artist-core"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "artist_core"
+path = "src/lib.rs"
+
+[dependencies]
+bon.workspace           = true
+catalog_model.workspace = true
+three_way.workspace     = true
+derive_more.workspace   = true
+domain.workspace        = true
+entity.workspace        = true
+itertools.workspace     = true
+list_diff.workspace     = true
+macros.workspace        = true
+serde.workspace         = true
+serde_ext.workspace     = true
+serde_with.workspace    = true
+sorted_vec.workspace    = true
+utoipa.workspace        = true
+
+[dev-dependencies]
+anyhow.workspace     = true
+hegel.workspace      = true
+serde_json.workspace = true

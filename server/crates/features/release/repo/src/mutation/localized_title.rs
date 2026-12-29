@@ -1,4 +1,4 @@
-use catalog_model::snapshot::LocalizedTitle;
+use catalog_model::value::LocalizedTitle;
 use entity::release_localized_title;
 use infra_db::DatabaseTransaction;
 use infra_db::error::DatabaseFailure;

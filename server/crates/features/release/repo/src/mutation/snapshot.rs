@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use catalog_model::snapshot::{ArtistCredit, LocalizedTitle};
+use catalog_model::value::{ArtistCredit, LocalizedTitle};
 use domain::date::DateWithPrecision;
 use entity::sea_orm_active_enums::ReleaseType;
 use serde::{Deserialize, Serialize};

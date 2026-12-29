@@ -1,0 +1,21 @@
+[package]
+edition = "2024"
+name    = "thcdb-feature-song-lyrics-core"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "song_lyrics_core"
+path = "src/lib.rs"
+
+[dependencies]
+bon.workspace           = true
+domain.workspace        = true
+serde.workspace         = true
+three_way.workspace     = true
+utoipa.workspace        = true
+catalog_model.workspace = true
+macros.workspace        = true

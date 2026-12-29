@@ -15,6 +15,7 @@ path = "src/lib.rs"
 constants.workspace   = true
 derive_more.workspace = true
 libfp.workspace       = true
+three_way.workspace   = true
 domain.workspace      = true
 log.workspace         = true
 serde.workspace       = true

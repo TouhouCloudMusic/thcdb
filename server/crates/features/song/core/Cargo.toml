@@ -1,0 +1,28 @@
+[package]
+edition = "2024"
+name    = "thcdb-feature-song-core"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "song_core"
+path = "src/lib.rs"
+
+[dependencies]
+bon.workspace           = true
+catalog_model.workspace = true
+domain.workspace        = true
+entity.workspace        = true
+itertools.workspace     = true
+serde.workspace         = true
+serde_with.workspace    = true
+sorted_vec.workspace    = true
+three_way.workspace     = true
+utoipa.workspace        = true
+macros.workspace        = true
+
+[dev-dependencies]
+hegel.workspace = true
