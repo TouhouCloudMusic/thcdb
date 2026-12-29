@@ -9,7 +9,6 @@ import { Dialog } from "~/component/dialog"
 import { colors, lineHeights, fontSizes, px } from "~/style/tokens.stylex"
 
 import * as SearchDialog from "./__internal"
-import { filterSearchItems } from "./useSearchTerm"
 
 const styles = stylex.create({
 	trigger: { height: "max-content", padding: px[8] },
@@ -88,7 +87,11 @@ export function EntitySearchDialog<T>(
 
 				<ul {...stylex.attrs(SearchDialog.searchDialogStyles.list)}>
 					<Suspense>
-						<For each={filterSearchItems(props.items, props.filter)}>
+						<For
+							each={
+								props.filter ? props.items?.filter(props.filter) : props.items
+							}
+						>
 							{(item) => (
 								<li
 									{...stylex.attrs(

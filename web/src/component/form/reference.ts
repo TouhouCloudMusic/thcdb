@@ -30,6 +30,14 @@ export function useReferenceInvalidity() {
 	return (group: Group, id: number) => context?.isInvalid(group, id) ?? false
 }
 
+export function useReferenceFilter<T extends { id: number }>(
+	group: Group,
+	filter?: () => ((item: T) => boolean) | undefined,
+) {
+	const isInvalid = useReferenceInvalidity()
+	return (item: T) => !isInvalid(group, item.id) && (filter?.()?.(item) ?? true)
+}
+
 export function useValidReference<T extends { id: number }>(
 	group: Group,
 	read: () => Reference<T> | undefined,

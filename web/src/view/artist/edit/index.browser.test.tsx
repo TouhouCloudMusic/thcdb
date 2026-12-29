@@ -349,9 +349,19 @@ describe("artist editor", () => {
 		})
 	})
 
-	it("blocks submission again when reset restores an alias rejected by the server", async () => {
+	it("excludes a rejected alias from search and blocks submission when reset restores it", async () => {
 		expect.hasAssertions()
 		worker.use(
+			http.get("*/api/artist", () =>
+				HttpResponse.json({
+					status: "Ok",
+					data: [alias, otherArtist].map(({ id, name }) => ({
+						id,
+						name,
+						artist_type: "Solo",
+					})),
+				}),
+			),
 			http.post("*/api/artist/1", () =>
 				HttpResponse.json(
 					{
@@ -375,6 +385,24 @@ describe("artist editor", () => {
 		assert(row)
 		await userEvent.click(within(row).getByRole("button", { name: "Remove" }))
 		expect(submit).toBeEnabled()
+
+		const header = screen.getByText("Aliases").parentElement
+		assert(header)
+		await userEvent.click(within(header).getByRole("button"))
+		const dialog = within(
+			await screen.findByRole("dialog", { name: "Search Artist" }),
+		)
+		await userEvent.fill(
+			dialog.getByPlaceholderText("Search..."),
+			otherArtist.name,
+		)
+		const replacement = await dialog.findByRole("button", {
+			name: otherArtist.name,
+		})
+		expect(dialog.queryByRole("button", { name: alias.name })).toBeNull()
+		await userEvent.click(replacement)
+		await userEvent.keyboard("{Escape}")
+		await expect(screen.findByText(otherArtist.name)).resolves.toBeVisible()
 
 		form.reset()
 
