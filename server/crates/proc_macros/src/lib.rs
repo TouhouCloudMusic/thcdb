@@ -12,6 +12,7 @@ mod auto_mapper;
 mod cmp_chain;
 mod field_name;
 mod from_ref_arc;
+mod getters;
 mod observe;
 mod utils;
 
@@ -76,6 +77,21 @@ pub fn derive_field_name(input: TokenStream) -> TokenStream {
     match field_name::derive_impl(&input) {
         Ok(v) => v.into(),
         Err(e) => e.to_compile_error().into(),
+    }
+}
+
+/// Generates public getters only for named fields marked with `#[getter(...)]`.
+///
+/// `#[getter(copy)]` returns the field by value and `#[getter(borrow)]` returns
+/// a shared reference. Both generate `const fn` methods. `#[getter(deref)]`
+/// borrows the field's `Deref` target, such as `str` for `String` or `[T]`
+/// for `Vec<T>`.
+#[proc_macro_derive(Getters, attributes(getter))]
+pub fn derive_getters(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    match getters::derive_impl(&input) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
     }
 }
 
