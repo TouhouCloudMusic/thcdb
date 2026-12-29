@@ -1,0 +1,12 @@
+[package]
+edition = "2024"
+name    = "serde_ext"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+libfp.workspace = true
+serde.workspace = true

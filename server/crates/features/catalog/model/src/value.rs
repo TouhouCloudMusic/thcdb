@@ -2,7 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{diagnostics, input};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema,
+)]
+#[schema(as = RawArtistCredit)]
 pub struct ArtistCredit {
     pub artist_id: i32,
     pub credit_name: Option<String>,
@@ -34,7 +37,18 @@ impl From<input::ArtistCredit> for ArtistCredit {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    utoipa::ToSchema,
+)]
+#[schema(as = RawLocalizedName)]
 pub struct LocalizedName {
     pub language_id: i32,
     pub name: String,
@@ -49,7 +63,18 @@ impl From<input::NewLocalizedName> for LocalizedName {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    utoipa::ToSchema,
+)]
+#[schema(as = RawLocalizedTitle)]
 pub struct LocalizedTitle {
     pub language_id: i32,
     pub title: String,

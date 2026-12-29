@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use catalog_model::snapshot::ArtistCredit;
+use catalog_model::value::ArtistCredit;
 use entity::{
     release_artist, release_catalog_number, release_credit, release_disc,
     release_track, release_track_artist,

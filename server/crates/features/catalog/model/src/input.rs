@@ -10,6 +10,11 @@ use libfp::Len;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+pub struct Edit<T> {
+    pub id: i32,
+    pub input: T,
+}
+
 #[derive(
     Debug,
     Clone,

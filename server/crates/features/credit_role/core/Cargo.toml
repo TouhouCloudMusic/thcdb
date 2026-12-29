@@ -1,0 +1,22 @@
+[package]
+edition = "2024"
+name    = "thcdb-feature-credit-role-core"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "credit_role_core"
+path = "src/lib.rs"
+
+[dependencies]
+bon.workspace           = true
+catalog_model.workspace = true
+domain.workspace        = true
+macros.workspace        = true
+serde.workspace         = true
+sorted_vec.workspace    = true
+three_way.workspace     = true
+utoipa.workspace        = true

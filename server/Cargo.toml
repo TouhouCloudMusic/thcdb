@@ -5,14 +5,22 @@ members = [
     "crates/constants",
     "crates/domain",
     "crates/entity",
+    "crates/features/artist/core",
     "crates/features/artist/repo",
     "crates/features/catalog/model",
+    "crates/features/credit_role/core",
     "crates/features/credit_role/repo",
+    "crates/features/event/core",
     "crates/features/event/repo",
+    "crates/features/label/core",
     "crates/features/label/repo",
+    "crates/features/release/core",
     "crates/features/release/repo",
+    "crates/features/song/core",
     "crates/features/song/repo",
+    "crates/features/song_lyrics/core",
     "crates/features/song_lyrics/repo",
+    "crates/features/tag/core",
     "crates/features/tag/repo",
     "crates/features/user/core",
     "crates/features/visit/core",
@@ -51,6 +59,7 @@ members = [
     "crates/macros",
     "crates/migration",
     "crates/proc_macros",
+    "crates/serde_ext",
     "crates/sorted_vec",
     "crates/three_way",
     "crates/fast_lrc",
@@ -60,13 +69,21 @@ members = [
 list_diff                    = { package = "thcdb-list-diff", path = "crates/list_diff" }
 three_way                    = { package = "thcdb-three-way", path = "crates/three_way" }
 catalog_model                = { package = "thcdb-feature-catalog-model", path = "crates/features/catalog/model" }
+artist_core                  = { package = "thcdb-feature-artist-core", path = "crates/features/artist/core" }
 artist_repo                  = { package = "thcdb-feature-artist-repo", path = "crates/features/artist/repo" }
+credit_role_core             = { package = "thcdb-feature-credit-role-core", path = "crates/features/credit_role/core" }
 credit_role_repo             = { package = "thcdb-feature-credit-role-repo", path = "crates/features/credit_role/repo" }
+event_core                   = { package = "thcdb-feature-event-core", path = "crates/features/event/core" }
 event_repo                   = { package = "thcdb-feature-event-repo", path = "crates/features/event/repo" }
+label_core                   = { package = "thcdb-feature-label-core", path = "crates/features/label/core" }
 label_repo                   = { package = "thcdb-feature-label-repo", path = "crates/features/label/repo" }
+release_core                 = { package = "thcdb-feature-release-core", path = "crates/features/release/core" }
 release_repo                 = { package = "thcdb-feature-release-repo", path = "crates/features/release/repo" }
+song_core                    = { package = "thcdb-feature-song-core", path = "crates/features/song/core" }
 song_repo                    = { package = "thcdb-feature-song-repo", path = "crates/features/song/repo" }
+song_lyrics_core             = { package = "thcdb-feature-song-lyrics-core", path = "crates/features/song_lyrics/core" }
 song_lyrics_repo             = { package = "thcdb-feature-song-lyrics-repo", path = "crates/features/song_lyrics/repo" }
+tag_core                     = { package = "thcdb-feature-tag-core", path = "crates/features/tag/core" }
 tag_repo                     = { package = "thcdb-feature-tag-repo", path = "crates/features/tag/repo" }
 visit_core                   = { package = "thcdb-feature-visit-core", path = "crates/features/visit/core" }
 popularity_core              = { package = "thcdb-feature-popularity-core", path = "crates/features/popularity/core" }
@@ -87,6 +104,7 @@ infra_storage                = { package = "thcdb-infra-storage", path = "crates
 infra_worker                 = { package = "thcdb-infra-worker", path = "crates/infra/worker" }
 json_matcher                 = { package = "thcdb-json-matcher", path = "crates/json_matcher" }
 libfp                        = { path = "crates/libfp" }
+serde_ext                    = { path = "crates/serde_ext" }
 macros                       = { path = "crates/macros" }
 migration                    = { path = "crates/migration" }
 user_core                    = { package = "thcdb-feature-user-core", path = "crates/features/user/core" }

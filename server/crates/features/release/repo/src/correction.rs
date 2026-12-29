@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
-use catalog_model::snapshot::{ArtistCredit, LocalizedTitle};
+use catalog_model::value::{ArtistCredit, LocalizedTitle};
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
