@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
+import { Match, Switch } from "solid-js"
 
 import { Image } from "~/component/image"
 import { palette } from "~/style/color/palette.stylex"
@@ -45,13 +46,21 @@ export function ReleaseInfoCoverImage() {
 			<div {...stylex.attrs(styles.cover)}>
 				<Image.Fallback>
 					{(state) => (
-						<div {...stylex.attrs(styles.placeholder)}>
-							{state !== Image.State.Loading && (
-								<span
-									{...stylex.attrs(styles.placeholderText)}
-								>{t`No cover art`}</span>
-							)}
-						</div>
+						<Switch>
+							<Match when={state === Image.State.Error}>
+								<Image.FallbackWithRetry state={state} />
+							</Match>
+							<Match when={state === Image.State.Missing}>
+								<div {...stylex.attrs(styles.placeholder)}>
+									<span
+										{...stylex.attrs(styles.placeholderText)}
+									>{t`No cover art`}</span>
+								</div>
+							</Match>
+							<Match when={state === Image.State.Loading}>
+								<div {...stylex.attrs(styles.placeholder)}></div>
+							</Match>
+						</Switch>
 					)}
 				</Image.Fallback>
 				<Image.Img

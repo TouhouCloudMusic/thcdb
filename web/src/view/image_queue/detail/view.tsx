@@ -422,6 +422,7 @@ const comparisonStyles = stylex.create({
 		inset: 0,
 		padding: { default: px[4], "@container (min-width: 44rem)": px[12] },
 		cursor: { default: "zoom-in", ":disabled": "default" },
+		pointerEvents: { default: null, ":disabled": "none" },
 		outlineOffset: -2,
 		boxShadow: {
 			default: "none",
@@ -476,7 +477,9 @@ function ComparisonImage(props: { title: string; src?: string }) {
 				>
 					{(src) => (
 						<Image.Root url={src}>
-							<Image.Fallback />
+							<Image.Fallback>
+								{(state) => <Image.FallbackWithRetry state={state} />}
+							</Image.Fallback>
 							<Image.Preview alt={props.title}>
 								<Dialog.Trigger
 									type="button"

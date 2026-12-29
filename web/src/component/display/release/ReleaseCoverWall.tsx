@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { Link } from "@tanstack/solid-router"
-import { For } from "solid-js"
+import { For, Match, Switch } from "solid-js"
 
 import { Image } from "~/component/image"
 import { palette } from "~/style/color/palette.stylex"
@@ -74,11 +74,17 @@ export function ReleaseCoverWall(props: ReleaseCoverWallProps) {
 								styles={styles.image}
 							/>
 							<Image.Fallback>
-								{() => (
-									// TODO: Better fallback
+								{(state) => (
 									<div {...stylex.attrs(styles.fallback)}>
 										<span {...stylex.attrs(styles.fallbackLabel)}>
-											{t`No cover art`}
+											<Switch>
+												<Match when={state === Image.State.Error}>
+													{t`Failed to load image`}
+												</Match>
+												<Match when={state === Image.State.Missing}>
+													{t`No cover art`}
+												</Match>
+											</Switch>
 										</span>
 									</div>
 								)}

@@ -7,7 +7,7 @@ import type {
 	Discography,
 	ReleaseType,
 } from "@thc/api"
-import { createContext, Suspense } from "solid-js"
+import { createContext, Show, Suspense } from "solid-js"
 
 import { Image } from "~/component/image"
 import { PageLayout } from "~/layout/PageLayout"
@@ -59,11 +59,6 @@ const styles = stylex.create({
 		width: `min(100%,${px[256]})`,
 		overflow: "hidden",
 		borderRadius: radius.sm,
-		backgroundColor: palette.slate[100],
-	},
-	imagePlaceholder: {
-		width: "100%",
-		height: "100%",
 		backgroundColor: palette.slate[100],
 	},
 	image: {
@@ -166,13 +161,11 @@ export function ArtistProfilePage(props: ArtistProfilePageProps) {
 									size={9}
 								>
 									<Image.Fallback>
-										{(state) =>
-											state == Image.State.Error ? (
-												<div {...stylex.attrs(styles.imagePlaceholder)}></div>
-											) : (
-												<></>
-											)
-										}
+										{(state) => (
+											<Show when={state === Image.State.Error}>
+												<Image.FallbackWithRetry state={state} />
+											</Show>
+										)}
 									</Image.Fallback>
 									<Image.Img styles={[styles.image]} />
 								</Image.Root>

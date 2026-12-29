@@ -70,7 +70,9 @@ export const ErrorState: Story = {
 				width={300}
 				height={300}
 			/>
-			<Image.Fallback />
+			<Image.Fallback>
+				{(state) => <Image.FallbackWithRetry state={state} />}
+			</Image.Fallback>
 		</Image.Root>
 	),
 	args: { url: "data:image/png,invalid" },

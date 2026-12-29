@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex"
+import { Match, Switch } from "solid-js"
 
 /* @refresh skip */
 import { Image } from "~/component/image"
@@ -8,10 +9,6 @@ import { assertContext } from "~/utils/solid/assertContext"
 
 import { SongInfoPageContext } from ".."
 
-// TODO:
-// - Image src
-// - Better fallback
-//
 const styles = stylex.create({
 	cover: {
 		isolation: "isolate",
@@ -45,7 +42,15 @@ export function SongInfoCoverImage() {
 		>
 			<div {...stylex.attrs(styles.cover)}>
 				<Image.Fallback>
-					{() => <div {...stylex.attrs(styles.imagePlaceholder)}></div>}
+					{(state) => (
+						<Switch
+							fallback={<div {...stylex.attrs(styles.imagePlaceholder)}></div>}
+						>
+							<Match when={state === Image.State.Error}>
+								<Image.FallbackWithRetry state={state} />
+							</Match>
+						</Switch>
+					)}
 				</Image.Fallback>
 				<Image.Img styles={[styles.image]} />
 			</div>

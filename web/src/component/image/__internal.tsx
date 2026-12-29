@@ -7,11 +7,13 @@ import {
 	createContext,
 	createMemo,
 	createSignal,
+	onCleanup,
 	Show,
 	splitProps,
 	useContext,
 } from "solid-js"
 
+import { Button } from "~/component/atomic/button"
 import { Dialog } from "~/component/dialog"
 import type { ThumbnailSize } from "~/hey-api"
 import { colors, fontSizes, lineHeights, px } from "~/style/tokens.stylex"
@@ -34,6 +36,7 @@ type ImageSource = {
 	hasFailed: Accessor<boolean>
 	markLoaded: () => void
 	markFailed: () => void
+	retry: () => void
 }
 
 type ImageContext = {
@@ -59,13 +62,32 @@ export function Root(props: RootProps) {
 		if (!currentSrc) return
 
 		const [loadState, setLoadState] = createSignal<LoadState>(State.Loading)
+		const canAutoRetry = /^https?:/iu.test(currentSrc)
+		let retries = 0
+		let timer: ReturnType<typeof globalThis.setTimeout> | undefined
+		const load = () => setLoadState(State.Loading)
+		const cancelRetry = () => globalThis.clearTimeout(timer)
+		onCleanup(cancelRetry)
+
 		return {
 			loadState,
 			source: {
 				src: currentSrc,
 				hasFailed: () => loadState() === State.Error,
 				markLoaded: () => setLoadState(State.Ok),
-				markFailed: () => setLoadState(State.Error),
+				markFailed: () => {
+					setLoadState(State.Error)
+					if (!canAutoRetry || retries >= 5) return
+
+					const delay = 1000 * 2 ** retries * (0.8 + Math.random() * 0.4)
+					retries += 1
+					timer = globalThis.setTimeout(load, delay)
+				},
+				retry: () => {
+					cancelRetry()
+					retries = 0
+					load()
+				},
 			},
 		}
 	})
@@ -87,6 +109,10 @@ const styles = stylex.create({
 	fallback: {
 		display: "grid",
 		placeItems: "center",
+		alignContent: "center",
+		gap: px[8],
+		width: "100%",
+		height: "100%",
 		padding: px[8],
 		textAlign: "center",
 		fontSize: fontSizes.sm,
@@ -135,7 +161,7 @@ export function Img(props: ImgProps) {
 	)
 }
 
-function DefaultFallback(props: { state: FallbackState }) {
+function DefaultFallback(props: ParentProps<{ state: FallbackState }>) {
 	const { t } = useLingui()
 	const label = () => {
 		switch (props.state) {
@@ -151,7 +177,12 @@ function DefaultFallback(props: { state: FallbackState }) {
 		}
 	}
 
-	return <div {...stylex.attrs(styles.fallback)}>{label()}</div>
+	return (
+		<div {...stylex.attrs(styles.fallback)}>
+			{label()}
+			{props.children}
+		</div>
+	)
 }
 
 type FallbackProps = {
@@ -161,10 +192,10 @@ type FallbackProps = {
 
 export function Fallback(props: FallbackProps) {
 	const context = useContext(ImageContext)
-	const fallback = createMemo(() => {
+	const fallback = () => {
 		const state = props.state ?? context?.fallbackState()
-		return state === undefined ? undefined : { state }
-	})
+		if (state !== undefined) return { state }
+	}
 
 	return (
 		<Show
@@ -179,6 +210,28 @@ export function Fallback(props: FallbackProps) {
 				)
 			}
 		</Show>
+	)
+}
+
+export function RetryButton() {
+	const { t } = useLingui()
+	const { source } = assertContext(ImageContext, "ImageContext")
+	return (
+		<Show when={source()?.hasFailed()}>
+			<Button
+				type="button"
+				size="sm"
+				onClick={source()?.retry}
+			>{t`Retry`}</Button>
+		</Show>
+	)
+}
+
+export function FallbackWithRetry(props: { state: FallbackState }) {
+	return (
+		<DefaultFallback state={props.state}>
+			<RetryButton />
+		</DefaultFallback>
 	)
 }
 
