@@ -196,13 +196,22 @@ function PreviewBox(props: PreviewBoxProps) {
 		<div {...stylex.attrs(styles.previewBox, styles.figureChild)}>
 			<Image.Root url={props.src}>
 				<Image.Fallback>
-					{(state) => (
-						<Show when={!props.src || state !== Image.State.Loading}>
-							<span {...stylex.attrs(styles.emptyPreview)}>
-								{props.emptyText}
-							</span>
-						</Show>
-					)}
+					{(state) => {
+						if (state === Image.State.Missing) {
+							return (
+								<span {...stylex.attrs(styles.emptyPreview)}>
+									{props.emptyText}
+								</span>
+							)
+						}
+						if (state === Image.State.Error) {
+							return props.src?.startsWith("blob:") ? (
+								<Image.Fallback state={state} />
+							) : (
+								<Image.FallbackWithRetry state={state} />
+							)
+						}
+					}}
 				</Image.Fallback>
 				<Image.Img
 					alt={props.alt}

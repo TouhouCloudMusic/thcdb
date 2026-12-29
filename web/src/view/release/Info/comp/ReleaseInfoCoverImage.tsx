@@ -44,15 +44,19 @@ export function ReleaseInfoCoverImage() {
 		>
 			<div {...stylex.attrs(styles.cover)}>
 				<Image.Fallback>
-					{(state) => (
-						<div {...stylex.attrs(styles.placeholder)}>
-							{state !== Image.State.Loading && (
-								<span
-									{...stylex.attrs(styles.placeholderText)}
-								>{t`No cover art`}</span>
-							)}
-						</div>
-					)}
+					{(state) =>
+						state === Image.State.Error ? (
+							<Image.FallbackWithRetry state={state} />
+						) : (
+							<div {...stylex.attrs(styles.placeholder)}>
+								{state === Image.State.Missing && (
+									<span
+										{...stylex.attrs(styles.placeholderText)}
+									>{t`No cover art`}</span>
+								)}
+							</div>
+						)
+					}
 				</Image.Fallback>
 				<Image.Img
 					alt={ctx.release.title}

@@ -7,7 +7,7 @@ import {
 } from "@solidjs/testing-library"
 import { http, HttpResponse } from "msw/http"
 import { createSignal } from "solid-js"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 
 import { Dialog } from "~/component/dialog"
@@ -23,6 +23,10 @@ const fallbackLabels = {
 	[Image.State.Loading]: "Loading",
 	[Image.State.Error]: "Failed",
 	[Image.State.Missing]: "Missing",
+}
+
+function failImage() {
+	screen.getByRole("img").dispatchEvent(new Event("error"))
 }
 
 describe("image", () => {
@@ -53,6 +57,83 @@ describe("image", () => {
 
 		setSrc(undefined)
 		expect(screen.getByRole("status")).toHaveTextContent("Missing")
+	})
+
+	it("recovers after a transient failure at the same thumbnail URL", async () => {
+		expect.hasAssertions()
+		const requests: string[] = []
+		worker.use(
+			http.get("*/api/public/image/retry.svg", ({ request }) => {
+				requests.push(request.url)
+				if (requests.length === 1)
+					return new HttpResponse(null, { status: 503 })
+				return new HttpResponse(artwork, {
+					headers: { "Content-Type": "image/svg+xml" },
+				})
+			}),
+		)
+
+		render(() => (
+			<Image.Root
+				url="retry.svg"
+				size={6}
+			>
+				<Image.Img alt="Artwork" />
+			</Image.Root>
+		))
+		const url = new URL(
+			"/api/public/image/retry.svg?size=6&v=1",
+			globalThis.location.href,
+		)
+		await waitFor(
+			() => {
+				expect(screen.getByRole("img")).toHaveProperty("naturalWidth", 16)
+			},
+			{ timeout: 3000 },
+		)
+		expect(requests).toStrictEqual([url.href, url.href])
+	})
+
+	it("restarts backoff on manual retry and stops after five automatic retries", ({
+		onTestFinished,
+	}) => {
+		expect.hasAssertions()
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+		const random = vi.spyOn(Math, "random").mockReturnValue(0.25)
+		onTestFinished(() => {
+			random.mockRestore()
+			vi.useRealTimers()
+		})
+		render(() => (
+			<I18NProvider initialLocale="en">
+				<Image.Root url="/logo.svg">
+					<Image.Fallback />
+					<Image.Img alt="Artwork" />
+					<Image.RetryButton />
+				</Image.Root>
+			</I18NProvider>
+		))
+
+		failImage()
+		vi.advanceTimersByTime(900)
+		failImage()
+		vi.advanceTimersByTime(500)
+		screen.getByRole("button", { name: "Retry" }).click()
+		expect(screen.queryByRole("button")).not.toBeInTheDocument()
+		for (const delay of [900, 1800, 3600, 7200, 14400]) {
+			failImage()
+			vi.advanceTimersByTime(delay - 1)
+			expect(screen.queryByRole("img")).not.toBeInTheDocument()
+			vi.advanceTimersByTime(1)
+		}
+		failImage()
+		vi.advanceTimersByTime(60_000)
+		expect(screen.queryByRole("img")).not.toBeInTheDocument()
+		screen.getByRole("button", { name: "Retry" }).click()
+		expect(screen.getByRole("img")).toHaveAttribute(
+			"src",
+			new URL("/logo.svg", globalThis.location.href).href,
+		)
 	})
 
 	it("opens the original from a thumbnail", async () => {

@@ -74,11 +74,11 @@ export function ReleaseCoverWall(props: ReleaseCoverWallProps) {
 								styles={styles.image}
 							/>
 							<Image.Fallback>
-								{() => (
-									// TODO: Better fallback
+								{(state) => (
 									<div {...stylex.attrs(styles.fallback)}>
 										<span {...stylex.attrs(styles.fallbackLabel)}>
-											{t`No cover art`}
+											{state === Image.State.Error && t`Failed to load image`}
+											{state === Image.State.Missing && t`No cover art`}
 										</span>
 									</div>
 								)}

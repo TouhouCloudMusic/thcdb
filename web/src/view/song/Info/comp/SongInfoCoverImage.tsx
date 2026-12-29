@@ -8,10 +8,6 @@ import { assertContext } from "~/utils/solid/assertContext"
 
 import { SongInfoPageContext } from ".."
 
-// TODO:
-// - Image src
-// - Better fallback
-//
 const styles = stylex.create({
 	cover: {
 		isolation: "isolate",
@@ -45,7 +41,13 @@ export function SongInfoCoverImage() {
 		>
 			<div {...stylex.attrs(styles.cover)}>
 				<Image.Fallback>
-					{() => <div {...stylex.attrs(styles.imagePlaceholder)}></div>}
+					{(state) =>
+						state === Image.State.Error ? (
+							<Image.FallbackWithRetry state={state} />
+						) : (
+							<div {...stylex.attrs(styles.imagePlaceholder)}></div>
+						)
+					}
 				</Image.Fallback>
 				<Image.Img styles={[styles.image]} />
 			</div>

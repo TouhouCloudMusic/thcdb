@@ -61,11 +61,6 @@ const styles = stylex.create({
 		borderRadius: radius.sm,
 		backgroundColor: palette.slate[100],
 	},
-	imagePlaceholder: {
-		width: "100%",
-		height: "100%",
-		backgroundColor: palette.slate[100],
-	},
 	image: {
 		width: "100%",
 		height: "100%",
@@ -167,10 +162,8 @@ export function ArtistProfilePage(props: ArtistProfilePageProps) {
 								>
 									<Image.Fallback>
 										{(state) =>
-											state == Image.State.Error ? (
-												<div {...stylex.attrs(styles.imagePlaceholder)}></div>
-											) : (
-												<></>
+											state === Image.State.Error && (
+												<Image.FallbackWithRetry state={state} />
 											)
 										}
 									</Image.Fallback>
