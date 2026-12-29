@@ -10,7 +10,7 @@ use syn::{DeriveInput, parse_macro_input};
 
 mod auto_mapper;
 mod cmp_chain;
-mod field_enum;
+mod field_name;
 mod from_ref_arc;
 mod observe;
 mod utils;
@@ -42,10 +42,38 @@ pub fn derive_from_ref_arc(input: TokenStream) -> TokenStream {
     }
 }
 
-#[proc_macro_derive(FieldEnum, attributes(field_enum))]
-pub fn derive_field_enum(input: TokenStream) -> TokenStream {
+/// Generates a public enum with one variant per named struct field.
+///
+/// For a struct named `Row`, the enum defaults to `RowFieldName`. Each
+/// variant uses the field name in `PascalCase`. Its `as_str()`, `Display`,
+/// and `AsRef<str>` implementations use the original spelling without `r#`.
+///
+/// # Examples
+///
+/// Use `name` and `derive` to customize the enum. On a field, `rename`
+/// changes both the variant name and its string value, and `skip` omits
+/// the variant.
+///
+/// ```
+/// use proc_macros::FieldName;
+///
+/// #[derive(FieldName)]
+/// #[field_name(name = Column, derive(Debug, PartialEq))]
+/// struct Row {
+///     end_date: String,
+///     #[field_name(rename = "release_type")]
+///     r#type: String,
+///     #[field_name(skip)]
+///     internal_id: i32,
+/// }
+///
+/// assert_eq!(Column::EndDate.as_str(), "end_date");
+/// assert_eq!(Column::ReleaseType.to_string(), "release_type");
+/// ```
+#[proc_macro_derive(FieldName, attributes(field_name))]
+pub fn derive_field_name(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    match field_enum::derive_impl(&input) {
+    match field_name::derive_impl(&input) {
         Ok(v) => v.into(),
         Err(e) => e.to_compile_error().into(),
     }
