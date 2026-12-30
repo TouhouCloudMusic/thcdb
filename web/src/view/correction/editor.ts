@@ -51,6 +51,12 @@ function assertEditorEdit<Entity extends EntityDetailType>(
 function mergedFields<Merge extends MergeByEntity[EntityDetailType]>(
 	merge: Merge,
 ): Merge["merged"] {
+	for (const { fields } of merge.conflicts) {
+		if (fields.some((field) => field === "search_terms")) {
+			return { ...merge.merged, search_terms: [] }
+		}
+	}
+
 	return merge.merged
 }
 

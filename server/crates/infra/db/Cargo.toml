@@ -27,6 +27,7 @@ itertools.workspace           = true
 list_diff.workspace           = true
 migration                     = { workspace = true, optional = true }
 proc_macros.workspace         = true
+search_key.workspace          = true
 sea-orm.workspace             = true
 sea-orm-migration             = { workspace = true, optional = true }
 sea-query.workspace           = true

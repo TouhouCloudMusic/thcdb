@@ -3419,6 +3419,7 @@ version = "0.1.0"
 dependencies = [
  "sea-orm-migration",
  "thcdb-domain",
+ "thcdb-infra-search-key",
  "tokio",
 ]
 
@@ -6771,6 +6772,7 @@ dependencies = [
  "thcdb-domain",
  "thcdb-infra-error",
  "thcdb-infra-observability",
+ "thcdb-infra-search-key",
  "thcdb-list-diff",
 ]
 
@@ -6799,6 +6801,15 @@ dependencies = [
  "futures-util",
  "prometheus-client",
  "strum 0.27.2",
+]
+
+[[package]]
+name = "thcdb-infra-search-key"
+version = "0.1.0"
+dependencies = [
+ "pkg-config",
+ "thcdb-infra-error",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -6980,6 +6991,7 @@ dependencies = [
  "thcdb-infra-testing",
  "thcdb-infra-worker",
  "thcdb-json-matcher",
+ "thcdb-three-way",
  "tokio",
  "tower",
  "tower-http",

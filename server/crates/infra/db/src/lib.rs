@@ -3,15 +3,22 @@
     reason = "crate split preserves the existing DB infrastructure API"
 )]
 
+mod alias_table;
+mod connection;
+pub mod error;
+pub mod ext;
+pub mod lookup_table;
+pub mod name_search;
+mod observation;
+pub mod query;
+mod rows;
+
 use std::sync::Arc;
 
-use ::sea_orm::{ConnectOptions, Database};
-use fastrace::local::LocalSpan;
-
-mod connection;
-mod observation;
-mod rows;
+use ::sea_orm::{ConnectOptions, Database, DbErr};
+pub use alias_table::AliasTable;
 pub use connection::{DatabaseConnection, DatabaseTransaction};
+use fastrace::local::LocalSpan;
 pub use infra_observability::span::trace;
 pub use observation::observe;
 pub use proc_macros::observe;
@@ -19,12 +26,12 @@ pub use rows::{
     AddedRow, AlternativeNameRow, MovedRow, OrderedRowChanges, PositionColumns,
 };
 
-pub mod error;
-pub mod ext;
-pub mod lookup_table;
-pub mod query;
-
 use crate::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
+
+pub fn search_key(text: &str) -> Result<String, DbErr> {
+    search_key::normalize(text)
+        .map_err(|error| DbErr::Custom(error.to_string()))
+}
 
 pub async fn get_connection(url: &str) -> DatabaseConnection {
     try_get_connection(url).await.unwrap()

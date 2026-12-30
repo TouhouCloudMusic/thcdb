@@ -3,7 +3,7 @@ use axum::extract::{Query, State};
 use chrono::NaiveDate;
 use entity::enums::{CorrectionStatus, CorrectionType, EntityType};
 use entity::{correction, event};
-use infra_db::SeaOrmRepository;
+use infra_db::{SeaOrmRepository, search_key};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
@@ -28,9 +28,12 @@ async fn exploring_events_includes_both_start_date_bounds_in_the_page_and_count(
         last.succ_opt(),
         None,
     ];
+    let name = "Event list fixture";
+    let key = search_key(name)?;
     let ids =
         event::Entity::insert_many(dates.map(|date| event::ActiveModel {
-            name: Set("Event list fixture".into()),
+            name: Set(name.into()),
+            search_key: Set(key.clone()),
             short_description: Set(String::new()),
             description: Set(String::new()),
             start_date: Set(date),

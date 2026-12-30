@@ -1,15 +1,18 @@
 use chrono::NaiveDate;
 use entity::enums::{DatePrecision, ReleaseType};
 use entity::{release, release_disc, release_track};
+use infra_db::search_key;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ActiveModelTrait, ConnectionTrait, DbErr, EntityTrait};
 
-pub fn release_row(
-    title: String,
+pub async fn insert_release(
+    db: &impl ConnectionTrait,
+    title: &str,
     release_date: Option<NaiveDate>,
-) -> release::ActiveModel {
+) -> Result<release::Model, DbErr> {
     release::ActiveModel {
-        title: Set(title),
+        title: Set(title.to_owned()),
+        search_key: Set(search_key(title)?),
         release_type: Set(ReleaseType::Album),
         release_date: Set(release_date),
         release_date_precision: Set(DatePrecision::Day),
@@ -19,14 +22,8 @@ pub fn release_row(
         recording_date_end_precision: Set(DatePrecision::Day),
         ..Default::default()
     }
-}
-
-pub async fn insert_release(
-    db: &impl ConnectionTrait,
-    title: &str,
-    release_date: Option<NaiveDate>,
-) -> Result<release::Model, DbErr> {
-    release_row(title.to_owned(), release_date).insert(db).await
+    .insert(db)
+    .await
 }
 
 pub async fn insert_disc(

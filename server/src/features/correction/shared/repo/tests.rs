@@ -3,6 +3,7 @@ use domain::correction::{ApplyOutcome, SubmittedChanges};
 use entity::enums::{DatePrecision, ReleaseType};
 use entity::{credit_role, label};
 use googletest::assert_that;
+use infra_db::search_key;
 use json_matcher::matches_json;
 use release_repo::mutation::{
     self, CatalogNumberInput, CreditInput, DiscInput, NewRelease, TrackInput,
@@ -33,6 +34,7 @@ fn release() -> NewRelease {
         }],
         release_events: Vec::new(),
         localized_titles: Vec::new(),
+        search_terms: None,
         links: Vec::new().into(),
         tracks: Vec::new(),
     }
@@ -147,9 +149,11 @@ async fn changing_only_a_catalog_number_label_appears_in_the_release_diff()
 -> anyhow::Result<()> {
     let conn = test_connection().await?;
     let tx = conn.begin().await?;
+    let name = "Snapshot test label";
     let label = label::Entity::insert(label::ActiveModel {
         id: NotSet,
-        name: Set("Snapshot test label".to_owned()),
+        name: Set(name.to_owned()),
+        search_key: Set(search_key(name)?),
         founded_date: Set(None),
         founded_date_precision: Set(DatePrecision::Day),
         dissolved_date: Set(None),

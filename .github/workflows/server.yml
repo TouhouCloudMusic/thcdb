@@ -13,6 +13,7 @@ on:
       - "server/Cargo.toml"
       - "server/Cargo.lock"
       - "server/build.rs"
+      - "server/install-opencc.sh"
       - "server/rust-toolchain.toml"
   workflow_dispatch:
 
@@ -36,7 +37,7 @@ env:
 jobs:
   rust:
     name: Rust
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: server
@@ -45,8 +46,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install mold
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y mold
+      - &install_native_dependencies
+        name: Install mold and OpenCC
+        working-directory: ${{ runner.temp }}
+        run: |
+          version=1.4.2
+          curl -fsSL --retry 3 -o opencc.zip "https://github.com/BYVoid/OpenCC/releases/download/ver.$version/opencc-$version-1-deb-amd64.zip"
+          echo '5ec8bc9cd4aed58586af969a66e623b6fe22c24ac66af46aa6c81e8b75fea9e1  opencc.zip' | sha256sum -c -
+          unzip -q opencc.zip 'libopencc-data_*' 'libopencc-dev_*' 'libopencc1.4_*' -d opencc
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mold pkg-config ./opencc/*.deb
 
       - uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
 
@@ -68,7 +77,7 @@ jobs:
 
   test:
     name: Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: server
@@ -107,8 +116,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install mold
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y mold
+      - *install_native_dependencies
 
       - uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
 

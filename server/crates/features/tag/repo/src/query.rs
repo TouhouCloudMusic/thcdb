@@ -1,18 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
 use entity::sea_orm_active_enums::TagType;
-use entity::tag::Column::Name;
 use entity::{tag, tag_alternative_name, tag_relation};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
+use infra_db::name_search::{NameSearch, NameSearchMode};
 use infra_db::{DatabaseConnection, DatabaseTransaction};
 use itertools::Itertools;
-use sea_orm::{
-    ColumnTrait, EntityTrait, LoaderTrait, QueryFilter, QueryOrder, Select,
-};
-use sea_query::extension::postgres::PgBinOper::{
-    Similarity, SimilarityDistance,
-};
-use sea_query::{ExprTrait, Func};
+use sea_orm::{ColumnTrait, EntityTrait, LoaderTrait, QueryFilter, Select};
+use sea_query::SimpleExpr;
 
 use crate::model::{Tag, TagRef, TagRelation};
 
@@ -152,22 +147,26 @@ pub async fn find_by_id(
     Ok(tags.pop())
 }
 
+pub fn select_by_name(
+    search: &NameSearch,
+) -> (Select<tag::Entity>, SimpleExpr) {
+    search.ranked_select(
+        (tag::Column::Id, tag::Column::Name, tag::Column::SearchKey),
+        (
+            tag_alternative_name::Column::TagId,
+            tag_alternative_name::Column::Name,
+            tag_alternative_name::Column::SearchKey,
+        ),
+    )
+}
+
 #[infra_db::observe("tag.find_by_keyword")]
 pub async fn find_by_keyword(
     db: &DatabaseConnection,
     keyword: &str,
 ) -> Result<Vec<Tag>, DatabaseError> {
-    let search_term = Func::lower(keyword);
-
-    let select = tag::Entity::find()
-        .filter(
-            Func::lower(Name.into_expr())
-                .binary(Similarity, search_term.clone()),
-        )
-        .order_by_asc(
-            Func::lower(Name.into_expr())
-                .binary(SimilarityDistance, search_term),
-        );
+    let search = NameSearch::new(keyword, NameSearchMode::Trigram)?;
+    let (select, _) = select_by_name(&search);
 
     Ok(db
         .with_read_transaction(async |tx| find_many_impl(select, tx).await)

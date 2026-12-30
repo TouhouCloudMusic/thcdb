@@ -36,6 +36,7 @@ fn song(
                 })
                 .collect(),
         )
+        .search_terms(Default::default())
         .links(links.iter().map(|&link| link.to_owned()).collect())
         .relations(vec![])
         .build()

@@ -13,6 +13,7 @@ use entity::enums::{CorrectionStatus, NotificationEventType};
 use entity::{
     correction, correction_submission, event_link, notification_event,
 };
+use infra_db::search_key;
 use infra_testing::MockUser;
 use notification_core::CorrectionModerationAction;
 use notification_service::{
@@ -62,7 +63,7 @@ impl PendingEventCorrection {
             "event",
             json!({
                 "name": "Original event",
-                "alternative_names": ["Retained alias", "Original alias", "Retained alias"],
+                "alternative_names": ["Retained alias", "青龍圖鑑", "Retained alias"],
                 "links": ["HTTP://EXAMPLE.COM:80/original"],
             }),
         )
@@ -75,7 +76,7 @@ impl PendingEventCorrection {
             None,
             json!({
                 "name": "Proposed event",
-                "alternative_names": ["Retained alias", "New alias"],
+                "alternative_names": ["Retained alias", "白髮夜話"],
                 "links": ["HTTPS://EXAMPLE.COM:443/proposed?b=2&a=1#Line"],
             }),
         )
@@ -204,11 +205,11 @@ async fn reordering_event_aliases_records_a_new_submission() -> Result<()> {
             .await?;
     assert_eq!(
         first.baseline_snapshot["alternative_names"],
-        json!(["Retained alias", "Original alias", "Retained alias"])
+        json!(["Retained alias", "青龍圖鑑", "Retained alias"])
     );
     let mut data = first.baseline_snapshot;
     data["alternative_names"] =
-        json!(["Retained alias", "Retained alias", "Original alias"]);
+        json!(["Retained alias", "Retained alias", "青龍圖鑑"]);
     test_support::submit_edit(
         &pending.app,
         &pending.author,
@@ -248,9 +249,11 @@ async fn rebasing_the_same_proposal_records_the_new_baseline() -> Result<()> {
     let first =
         correction_core::latest_submission(conn, pending.target.correction_id)
             .await?;
+    let name = "Updated event";
     entity::event::Entity::update(entity::event::ActiveModel {
         id: Set(pending.event_id),
-        name: Set("Updated event".to_owned()),
+        name: Set(name.to_owned()),
+        search_key: Set(search_key(name)?),
         ..Default::default()
     })
     .exec(conn)
@@ -395,9 +398,11 @@ async fn moderators_can_close_an_outdated_correction_but_cannot_approve_it()
     let pending = PendingEventCorrection::new().await?;
     let conn = &pending.state.sea_orm_repo.conn;
     let approver = test_support::moderator(conn, "event_approver").await?;
+    let name = "Updated event";
     entity::event::Entity::update(entity::event::ActiveModel {
         id: Set(pending.event_id),
-        name: Set("Updated event".to_owned()),
+        name: Set(name.to_owned()),
+        search_key: Set(search_key(name)?),
         ..Default::default()
     })
     .exec(conn)
@@ -494,10 +499,16 @@ async fn approval_applies_the_event_submission_and_notifies_the_author()
     let pending = PendingEventCorrection::new().await?;
     let conn = &pending.state.sea_orm_repo.conn;
     let approver = test_support::moderator(conn, "event_approver").await?;
-    let before = event_repo::find_by_id(conn, pending.event_id)
-        .await?
-        .context("the pending event should exist")?;
+    let search = async |keyword: &str| -> Result<Option<event_repo::Event>> {
+        Ok(event_repo::find_by_keyword(conn, keyword)
+            .await?
+            .into_iter()
+            .find(|event| event.id == pending.event_id))
+    };
+    let before = search("青龙图鉴").await?.context("original event alias")?;
     let retained_id = before.alternative_names[0].id;
+    assert!(search("白发夜话").await?.is_none());
+
     let editor = test_support::open_editor(
         &pending.app,
         &pending.author,
@@ -523,14 +534,13 @@ async fn approval_applies_the_event_submission_and_notifies_the_author()
     )
     .await?;
 
-    let event = event_repo::find_by_id(conn, pending.event_id)
-        .await?
-        .context("the approved event should exist")?;
+    assert!(search("青龙图鉴").await?.is_none());
+    let event = search("白发夜话").await?.context("approved event alias")?;
     assert_eq!(event.name, "Proposed event");
     assert_eq!(event.alternative_names.len(), 2);
     assert_eq!(event.alternative_names[0].name, "Retained alias");
     assert_eq!(event.alternative_names[0].id, retained_id);
-    assert_eq!(event.alternative_names[1].name, "New alias");
+    assert_eq!(event.alternative_names[1].name, "白髮夜話");
     assert_eq!(
         serde_json::to_value(event.links)?,
         editor["initial"]["links"]

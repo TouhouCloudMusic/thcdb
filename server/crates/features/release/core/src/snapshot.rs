@@ -1,5 +1,6 @@
 use catalog_model::value::{ArtistCredit, LocalizedTitle};
 use domain::date::{DateRange, DateWithPrecision};
+use domain::text::SearchTerms;
 use domain::validation::ValidationError;
 use entity::sea_orm_active_enums::ReleaseType;
 use serde::{Deserialize, Serialize};
@@ -44,6 +45,9 @@ pub struct Snapshot {
     #[schema(value_type = Vec<LocalizedTitle>)]
     #[getter(borrow)]
     pub(crate) localized_titles: SortedSet<LocalizedTitle>,
+    #[schema(value_type = Vec<String>)]
+    #[getter(borrow)]
+    pub(crate) search_terms: SearchTerms,
     #[getter(deref)]
     pub(crate) links: Vec<String>,
     #[getter(deref)]

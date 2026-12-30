@@ -6,7 +6,7 @@ use entity::{
     artist, credit_role, release, release_artist, release_credit, song,
     song_credit,
 };
-use infra_db::{DatabaseConnection, SeaOrmRepository};
+use infra_db::{DatabaseConnection, SeaOrmRepository, search_key};
 use infra_testing::release::{
     insert_disc, insert_release, insert_release_with_tracks, insert_tracks,
 };
@@ -31,6 +31,7 @@ async fn insert_song(
     Ok(song::Entity::insert(song::ActiveModel {
         id: NotSet,
         title: Set(title.to_owned()),
+        search_key: Set(search_key(title)?),
     })
     .exec_with_returning(db)
     .await?)
@@ -42,6 +43,7 @@ async fn insert_artist(
 ) -> anyhow::Result<artist::Model> {
     Ok(artist::Entity::insert(artist::ActiveModel {
         name: Set(name.to_owned()),
+        search_key: Set(search_key(name)?),
         artist_type: Set(ArtistType::Solo),
         ..Default::default()
     })

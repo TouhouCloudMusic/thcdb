@@ -25,6 +25,7 @@ fn release(count: i32) -> Snapshot {
         )
         .release_events(vec![])
         .localized_titles(vec![].into())
+        .search_terms(Default::default())
         .links(vec![])
         .tracks(
             (21..21 + count)

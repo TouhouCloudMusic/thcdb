@@ -27,6 +27,7 @@ const styles = stylex.create({
 const FULL_SONG: Song = {
 	id: 42,
 	title: "Island Girl",
+	search_terms: [],
 	artists: [
 		{ id: 18, name: "Rolling Contact" },
 		{ id: 41, name: "天音" },

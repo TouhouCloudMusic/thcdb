@@ -50,6 +50,7 @@ members = [
     "crates/infra/observability",
     "crates/infra/email",
     "crates/infra/error",
+    "crates/infra/search-key",
     "crates/infra/testing",
     "crates/infra/storage",
     "crates/infra/worker",
@@ -99,6 +100,7 @@ infra_observability          = { package = "thcdb-infra-observability", path = "
 infra_db                     = { package = "thcdb-infra-db", path = "crates/infra/db" }
 infra_email                  = { package = "thcdb-infra-email", path = "crates/infra/email" }
 infra_error                  = { package = "thcdb-infra-error", path = "crates/infra/error" }
+search_key                   = { package = "thcdb-infra-search-key", path = "crates/infra/search-key" }
 infra_testing                = { package = "thcdb-infra-testing", path = "crates/infra/testing" }
 infra_storage                = { package = "thcdb-infra-storage", path = "crates/infra/storage" }
 infra_worker                 = { package = "thcdb-infra-worker", path = "crates/infra/worker" }
@@ -408,6 +410,7 @@ snafu.workspace = true
 sorted-vec.workspace = true
 strum.workspace = true
 mimalloc = { version = "0.1.50", optional = true }
+three_way.workspace = true
 tokio.workspace = true
 tower = { version = "0.5.2", features = [
     "limit",

@@ -53,6 +53,7 @@ export const createMockSong = (id: number, override?: Partial<Song>): Song => {
 		id,
 		title,
 		localized_titles: localizedTitles,
+		search_terms: [],
 		artists: createMockArtists(id),
 		releases: [],
 		credits: [],

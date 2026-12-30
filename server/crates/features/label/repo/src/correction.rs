@@ -4,20 +4,22 @@ use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
 use domain::date::{DatePrecision, DateRange, DateWithPrecision};
-use entity::{label, label_founder, label_link, label_localized_name};
-use infra_db::DatabaseTransaction;
-use infra_db::error::{DatabaseError, DatabaseResultExt};
+use domain::text::SearchTerms;
+use entity::{label, label_alternative_name, label_founder, label_link};
+use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
+use infra_db::{DatabaseTransaction, search_key};
 use infra_error::BoxedError;
 pub use label_core::Snapshot;
 use sea_orm::ActiveValue::{Set, Unchanged};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Statement,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
 };
 use sea_query::LockType;
-use sorted_vec::Changes;
 
-use crate::mutation::{apply_founders, apply_links};
+use crate::mutation::{
+    SEARCH_TERMS, apply_founders, apply_links, apply_localized_names,
+};
 
 #[infra_db::observe("label.correction.snapshot")]
 pub async fn load(
@@ -34,8 +36,10 @@ pub async fn load(
         .all(db)
         .await?;
 
-    let localized_names = label_localized_name::Entity::find()
-        .filter(label_localized_name::Column::LabelId.eq(id))
+    let alternative_names = label_alternative_name::Entity::find()
+        .filter(label_alternative_name::Column::LabelId.eq(id))
+        .order_by_asc(label_alternative_name::Column::Position)
+        .order_by_asc(label_alternative_name::Column::Id)
         .all(db)
         .await?;
 
@@ -47,16 +51,19 @@ pub async fn load(
 
     let founders = founders.into_iter().map(|row| row.artist_id).collect();
 
-    let localized_names = localized_names
-        .into_iter()
-        .map(|row| {
+    let mut localized_names = Vec::new();
+    let mut search_terms = Vec::new();
+    for row in alternative_names {
+        if let Some(language_id) = row.language_id {
             warn_invalid_ident("label", id, "localized_names", &row.name);
-            LocalizedName {
-                language_id: row.language_id,
+            localized_names.push(LocalizedName {
+                language_id,
                 name: row.name,
-            }
-        })
-        .collect();
+            });
+        } else {
+            search_terms.push(row.name);
+        }
+    }
 
     warn_invalid_ident("label", id, "name", &label.name);
     let links = links
@@ -84,7 +91,11 @@ pub async fn load(
             .name(label.name)
             .dates(dates)
             .founders(founders)
-            .localized_names(localized_names)
+            .localized_names(localized_names.into())
+            .search_terms(
+                SearchTerms::try_from(search_terms)
+                    .map_err(DatabaseFailure::internal)?,
+            )
             .links(links)
             .build(),
     ))
@@ -112,38 +123,6 @@ async fn lock(
     Ok(locked.is_some())
 }
 
-async fn apply_localized_names(
-    tx: &DatabaseTransaction,
-    id: i32,
-    Changes { removed, added }: Changes<'_, LocalizedName>,
-) -> Result<(), DbErr> {
-    if removed.is_empty() && added.is_empty() {
-        return Ok(());
-    }
-
-    let (removed_languages, removed_names): (Vec<_>, Vec<_>) = removed
-        .into_iter()
-        .map(|row| (row.language_id, row.name.clone()))
-        .unzip();
-    let (languages, names): (Vec<_>, Vec<_>) = added
-        .into_iter()
-        .map(|row| (row.language_id, row.name.clone()))
-        .unzip();
-    tx.execute(Statement::from_sql_and_values(
-        tx.get_database_backend(),
-        "WITH removed AS (
-            DELETE FROM label_localized_name AS n
-            USING unnest($2::int[], $3::text[]) AS old(language_id, name)
-            WHERE n.label_id = $1 AND n.language_id = old.language_id AND n.name = old.name
-        )
-        INSERT INTO label_localized_name (label_id, language_id, name)
-        SELECT $1, language_id, name FROM unnest($4::int[], $5::text[]) AS added(language_id, name)",
-        [id.into(), removed_languages.into(), removed_names.into(), languages.into(), names.into()],
-    ))
-    .await?;
-    Ok(())
-}
-
 #[infra_db::observe("label.correction.write")]
 async fn write_changes(
     tx: &DatabaseTransaction,
@@ -157,6 +136,7 @@ async fn write_changes(
     };
     if baseline.name() != proposed.name() {
         label.name = Set(proposed.name().to_owned());
+        label.search_key = Set(search_key(proposed.name())?);
     }
     if baseline.dates() != proposed.dates() {
         let DateRange { start, end } = proposed.dates();
@@ -181,6 +161,9 @@ async fn write_changes(
             .collect(),
     )
     .await?;
+    SEARCH_TERMS
+        .apply(tx, id, baseline.search_terms(), proposed.search_terms())
+        .await?;
     apply_links(tx, id, baseline.links(), proposed.links()).await?;
     Ok(())
 }

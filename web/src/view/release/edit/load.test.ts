@@ -26,6 +26,7 @@ describe("release form initialization", () => {
 				{ disc_index: 0, song_id: secondSong.id, artists: [] },
 			],
 			localized_titles: [],
+			search_terms: [],
 			artists: [],
 			release_events: [],
 			catalog_numbers: [],

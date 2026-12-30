@@ -45,6 +45,7 @@ async fn release_pagination_keeps_its_boundary_after_the_anchor_is_edited()
 
     let mut anchor = anchor.into_active_model();
     anchor.title = Set("Z".to_owned());
+    anchor.search_key = Set(search_key("Z")?);
     anchor.release_date = Set(Some("2027-01-01".parse()?));
     anchor.update(&conn).await?;
     let newer = insert_release(&conn, "A", Some("2026-01-01".parse()?)).await?;

@@ -31,7 +31,7 @@ fn song_baseline_relations_must_include_the_target_exactly_once() -> Result<()>
 {
     let mut basis = json!({
         "title": "Song", "artists": [], "credits": [], "languages": [],
-        "localized_titles": [], "links": [],
+        "localized_titles": [], "search_terms": [], "links": [],
         "relations": [
             {"source_id": 2, "derived_id": 1, "relation_type": "Cover", "description": ""},
             {"source_id": 1, "derived_id": 3, "relation_type": "Remix", "description": ""}

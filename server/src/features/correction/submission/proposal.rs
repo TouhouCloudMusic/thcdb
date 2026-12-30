@@ -1,21 +1,26 @@
 use artist_core::ArtistDraft;
 use artist_repo::mutation as artist;
 use catalog_model::input::Edit;
+use catalog_model::merge::merge_search_terms;
 use correction_core::catalog::Snapshot;
 use credit_role_repo::mutation as credit_role;
+use domain::text::SearchTerms;
+use domain::validation::ValidationError;
+use entity::correction_submission;
 use event_repo::correction as event;
 use infra_db::DatabaseTransaction;
 use infra_db::error::MutationError;
 use label_repo::mutation as label;
 use release_repo::mutation as release;
 use sea_orm::ConnectionTrait;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use song_core::SongDraft;
 use song_lyrics_repo::correction as song_lyrics;
 use song_repo::mutation as song;
 use tag_repo::mutation as tag;
+use three_way::ThreeWay;
 
 use super::{Input, SubmissionError};
 use crate::shared::error::InternalError;
@@ -69,6 +74,44 @@ pub(super) struct Draft {
 }
 
 impl Input {
+    pub(super) fn inherit_search_terms(
+        &mut self,
+        basis: &Value,
+        prior: Option<&correction_submission::Model>,
+    ) -> Result<(), SubmissionError> {
+        let terms = match self {
+            Self::Label(input) => &mut input.search_terms,
+            Self::Release(input) => &mut input.search_terms,
+            Self::Song(input) => &mut input.search_terms,
+            _ => return Ok(()),
+        };
+        if terms.is_some() {
+            return Ok(());
+        }
+
+        let read = |snapshot: &Value| {
+            SearchTerms::deserialize(&snapshot["search_terms"])
+        };
+        let baseline =
+            read(basis).map_err(|_| SubmissionError::invalid_baseline())?;
+        let inherited = if let Some(prior) = prior {
+            let base =
+                read(&prior.baseline_snapshot).map_err(InternalError::new)?;
+            let proposed =
+                read(&prior.proposed_snapshot).map_err(InternalError::new)?;
+            merge_search_terms(ThreeWay::new(&base, &proposed, &baseline))
+                .ok_or_else(|| {
+                    ValidationError::new(
+                        "Provide search_terms to resolve conflicting changes",
+                    )
+                })?
+        } else {
+            baseline
+        };
+        *terms = Some(inherited);
+        Ok(())
+    }
+
     pub(super) async fn draft(
         self,
         db: &impl ConnectionTrait,

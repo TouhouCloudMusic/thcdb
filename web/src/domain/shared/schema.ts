@@ -20,6 +20,8 @@ export const NonBlankString = v.pipe(
 	v.regex(/\P{White_Space}/u, "Must contain a non-whitespace character"),
 )
 
+export const SearchTerms = v.optional(v.array(NonBlankString))
+
 export const EntityIdent = v.pipe(
 	NonBlankString,
 	v.minLength(ENTITY_IDENT_MIN_LEN),

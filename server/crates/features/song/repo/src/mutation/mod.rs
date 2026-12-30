@@ -3,15 +3,15 @@ use std::collections::HashMap;
 use catalog_model::input::{ArtistCredit, NewLocalizedName};
 use domain::validation::ValidationError;
 use entity::{
-    artist, credit_role, language, song, song_artist, song_credit,
-    song_language, song_link, song_localized_title, song_relation,
+    artist, credit_role, language, song, song_alternative_title, song_artist,
+    song_credit, song_language, song_link, song_relation,
 };
 use futures_util::try_join;
-use infra_db::DatabaseTransaction;
 use infra_db::error::{
     DatabaseError, DatabaseFailure, DatabaseResultExt, MutationError,
 };
 use infra_db::query::{lock_rows, references_exist};
+use infra_db::{AliasTable, DatabaseTransaction, search_key};
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait,
@@ -21,6 +21,14 @@ use song_core::{
     NewSong, NewSongCredit, RelationAddition, SongRelationDirection,
 };
 
+pub(crate) const SEARCH_TERMS: AliasTable<song_alternative_title::Column> =
+    AliasTable {
+        owner: song_alternative_title::Column::SongId,
+        position: song_alternative_title::Column::Position,
+        text: song_alternative_title::Column::Title,
+        search_key: song_alternative_title::Column::SearchKey,
+    };
+
 #[infra_db::observe("song.insert_with_relations")]
 async fn create_song_and_relations(
     data: &NewSong,
@@ -29,6 +37,7 @@ async fn create_song_and_relations(
     let song_model = song::ActiveModel {
         id: NotSet,
         title: data.title().to_owned().into_active_value(),
+        search_key: Set(search_key(data.title())?),
     };
 
     let song = song_model.insert(tx).await?;
@@ -37,7 +46,8 @@ async fn create_song_and_relations(
         create_artists(song.id, data.artists(), tx),
         create_credits(song.id, data.credits(), tx),
         create_languages(song.id, data.languages(), tx),
-        create_localized_titles(song.id, data.localized_titles(), tx),
+        insert_localized_titles(song.id, data.localized_titles(), tx),
+        SEARCH_TERMS.apply(tx, song.id, &[], data.search_terms()),
         create_links(song.id, data.links(), tx),
         create_relations(song.id, data, tx),
     )?;
@@ -125,21 +135,26 @@ async fn create_languages(
     Ok(())
 }
 
-async fn create_localized_titles(
+async fn insert_localized_titles(
     song_id: i32,
-    localized_titles: &[NewLocalizedName],
+    localizations: &[NewLocalizedName],
     tx: &DatabaseTransaction,
 ) -> Result<(), DatabaseFailure> {
-    let models = localized_titles.iter().map(|localized_title| {
-        song_localized_title::ActiveModel {
-            id: NotSet,
-            song_id: song_id.into_active_value(),
-            language_id: localized_title.language_id.into_active_value(),
-            title: localized_title.name.to_string().into_active_value(),
-        }
-    });
+    let rows = localizations
+        .iter()
+        .map(|row| {
+            Ok(song_alternative_title::ActiveModel {
+                id: NotSet,
+                song_id: Set(song_id),
+                language_id: Set(Some(row.language_id)),
+                title: Set(row.name.to_string()),
+                position: Set(None),
+                search_key: Set(search_key(&row.name)?),
+            })
+        })
+        .collect::<Result<Vec<_>, DatabaseFailure>>()?;
 
-    song_localized_title::Entity::insert_many(models)
+    song_alternative_title::Entity::insert_many(rows)
         .on_empty_do_nothing()
         .exec_without_returning(tx)
         .await?;

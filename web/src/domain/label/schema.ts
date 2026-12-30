@@ -7,6 +7,7 @@ import {
 	HttpUrl,
 	NewCorrection,
 	NewLocalizedName,
+	SearchTerms,
 } from "~/domain/shared/schema"
 
 export const NewLabel = v.object({
@@ -14,6 +15,7 @@ export const NewLabel = v.object({
 	localized_names: v.nullish(v.array(NewLocalizedName)),
 	dates: DateRange.Schema,
 	founders: v.nullish(v.array(EntityId)),
+	search_terms: SearchTerms,
 	links: v.nullish(v.array(HttpUrl)),
 })
 export type NewLabel = v.InferInput<typeof NewLabel>

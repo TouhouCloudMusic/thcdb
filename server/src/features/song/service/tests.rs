@@ -87,6 +87,7 @@ async fn approving_a_song_edit_applies_the_submitted_artists_languages_titles_an
         "title": "Song",
         "artists": [{"artist_id": first}, {"artist_id": second, "credit_name": "Old name"}],
         "languages": [1],
+        "search_terms": ["Previous spelling"],
         "localized_titles": [
             {"language_id": 1, "name": "Kept title"},
             {"language_id": 1, "name": "Old title"}
@@ -100,6 +101,7 @@ async fn approving_a_song_edit_applies_the_submitted_artists_languages_titles_an
             {"artist_id": third, "credit_name": "New name", "join_phrase": null}
         ],
         "languages": [2],
+        "search_terms": ["Other spelling"],
         "localized_titles": [
             {"language_id": 1, "name": "Kept title"},
             {"language_id": 2, "name": "New title"}

@@ -10,11 +10,20 @@ ENV RUSTUP_PERMIT_COPY_RENAME=1
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     clang \
+    cmake \
+    curl \
+    g++ \
     git \
     libgit2-dev \
     libssl-dev \
+    make \
     pkg-config \
+    python3 \
+    xz-utils \
   && rm -rf /var/lib/apt/lists/*
+
+RUN --mount=type=bind,source=install-opencc.sh,target=/tmp/install-opencc.sh \
+  bash /tmp/install-opencc.sh && ldconfig
 
 RUN cargo install --locked cargo-chef
 

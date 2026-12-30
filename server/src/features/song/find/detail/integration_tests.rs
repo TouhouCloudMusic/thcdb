@@ -13,9 +13,7 @@ use infra_testing::release::{
     insert_disc, insert_release, insert_release_with_tracks, insert_tracks,
 };
 use sea_orm::ActiveValue::{NotSet, Set};
-use sea_orm::{
-    ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder,
-};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::json;
 use song_core::SongRelationDirection;
 
@@ -402,6 +400,7 @@ async fn reading_a_pending_correction_returns_the_latest_song_submission()
     let artist = MockArtist::named("formal artist").insert(conn).await?;
     let song_id = test_support::create(&app, &author, "song", json!({
         "title": "formal song title",
+        "search_terms": ["Published spelling"],
         "artists": [{"artist_id": artist.id}],
         "credits": [{"artist_id": artist.id}],
         "languages": [1],
@@ -423,6 +422,7 @@ async fn reading_a_pending_correction_returns_the_latest_song_submission()
         None,
         json!({
             "title": "cleared song",
+            "search_terms": ["Proposed spelling"],
             "artists": [], "credits": [], "languages": [],
             "localized_titles": [], "links": [], "relations": [],
         }),
@@ -448,6 +448,7 @@ async fn reading_a_pending_correction_returns_the_latest_song_submission()
         Some(correction_id),
         json!({
             "title": "latest pending title",
+            "search_terms": null,
             "relations": [{
                 "related_song_id": related.id,
                 "direction": "Derived",
@@ -462,6 +463,7 @@ async fn reading_a_pending_correction_returns_the_latest_song_submission()
         .map_err(anyhow::Error::from_boxed)?
         .context("revised pending song exists")?;
     assert_eq!(loaded.title, "latest pending title");
+    assert_eq!(loaded.search_terms, ["Proposed spelling"]);
     assert_eq!(loaded.relations.len(), 1);
     let relation = &loaded.relations[0];
     assert_eq!(relation.song.id, related.id);
@@ -476,6 +478,7 @@ async fn reading_a_pending_correction_returns_the_latest_song_submission()
         .song;
     assert_eq!(formal.title, "formal song title");
     assert_eq!(formal.relations[0].description, "formal relation");
+    assert_eq!(formal.search_terms, ["Published spelling"]);
 
     Ok(())
 }
@@ -495,12 +498,14 @@ async fn only_a_pending_correction_for_the_requested_song_returns_a_snapshot()
     let song = song_entity::Entity::insert(song_entity::ActiveModel {
         id: Set(shared_id),
         title: Set("correction target".to_owned()),
+        search_key: Set(infra_db::search_key("correction target")?),
     })
     .exec_with_returning(conn)
     .await?;
     artist::Entity::insert(artist::ActiveModel {
         id: Set(shared_id),
-        ..MockArtist::named("artist with the same ID").into_active_model()
+        ..MockArtist::named("artist with the same ID")
+            .try_into_active_model()?
     })
     .exec(conn)
     .await?;

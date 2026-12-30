@@ -35,6 +35,36 @@ fn event_baselines_preserve_alternative_name_order_and_blank_values()
 }
 
 #[test]
+fn search_terms_are_normalized_on_input_but_must_round_trip_in_baselines()
+-> Result<()> {
+    let input: label_repo::mutation::NewLabel = decode(json!({
+        "name": "Label", "search_terms": [" Beta ", "Alpha", "Beta", "beta"]
+    }))?;
+    let mut basis = encode(label_core::Snapshot::try_from(input)?)?;
+    assert_eq!(basis["search_terms"], json!(["Beta", "Alpha", "beta"]));
+    validate_baseline_round_trip::<label_core::Snapshot>(&basis)?;
+
+    for terms in [json!([" Beta "]), json!(["Beta", "Beta"])] {
+        basis["search_terms"] = terms;
+        assert!(matches!(
+            validate_baseline_round_trip::<label_core::Snapshot>(&basis),
+            Err(SubmissionError::Validation(_))
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn blank_or_nul_containing_search_terms_invalidate_the_input() {
+    for term in ["  ", "A\0B"] {
+        let input = decode::<label_repo::mutation::NewLabel>(json!({
+            "name": "Label", "search_terms": ["Beta", term]
+        }));
+        assert!(matches!(input, Err(error) if error.is_data()));
+    }
+}
+
+#[test]
 fn only_new_label_input_normalizes_links() -> Result<()> {
     let mut basis = {
         let input: label_repo::mutation::NewLabel = decode(json!({
@@ -53,7 +83,7 @@ fn only_new_label_input_normalizes_links() -> Result<()> {
 fn label_baselines_require_null_for_an_empty_date_range() -> Result<()> {
     let canonical = json!({
         "name": "Label", "dates": null, "founders": [],
-        "localized_names": [], "links": []
+        "localized_names": [], "search_terms": [], "links": []
     });
     validate_baseline_round_trip::<label_core::Snapshot>(&canonical)?;
 
@@ -76,6 +106,7 @@ fn resubmitting_a_song_preserves_localized_titles_and_relation_directions()
             {"artist_id": 4, "credit_name": null, "join_phrase": null}
         ], "credits": [], "languages": [5],
         "localized_titles": [{"language_id": 5, "title": "歌"}],
+        "search_terms": ["Song alias"],
         "links": [
             "https://example.com/?a=1&b=2#Part",
             "https://example.com/?b=2&a=1#Part",
@@ -109,6 +140,7 @@ fn resubmitting_a_release_keeps_catalog_numbers_events_and_track_credits()
         "artists": [{"artist_id": 4, "credit_name": null, "join_phrase": null}],
         "catalog_numbers": [{"catalog_number": "A01", "label_id": 5}],
         "release_events": [6, 3], "localized_titles": [{"language_id": 7, "title": "Title"}],
+        "search_terms": ["Release alias"],
         "links": ["https://example.com:8443/", "https://a.example.com/"],
         "discs": [{"id": 4, "name": null}],
         "tracks": [

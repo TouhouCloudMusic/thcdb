@@ -16,6 +16,7 @@ function prepareReleaseEdit(data: MergedRelease, references: EditReferences) {
 		release_type: data.release_type,
 		discs: data.discs ?? [],
 		links: data.links ?? [],
+		search_terms: data.search_terms ?? undefined,
 		release_date: DateWithPrecision.toInput(data.release_date),
 		recording_period: DateRange.toInput(data.recording_period),
 		localized_titles: (data.localized_titles ?? []).map(

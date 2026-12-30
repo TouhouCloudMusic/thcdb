@@ -14,6 +14,8 @@ pub struct Model {
     pub id: i32,
     #[sea_orm(column_type = "Text")]
     pub name: String,
+    #[sea_orm(column_type = "Text")]
+    pub search_key: String,
     pub founded_date: Option<Date>,
     pub founded_date_precision: DatePrecision,
     pub dissolved_date: Option<Date>,
@@ -26,8 +28,8 @@ pub enum Relation {
     CommentTarget,
     #[sea_orm(has_many = "super::label_founder::Entity")]
     LabelFounder,
-    #[sea_orm(has_many = "super::label_localized_name::Entity")]
-    LabelLocalizedName,
+    #[sea_orm(has_many = "super::label_alternative_name::Entity")]
+    LabelAlternativeName,
     #[sea_orm(has_many = "super::label_link::Entity")]
     LabelLink,
     #[sea_orm(has_many = "super::release_catalog_number::Entity")]
@@ -46,9 +48,9 @@ impl Related<super::label_founder::Entity> for Entity {
     }
 }
 
-impl Related<super::label_localized_name::Entity> for Entity {
+impl Related<super::label_alternative_name::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::LabelLocalizedName.def()
+        Relation::LabelAlternativeName.def()
     }
 }
 

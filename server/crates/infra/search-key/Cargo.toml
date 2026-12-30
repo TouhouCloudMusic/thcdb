@@ -1,0 +1,18 @@
+[package]
+edition = "2024"
+name    = "thcdb-infra-search-key"
+publish = false
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[lib]
+name = "search_key"
+
+[build-dependencies]
+pkg-config = "0.3.33"
+
+[dependencies]
+infra_error.workspace = true
+unicode-normalization = "=0.1.25"

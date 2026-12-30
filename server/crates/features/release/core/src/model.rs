@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use catalog_model::input::{ArtistCredit, EntityIdent, Links};
 use catalog_model::value::LocalizedTitle;
 use domain::date::{DateRange, DateWithPrecision};
+use domain::text::SearchTerms;
 use domain::validation::ValidationError;
 use entity::sea_orm_active_enums::ReleaseType;
 use garde::Validate;
@@ -200,6 +201,9 @@ pub struct NewRelease {
     #[garde(skip)]
     pub localized_titles: Vec<NewLocalizedTitle>,
     #[garde(skip)]
+    #[schema(value_type = Option<Vec<String>>)]
+    pub search_terms: Option<SearchTerms>,
+    #[garde(skip)]
     pub links: Links,
     #[garde(custom(is_valid_track_list(&self.discs)))]
     pub tracks: Vec<TrackInput>,
@@ -225,6 +229,7 @@ impl NewRelease {
             .localized_titles(
                 self.localized_titles.into_iter().map(Into::into).collect(),
             )
+            .search_terms(self.search_terms.unwrap_or_default())
             .links(self.links.into())
             .tracks(self.tracks.into_iter().map(Into::into).collect())
             .build())

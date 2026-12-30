@@ -7,8 +7,8 @@ use domain::correction::{
 };
 use entity::artist;
 use entity::enums::ArtistType;
-use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseResultExt};
+use infra_db::{DatabaseTransaction, search_key};
 use infra_error::{BoxedError, ContextError, ResultExt};
 use list_diff::OrderedSetChanges;
 use sea_orm::ActiveValue::{Set, Unchanged};
@@ -20,7 +20,7 @@ use sea_query::LockType;
 use sorted_vec::Changes;
 
 use super::Snapshot;
-use crate::mutation::{ArtistActiveModelExt, relations};
+use crate::mutation::{ArtistActiveModelExt, TEXT_ALIASES, relations};
 use crate::{aliases, memberships};
 
 #[derive(
@@ -121,16 +121,10 @@ impl LockedChanges<'_> {
         };
         if baseline.name() != proposed.name() {
             changes.name = Set(proposed.name().to_owned());
+            changes.search_key = Set(search_key(proposed.name())?);
         }
         if baseline.artist_type() != proposed.artist_type() {
             changes.artist_type = Set(proposed.artist_type());
-        }
-        if baseline.text_alias() != proposed.text_alias() {
-            changes.text_alias = Set(if proposed.text_alias().is_empty() {
-                None
-            } else {
-                Some(proposed.text_alias().to_vec())
-            });
         }
         if baseline.dates() != proposed.dates() {
             changes.set_dates(proposed.dates());
@@ -149,6 +143,9 @@ impl LockedChanges<'_> {
             aliases::apply(tx, id, aliases).await?;
         }
 
+        TEXT_ALIASES
+            .apply(tx, id, baseline.text_alias(), proposed.text_alias())
+            .await?;
         relations::apply_link_changes(
             tx,
             id,

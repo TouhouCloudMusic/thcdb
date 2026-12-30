@@ -8,7 +8,7 @@ mod query;
 pub use associations::{load_artists, load_cover_art_urls};
 pub use detail::{
     CatalogNumber, FindReleaseFilter, Release, ReleaseArtist, ReleaseCredit,
-    ReleaseDisc, ReleaseTrack, SongRef, find_many, find_one,
+    ReleaseDisc, ReleaseTrack, SongRef, find_many, find_one, select_by_name,
 };
 use entity::release;
 use infra_db::error::DatabaseError;

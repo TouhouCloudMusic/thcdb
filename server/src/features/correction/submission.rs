@@ -132,7 +132,10 @@ impl<T: Into<Input>> Submission<T> {
         let pending =
             lock_pending_for_edit(tx, user, target, entity_type, entity_id)
                 .await?;
-        let data = data.into();
+        let mut data = data.into();
+        let prior = pending.as_ref().map(PendingCorrection::latest_submission);
+        data.inherit_search_terms(&baseline_snapshot, prior)?;
+
         if let Some(submission) = target {
             let current = Snapshot::load(tx, entity_type, entity_id)
                 .await?

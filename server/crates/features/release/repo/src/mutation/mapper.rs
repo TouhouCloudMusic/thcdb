@@ -1,7 +1,9 @@
 use domain::date::{DatePrecision, DateRange};
 use entity::{release, release_catalog_number, release_credit};
+use infra_db::search_key;
 use release_core::Snapshot;
 use sea_orm::ActiveValue::Set;
+use sea_orm::DbErr;
 
 use super::{CatalogNumberInput, CreditInput};
 
@@ -22,9 +24,12 @@ pub(crate) fn credit(row: release_credit::Model) -> CreditInput {
     }
 }
 
-pub(super) fn release(snapshot: &Snapshot) -> release::ActiveModel {
+pub(super) fn release(
+    snapshot: &Snapshot,
+) -> Result<release::ActiveModel, DbErr> {
     let mut model = release::ActiveModel {
         title: Set(snapshot.title().to_owned()),
+        search_key: Set(search_key(snapshot.title())?),
         release_type: Set(snapshot.release_type()),
         release_date: Set(snapshot.release_date().map(|dp| dp.value)),
         release_date_precision: Set(snapshot
@@ -33,7 +38,7 @@ pub(super) fn release(snapshot: &Snapshot) -> release::ActiveModel {
         ..Default::default()
     };
     set_recording_period(&mut model, snapshot.recording_period());
-    model
+    Ok(model)
 }
 
 pub(crate) fn set_recording_period(

@@ -6,7 +6,7 @@ use domain::credit_role::CreditRoleRef;
 use domain::date::DateWithPrecision;
 use domain::location::Location;
 use entity::sea_orm_active_enums::ArtistType;
-use entity::{artist, artist_link, artist_localized_name, language};
+use entity::{artist, artist_alternative_name, artist_link, language};
 use libfp::Empty;
 use serde::Serialize;
 use sorted_vec::SortedVec;
@@ -37,7 +37,7 @@ pub struct Artist {
     pub name: String,
     pub artist_type: ArtistType,
     /// Aliases without own page
-    pub text_aliases: Option<Vec<String>>,
+    pub text_aliases: Vec<String>,
     /// Birthday for individuals, founding date for groups
     pub start_date: Option<DateWithPrecision>,
     /// Death date for individuals, disbandment date for groups
@@ -58,20 +58,48 @@ pub struct Artist {
     pub memberships: Vec<Membership>,
 }
 
+pub(crate) fn split_alternative_names(
+    names: Vec<artist_alternative_name::Model>,
+) -> (Vec<String>, Vec<catalog_model::value::LocalizedName>) {
+    let mut aliases = Vec::new();
+    let mut localized = Vec::new();
+    for row in names {
+        if let Some(language_id) = row.language_id {
+            warn_invalid_ident(
+                "artist",
+                row.artist_id,
+                "localized_names",
+                &row.name,
+            );
+            localized.push(catalog_model::value::LocalizedName {
+                language_id,
+                name: row.name,
+            });
+        } else {
+            warn_invalid_ident(
+                "artist",
+                row.artist_id,
+                "text_alias",
+                &row.name,
+            );
+            aliases.push(row.name);
+        }
+    }
+    (aliases, localized)
+}
+
 impl Artist {
     pub(super) fn from_storage(
         artist: artist::Model,
         aliases: Vec<SimpleArtist>,
         links: Vec<artist_link::Model>,
-        names: Vec<artist_localized_name::Model>,
+        names: Vec<artist_alternative_name::Model>,
         languages: &HashMap<i32, language::Model>,
         memberships: Vec<Membership>,
         profile_image_url: Option<String>,
     ) -> Self {
         warn_invalid_ident("artist", artist.id, "name", &artist.name);
-        for alias in artist.text_alias.iter().flatten() {
-            warn_invalid_ident("artist", artist.id, "text_alias", alias);
-        }
+        let (text_aliases, localized_names) = split_alternative_names(names);
 
         let links = links
             .into_iter()
@@ -82,18 +110,11 @@ impl Artist {
             })
             .collect();
 
-        let localized_names = names
+        let localized_names = localized_names
             .into_iter()
             .map(|name| {
                 let language = languages.get(&name.language_id)
                     .expect("each language referenced by a localized artist name should be loaded");
-                warn_invalid_ident(
-                    "artist",
-                    artist.id,
-                    "localized_names",
-                    &name.name,
-                );
-
                 LocalizedName {
                     name: name.name,
                     language: language.clone().into(),
@@ -105,7 +126,7 @@ impl Artist {
             id: artist.id,
             name: artist.name,
             artist_type: artist.artist_type,
-            text_aliases: artist.text_alias,
+            text_aliases,
             start_date: artist
                 .start_date
                 .zip(artist.start_date_precision)

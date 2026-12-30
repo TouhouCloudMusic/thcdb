@@ -47,7 +47,10 @@
           '';
         {
           default = pkgs.mkShell {
-            buildInputs = with pkgs; [ openssl ];
+            buildInputs = with pkgs; [
+              opencc
+              openssl
+            ];
             TSRS_BINARY = "${tsrs}/libexec/tsrs/tsrs";
             packages = with pkgs; [
               actionlint

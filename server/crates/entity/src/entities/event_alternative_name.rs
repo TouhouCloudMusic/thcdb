@@ -18,6 +18,8 @@ pub struct Model {
     pub r#type: AlternativeNameType,
     pub language_id: Option<i32>,
     pub position: i32,
+    #[sea_orm(column_type = "Text")]
+    pub search_key: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

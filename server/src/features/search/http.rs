@@ -171,32 +171,21 @@ impl SearchResponse {
         limit: u32,
         cursor: i32,
     ) -> Result<Self, DatabaseError> {
-        let search_term = search_term.as_str();
+        let search = repo::name_search(search_term.as_str())?;
         repo.conn
             .with_read_transaction(async |tx| {
                 Ok(Self {
-                    artists: repo::search_artists(
-                        tx,
-                        search_term,
-                        limit,
-                        cursor,
-                    )
-                    .await?,
-                    releases: repo::search_releases(
-                        tx,
-                        search_term,
-                        limit,
-                        cursor,
-                    )
-                    .await?,
-                    songs: repo::search_songs(tx, search_term, limit, cursor)
+                    artists: repo::search_artists(tx, &search, limit, cursor)
                         .await?,
-                    events: repo::search_events(tx, search_term, limit, cursor)
+                    releases: repo::search_releases(tx, &search, limit, cursor)
                         .await?,
-                    labels: repo::search_labels(tx, search_term, limit, cursor)
+                    songs: repo::search_songs(tx, &search, limit, cursor)
                         .await?,
-                    tags: repo::search_tags(tx, search_term, limit, cursor)
+                    events: repo::search_events(tx, &search, limit, cursor)
                         .await?,
+                    labels: repo::search_labels(tx, &search, limit, cursor)
+                        .await?,
+                    tags: repo::search_tags(tx, &search, limit, cursor).await?,
                 })
             })
             .await
@@ -286,10 +275,11 @@ async fn search_artist(
 
     let start = std::time::Instant::now();
     let search_term = search_term.as_str();
+    let search = repo::name_search(search_term)?;
     let response = sea_repo
         .conn
         .with_read_transaction(async |tx| {
-            repo::search_artists(tx, search_term, limit, cursor).await
+            repo::search_artists(tx, &search, limit, cursor).await
         })
         .await?;
 
@@ -327,10 +317,11 @@ async fn search_release(
 
     let start = std::time::Instant::now();
     let search_term = search_term.as_str();
+    let search = repo::name_search(search_term)?;
     let response = sea_repo
         .conn
         .with_read_transaction(async |tx| {
-            repo::search_releases(tx, search_term, limit, cursor).await
+            repo::search_releases(tx, &search, limit, cursor).await
         })
         .await?;
 
@@ -368,10 +359,11 @@ async fn search_song(
 
     let start = std::time::Instant::now();
     let search_term = search_term.as_str();
+    let search = repo::name_search(search_term)?;
     let response = sea_repo
         .conn
         .with_read_transaction(async |tx| {
-            repo::search_songs(tx, search_term, limit, cursor).await
+            repo::search_songs(tx, &search, limit, cursor).await
         })
         .await?;
 
@@ -409,8 +401,9 @@ async fn search_event(
 
     let start = std::time::Instant::now();
     let search_term = search_term.as_str();
+    let search = repo::name_search(search_term)?;
     let response =
-        repo::search_events(&sea_repo.conn, search_term, limit, cursor).await?;
+        repo::search_events(&sea_repo.conn, &search, limit, cursor).await?;
 
     log::info!(
         target: "features.search.http",
@@ -446,10 +439,11 @@ async fn search_label(
 
     let start = std::time::Instant::now();
     let search_term = search_term.as_str();
+    let search = repo::name_search(search_term)?;
     let response = sea_repo
         .conn
         .with_read_transaction(async |tx| {
-            repo::search_labels(tx, search_term, limit, cursor).await
+            repo::search_labels(tx, &search, limit, cursor).await
         })
         .await?;
 
@@ -487,10 +481,11 @@ async fn search_tag(
 
     let start = std::time::Instant::now();
     let search_term = search_term.as_str();
+    let search = repo::name_search(search_term)?;
     let response = sea_repo
         .conn
         .with_read_transaction(async |tx| {
-            repo::search_tags(tx, search_term, limit, cursor).await
+            repo::search_tags(tx, &search, limit, cursor).await
         })
         .await?;
 

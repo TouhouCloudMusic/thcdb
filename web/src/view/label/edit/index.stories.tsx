@@ -13,6 +13,7 @@ import { EditLabelPage } from "."
 const LABEL: Label = {
 	id: 9,
 	name: "Rolling Contact",
+	search_terms: ["ローリング・コンタクト"],
 	links: [],
 	founders: [
 		{ id: 18, name: "Rolling Contact" },
@@ -26,6 +27,7 @@ const LABEL: Label = {
 const dates = { start: LABEL.founded_date, end: LABEL.dissolved_date }
 const edit = mockBaselineEdit({
 	name: LABEL.name,
+	search_terms: LABEL.search_terms,
 	dates,
 	links: LABEL.links,
 	localized_names: [],
@@ -33,6 +35,7 @@ const edit = mockBaselineEdit({
 })
 const initialData = {
 	name: LABEL.name,
+	search_terms: LABEL.search_terms,
 	founders: LABEL.founders,
 	localized_names: [],
 	dates: DateRange.toInput(dates),

@@ -1,8 +1,7 @@
 use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
-use catalog_model::value::LocalizedName;
 use domain::date::DateRange;
 use domain::location::Location;
-use entity::{artist, artist_link, artist_localized_name};
+use entity::{artist, artist_alternative_name, artist_link};
 use infra_db::error::DatabaseError;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
@@ -29,17 +28,17 @@ pub async fn load(
         .order_by_asc(artist_link::Column::Position)
         .all(db)
         .await?;
-    let localized_names = artist_localized_name::Entity::find()
-        .filter(artist_localized_name::Column::ArtistId.eq(id))
+    let alternative_names = artist_alternative_name::Entity::find()
+        .filter(artist_alternative_name::Column::ArtistId.eq(id))
+        .order_by_asc(artist_alternative_name::Column::Position)
         .all(db)
         .await?;
     let memberships = memberships::load_snapshot(db, &row).await?;
 
     let id = row.id;
     warn_invalid_ident("artist", id, "name", &row.name);
-    for alias in row.text_alias.iter().flatten() {
-        warn_invalid_ident("artist", id, "text_alias", alias);
-    }
+    let (text_alias, localized_names) =
+        crate::read_model::split_alternative_names(alternative_names);
 
     let links = links
         .into_iter()
@@ -47,17 +46,6 @@ pub async fn load(
         .map(|(index, link)| {
             warn_invalid_link("artist", id, index, &link.url);
             link.url
-        })
-        .collect();
-
-    let localized_names = localized_names
-        .into_iter()
-        .map(|row| {
-            warn_invalid_ident("artist", id, "localized_names", &row.name);
-            LocalizedName {
-                language_id: row.language_id,
-                name: row.name,
-            }
         })
         .collect();
 
@@ -70,7 +58,7 @@ pub async fn load(
         Snapshot::builder()
             .name(row.name)
             .artist_type(row.artist_type)
-            .text_alias(row.text_alias.unwrap_or_default())
+            .text_alias(text_alias)
             .dates(dates)
             .start_location(Location::new_unchecked(
                 row.start_location_country,
@@ -84,7 +72,7 @@ pub async fn load(
             ))
             .aliases(aliases)
             .links(links)
-            .localized_names(localized_names)
+            .localized_names(localized_names.into())
             .memberships(memberships)
             .build(),
     ))

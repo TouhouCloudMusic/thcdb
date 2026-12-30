@@ -146,6 +146,7 @@ export const createMockRelease = (
 		catalog_nums: catalogNumbers.length > 0 ? catalogNumbers : undefined,
 		events,
 		localized_titles: localizedTitles,
+		search_terms: [],
 		...override,
 	}
 }

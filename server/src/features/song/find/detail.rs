@@ -128,6 +128,7 @@ async fn find_many_impl(
                 credits,
                 languages,
                 localized_titles,
+                search_terms: rows.search_terms,
                 links: rows.links,
                 releases: rows.releases,
                 relations: vec![],
@@ -163,6 +164,7 @@ async fn load_pending_song_snapshot(
         credits,
         languages,
         localized_titles,
+        search_terms,
         relations,
         links,
     } = edit;
@@ -205,6 +207,7 @@ async fn load_pending_song_snapshot(
     song.credits = snapshot_credits;
     song.languages = snapshot_languages;
     song.localized_titles = snapshot_localized_titles;
+    song.search_terms = search_terms;
     song.links = links;
     song.relations = snapshot_relations;
 
@@ -301,7 +304,7 @@ pub(super) async fn find_by_keyword(
     let items = repo
         .conn
         .with_read_transaction(async |tx| {
-            find_many_impl(select_by_keyword(keyword), tx).await
+            find_many_impl(select_by_keyword(keyword)?, tx).await
         })
         .await
         .db_context("find songs by keyword")?;

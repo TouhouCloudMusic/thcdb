@@ -1,10 +1,11 @@
 use anyhow::{Context, Result};
 use artist_repo::model::CreditedArtist;
-use entity::{language, release_artist, release_localized_title};
+use entity::{language, release, release_alternative_title, release_artist};
+use infra_db::search_key;
 use sea_orm::ActiveValue::Set;
-use sea_orm::{EntityTrait, QueryOrder};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 
-use super::search_releases;
+use super::{name_search, search_releases};
 use crate::infra::integration_test::fixture::{MockArtist, MockRelease};
 use crate::infra::integration_test::test_connection;
 
@@ -31,17 +32,22 @@ async fn release_search_paginates_ranked_matches_with_their_listings()
 
     // The translation beats the longer primary title on the first release.
     // On the exact match, the primary title wins the case-insensitive tie.
+    let uppercase = keyword.to_ascii_uppercase();
     let translation = format!("{keyword} EP");
-    release_localized_title::Entity::insert_many([
-        release_localized_title::ActiveModel {
+    release_alternative_title::Entity::insert_many([
+        release_alternative_title::ActiveModel {
             release_id: Set(translated.id),
-            language_id: Set(language.id),
+            language_id: Set(Some(language.id)),
             title: Set(translation.clone()),
+            search_key: Set(search_key(&translation)?),
+            ..Default::default()
         },
-        release_localized_title::ActiveModel {
+        release_alternative_title::ActiveModel {
             release_id: Set(primary.id),
-            language_id: Set(language.id),
-            title: Set(keyword.to_ascii_uppercase()),
+            language_id: Set(Some(language.id)),
+            title: Set(uppercase.clone()),
+            search_key: Set(search_key(&uppercase)?),
+            ..Default::default()
         },
     ])
     .exec(conn)
@@ -59,9 +65,10 @@ async fn release_search_paginates_ranked_matches_with_their_listings()
     .exec(conn)
     .await?;
 
+    let search = name_search(&keyword)?;
     let page = async |cursor| {
         conn.with_read_transaction(async |tx| {
-            search_releases(tx, &keyword, 2, cursor).await
+            search_releases(tx, &search, 2, cursor).await
         })
         .await
     };
@@ -103,5 +110,85 @@ async fn release_search_paginates_ranked_matches_with_their_listings()
     assert!(empty_page.items.is_empty());
     assert_eq!(empty_page.next_cursor, None);
 
+    Ok(())
+}
+
+#[tokio::test]
+async fn release_search_prefers_original_matches_when_scores_tie() -> Result<()>
+{
+    let conn = &test_connection().await?;
+    let suffix = rand::random::<u128>();
+    let keyword = format!("A{suffix}");
+    let fullwidth = format!("Ａ{suffix}");
+    let folded_only = MockRelease::titled("Release with a fullwidth alias")
+        .insert(conn)
+        .await?;
+    let original = MockRelease::titled(fullwidth.clone()).insert(conn).await?;
+    release_alternative_title::Entity::insert_many([
+        release_alternative_title::ActiveModel {
+            release_id: Set(folded_only.id),
+            title: Set(fullwidth.clone()),
+            position: Set(Some(0)),
+            search_key: Set(search_key(&fullwidth)?),
+            ..Default::default()
+        },
+        release_alternative_title::ActiveModel {
+            release_id: Set(original.id),
+            title: Set(keyword.clone()),
+            position: Set(Some(0)),
+            search_key: Set(search_key(&keyword)?),
+            ..Default::default()
+        },
+    ])
+    .exec(conn)
+    .await?;
+
+    let search = name_search(&keyword)?;
+    let page = conn
+        .with_read_transaction(async |tx| {
+            search_releases(tx, &search, 2, 0).await
+        })
+        .await?;
+    let [first, second] = page.items.as_slice() else {
+        anyhow::bail!("expected both releases");
+    };
+    assert_eq!(first.item.id, original.id);
+    assert_eq!(first.item.title, fullwidth);
+    assert_eq!(first.matched_name, Some(keyword));
+    assert_eq!(second.item.id, folded_only.id);
+    assert_eq!(second.matched_name, Some(fullwidth));
+    Ok(())
+}
+
+#[tokio::test]
+async fn release_search_matches_long_titles_by_halfwidth_and_fullwidth_kana_prefixes()
+-> Result<()> {
+    let conn = &test_connection().await?;
+    let release = MockRelease::titled("ガラスの向こう側").insert(conn).await?;
+
+    for keyword in ["ガラ", "ｶﾞﾗ"] {
+        let (select, _) = release_repo::select_by_name(&name_search(keyword)?);
+        let hit = select
+            .filter(release::Column::Id.eq(release.id))
+            .one(conn)
+            .await?;
+        assert!(hit.is_some(), "{keyword} should match {}", release.title);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn release_search_matches_normalized_prefix_wildcards_literally()
+-> Result<()> {
+    let conn = &test_connection().await?;
+    let decoy = MockRelease::titled("%X_Release title").insert(conn).await?;
+    let prefixed = MockRelease::titled("%_Release title").insert(conn).await?;
+
+    let (select, _) = release_repo::select_by_name(&name_search("％＿")?);
+    let hits = select
+        .filter(release::Column::Id.is_in([prefixed.id, decoy.id]))
+        .all(conn)
+        .await?;
+    assert_eq!(hits, [prefixed]);
     Ok(())
 }

@@ -44,6 +44,7 @@ async fn approving_a_reorder_moves_founders_and_preserves_link_ids()
         json!({
             "name": "Test label",
             "founders": [first, last],
+            "search_terms": ["Old", "Alpha"],
             "localized_names": [
                 {"language_id": 1, "name": "Old"},
                 {"language_id": 1, "name": "Keep"}
@@ -84,6 +85,7 @@ async fn approving_a_reorder_moves_founders_and_preserves_link_ids()
     let detail = label_repo::find_by_id(conn, id)
         .await?
         .context("label after approval")?;
+    assert_eq!(detail.search_terms, ["Old", "Alpha"]);
     let labels = label_repo::load_list(
         label_repo::list_select(Some(&[id]), None, None, None),
         conn,

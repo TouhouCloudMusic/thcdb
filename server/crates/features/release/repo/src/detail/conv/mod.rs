@@ -6,7 +6,7 @@ use catalog_model::read::LocalizedTitle;
 use domain::credit_role::CreditRoleRef;
 use domain::date::DateWithPrecision;
 use domain::language::Language;
-use entity::release;
+use entity::{release, release_alternative_title};
 use infra_db::error::{BrokenEntityReference, DatabaseFailure};
 
 use super::{
@@ -70,9 +70,14 @@ impl Release {
                 &related.labels,
             ),
             localized_titles: conv_localized_titles(
-                &related.localized_titles[index],
+                &related.alternative_titles[index],
                 related.languages,
             )?,
+            search_terms: related.alternative_titles[index]
+                .iter()
+                .filter(|row| row.language_id.is_none())
+                .map(|row| row.title.clone())
+                .collect(),
             links,
             discs: conv_discs(&related.discs[index]),
             tracks: conv_tracks(
@@ -123,17 +128,18 @@ fn conv_catalog_numbers(
 }
 
 fn conv_localized_titles(
-    loc_titles: &[entity::release_localized_title::Model],
+    alternative_titles: &[release_alternative_title::Model],
     languages: &HashMap<i32, Language>,
 ) -> Result<Vec<LocalizedTitle>, BrokenEntityReference> {
-    loc_titles
+    alternative_titles
         .iter()
-        .map(|lt| {
+        .filter_map(|row| row.language_id.map(|id| (id, row)))
+        .map(|(language_id, lt)| {
             let language = languages
-                .get(&lt.language_id)
+                .get(&language_id)
                 .ok_or(BrokenEntityReference {
                     entity: "language",
-                    id: lt.language_id,
+                    id: language_id,
                 })?
                 .clone();
 

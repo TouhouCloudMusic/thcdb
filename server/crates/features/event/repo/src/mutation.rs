@@ -3,7 +3,7 @@ use entity::{event, event_alternative_name};
 pub use event_core::NewEvent;
 use event_core::Snapshot;
 use infra_db::error::{DatabaseError, DatabaseFailure};
-use infra_db::{DatabaseTransaction, PositionColumns};
+use infra_db::{DatabaseTransaction, PositionColumns, search_key};
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{
     ActiveModelTrait, ConnectionTrait, EntityTrait, IntoActiveValue, Statement,
@@ -29,6 +29,7 @@ async fn create_alt_names(
                 name: Set(name.clone()),
                 r#type: Set(AlternativeNameType::Alias),
                 language_id: Set(None),
+                search_key: Set(search_key(name)?),
             })
         })
         .collect::<Result<Vec<_>, DatabaseFailure>>()?;
@@ -86,6 +87,7 @@ async fn create_event_and_relations(
         location_country: Set(location.country.map(Into::into)),
         location_province: Set(location.province.map(Into::into)),
         location_city: Set(location.city.map(Into::into)),
+        search_key: Set(search_key(data.name())?),
     }
     .insert(tx)
     .await?;

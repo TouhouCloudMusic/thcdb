@@ -27,6 +27,7 @@ export const createMockLabel = (
 		id,
 		name: faker.company.name(),
 		localized_names: [{ language: LANG_JA, name: faker.company.name() }],
+		search_terms: [],
 		founders: [
 			createMockNamedReference(faker.number.int({ min: 1, max: 1000 })),
 		],

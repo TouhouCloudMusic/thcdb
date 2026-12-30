@@ -12,6 +12,7 @@ import type {
 	SongRelationType,
 	SubmissionValidationError,
 } from "~/hey-api"
+import { getCorrectionQueryKey } from "~/hey-api/@tanstack/solid-query.gen"
 import { createMockNamedReference } from "~/mock/reference"
 import { createMockSong } from "~/mock/song"
 import { UserContextProvider } from "~/state/user"
@@ -23,6 +24,7 @@ import { renderEditor } from "~/view/entity/test/edit_form"
 import {
 	editorUser,
 	foundReference,
+	mockBaselineEdit,
 	mockCorrectionEdit,
 	mockEditorReferences,
 } from "~/view/entity/test/editor"
@@ -33,6 +35,10 @@ import { createSongEditor, prepareSongEdit } from "./load"
 const language = { id: 1, code: "ja", name: "Japanese" }
 const relatedArtist = foundReference(createMockNamedReference(2))
 const song = createMockSong(5)
+const publishedSong = {
+	title: "Published title",
+	search_terms: ["Other title"],
+}
 
 async function renderSongEditor(data: CorrectionEditData) {
 	const revisionCorrectionId =
@@ -140,10 +146,10 @@ function captureSubmissions(path: string) {
 	return requests
 }
 
-async function renderTitleAndLinkConflicts() {
+async function renderSongConflicts() {
 	const published = {
 		title: "Published title",
-		links: ["https://example.com/current"],
+		search_terms: ["Published alias"],
 	}
 	const languages = { path: "languages", before: [], after: [language.id] }
 	const title = {
@@ -151,10 +157,10 @@ async function renderTitleAndLinkConflicts() {
 		before: "Old title",
 		after: "Proposed title",
 	}
-	const links = {
-		path: "links",
-		before: [],
-		after: ["https://example.com/proposed"],
+	const terms = {
+		path: "search_terms",
+		before: ["Old alias"],
+		after: ["Proposed alias"],
 	}
 	await renderSongEditor({
 		kind: "Outdated",
@@ -166,18 +172,24 @@ async function renderTitleAndLinkConflicts() {
 		merge: {
 			entity_type: "Song",
 			merged: { languages: [language.id], artists: [] },
-			conflicts: [{ fields: ["title"] }, { fields: ["links"] }],
+			conflicts: [{ fields: ["title"] }, { fields: ["search_terms"] }],
 		},
 		description: "First source",
 		changes: [languages],
-		proposed_changes: [title, languages, links],
+		proposed_changes: [title, languages, terms],
 		upstream_changes: [
 			{ ...title, after: published.title },
-			{ ...links, after: published.links },
+			{ ...terms, after: published.search_terms },
 		],
 	})
 
 	return { published, languages }
+}
+
+async function markResolved(field: string) {
+	await userEvent.click(
+		screen.getByRole("checkbox", { name: `Mark as resolved: ${field}` }),
+	)
 }
 
 describe("song editor", () => {
@@ -275,6 +287,61 @@ describe("song editor", () => {
 			]),
 		)
 		expect(requests[0]).not.toHaveProperty("submission_id")
+	})
+
+	it("submits an empty list after removing the last search term", async () => {
+		expect.hasAssertions()
+		const requests = captureSubmissions("*/api/song/5")
+		await renderSongEditor({
+			...mockBaselineEdit(publishedSong),
+			initial: publishedSong,
+		})
+		expect(screen.getByRole("textbox", { name: "Search term" })).toHaveValue(
+			"Other title",
+		)
+		await userEvent.click(
+			screen.getByRole("button", { name: "Remove search term" }),
+		)
+		await userEvent.click(screen.getByRole("button", { name: "Submit" }))
+		await waitFor(() =>
+			expect(requests).toMatchObject([{ data: { search_terms: [] } }]),
+		)
+	})
+
+	it("keeps search terms cleared on resubmission and reloads the revised changes", async () => {
+		expect.hasAssertions()
+		const requests = captureSubmissions("*/api/song/5/correction/18")
+		const { router, queryClient } = await renderSongEditor({
+			kind: "Edit",
+			references: mockEditorReferences(),
+			baseline_snapshot: publishedSong,
+			submission: { correction_id: 18, submission_id: 5011 },
+			initial: { title: publishedSong.title, search_terms: [] },
+			description: "First source",
+		})
+		const queryKey = getCorrectionQueryKey({ path: { id: 18 } })
+		queryClient.setQueryData(queryKey, "old")
+
+		await userEvent.fill(
+			screen.getByDisplayValue(publishedSong.title),
+			"Revised title",
+		)
+		await userEvent.click(screen.getByRole("button", { name: "Submit" }))
+		await waitFor(() =>
+			expect(router.history.location.pathname).toBe("/correction/18"),
+		)
+		expect(requests).toMatchObject([
+			{
+				baseline_snapshot: publishedSong,
+				submission_id: 5011,
+				data: { title: "Revised title", search_terms: [] },
+			},
+		])
+		const detail = await queryClient.ensureQueryData({
+			queryKey,
+			queryFn: () => "revised",
+		})
+		expect(detail).toBe("revised")
 	})
 
 	it("requires each invalid language selection to be replaced and preserves the localized title", async () => {
@@ -394,7 +461,7 @@ describe("song editor", () => {
 
 	it("only compares the two versions of the selected conflict with the original", async () => {
 		expect.hasAssertions()
-		await renderTitleAndLinkConflicts()
+		await renderSongConflicts()
 		expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled()
 		const compareTitle = screen.getByText("Compare changes to Title")
 		await userEvent.click(compareTitle)
@@ -408,20 +475,16 @@ describe("song editor", () => {
 
 	it("keeps the resolution and description when editing all fields", async () => {
 		expect.hasAssertions()
-		await renderTitleAndLinkConflicts()
+		await renderSongConflicts()
 		const editAll = screen.getByRole("button", { name: "Edit all fields" })
 		expect(
 			screen.queryByText("Languages", { selector: "label" }),
 		).not.toBeInTheDocument()
 		await userEvent.fill(screen.getByPlaceholderText("Title"), "Manual title")
 		await userEvent.fill(screen.getByDisplayValue("First source"), "New source")
-		await userEvent.click(
-			screen.getByRole("checkbox", { name: "Mark as resolved: Title" }),
-		)
+		await markResolved("Title")
 		expect(editAll).toBeDisabled()
-		await userEvent.click(
-			screen.getByRole("checkbox", { name: "Mark as resolved: Links" }),
-		)
+		await markResolved("Search terms")
 		await userEvent.click(editAll)
 		expect(screen.getByText("Languages", { selector: "label" })).toBeVisible()
 		expect(screen.getByDisplayValue("Manual title")).toBeVisible()
@@ -430,7 +493,7 @@ describe("song editor", () => {
 
 	it("requires every conflict to be resolved in the form and submits only the previewed draft", async () => {
 		expect.hasAssertions()
-		const { published, languages } = await renderTitleAndLinkConflicts()
+		const { published, languages } = await renderSongConflicts()
 		const requests = captureSubmissions("*/api/song/5/correction/18")
 		const previews: unknown[] = []
 		worker.use(
@@ -441,7 +504,7 @@ describe("song editor", () => {
 					data: [
 						{ path: "title", before: published.title, after: "Final title" },
 						languages,
-						{ path: "links", before: published.links, after: [] },
+						{ path: "search_terms", before: published.search_terms, after: [] },
 					],
 				})
 			}),
@@ -450,15 +513,11 @@ describe("song editor", () => {
 		const titleInput = screen.getByPlaceholderText("Title")
 		expect(titleInput).toHaveValue("")
 		await userEvent.fill(titleInput, "Final title")
-		await userEvent.click(
-			screen.getByRole("checkbox", { name: "Mark as resolved: Title" }),
-		)
+		await markResolved("Title")
 		expect(preview).toBeDisabled()
 		await userEvent.click(titleInput)
 		await userEvent.keyboard("{Enter}")
-		await userEvent.click(
-			screen.getByRole("checkbox", { name: "Mark as resolved: Links" }),
-		)
+		await markResolved("Search terms")
 		await userEvent.click(preview)
 		const dialog = within(await screen.findByRole("dialog"))
 		expect(dialog.getByText('"Final title"')).toBeVisible()
@@ -469,6 +528,7 @@ describe("song editor", () => {
 				credits: [],
 				languages: [language.id],
 				localized_titles: [],
+				search_terms: [],
 				links: [],
 				relations: [],
 			},

@@ -28,6 +28,8 @@ pub struct Model {
     pub location_province: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub location_city: Option<String>,
+    #[sea_orm(column_type = "Text")]
+    pub search_key: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

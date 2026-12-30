@@ -9,6 +9,8 @@ pub mod mutation;
 mod read_model;
 mod reference;
 pub mod releases;
+#[cfg(all(test, feature = "integration-test"))]
+mod tests;
 
 use entity::artist;
 use infra_db::error::DatabaseError;

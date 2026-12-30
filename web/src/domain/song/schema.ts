@@ -7,6 +7,7 @@ import {
 	HttpUrl,
 	NewCorrection,
 	NewLocalizedName,
+	SearchTerms,
 } from "~/domain/shared/schema"
 import {
 	vSongRelationDirection,
@@ -49,6 +50,7 @@ export const NewSong = v.object({
 	localized_titles: v.array(NewLocalizedName),
 	credits: v.array(NewSongCredit),
 	relations: v.pipe(v.array(NewSongRelation), UniqueSongRelations),
+	search_terms: SearchTerms,
 	links: v.nullish(v.array(HttpUrl)),
 })
 export type NewSong = v.InferInput<typeof NewSong>

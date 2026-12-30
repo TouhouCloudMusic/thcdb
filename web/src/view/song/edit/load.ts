@@ -15,6 +15,7 @@ export function prepareSongEdit(
 ): Partial<SongFormInput["data"]> {
 	return {
 		...data,
+		search_terms: data.search_terms ?? undefined,
 		artists: creditedArtists(data.artists ?? [], references.artist),
 		languages: (data.languages ?? []).map(references.language),
 		localized_titles: localizedNames(

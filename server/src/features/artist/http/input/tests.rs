@@ -15,8 +15,8 @@ fn unrecognized_date_fields_cannot_silently_clear_the_dates() {
 }
 
 #[test]
-fn only_text_aliases_distinguish_an_empty_list_from_null_or_omission()
--> anyhow::Result<()> {
+fn omitted_null_and_empty_lists_produce_empty_collections() -> anyhow::Result<()>
+{
     let artist = json!({"name": "Artist", "artist_type": "Solo"});
     let with_lists = |value: serde_json::Value| {
         json!({
@@ -25,16 +25,12 @@ fn only_text_aliases_distinguish_an_empty_list_from_null_or_omission()
             "localized_names": value, "memberships": value,
         })
     };
-    for (data, text_aliases) in [
-        (artist, None),
-        (with_lists(json!(null)), None),
-        (with_lists(json!([])), Some(&[][..])),
-    ] {
+    for data in [artist, with_lists(json!(null)), with_lists(json!([]))] {
         let input: ArtistInput = from_value(data.clone())?;
         for form in [ArtistForm::try_from(input)?, from_value(data)?] {
             let artist = NewArtist::try_from(form)?;
             assert_eq!(artist.alias_ids(), &[] as &[i32]);
-            assert_eq!(artist.text_aliases(), text_aliases);
+            assert!(artist.text_aliases().is_empty());
             assert_eq!(artist.links(), &[] as &[String]);
             assert_eq!(artist.localized_names(), []);
             assert!(artist.memberships().is_empty());
@@ -45,7 +41,7 @@ fn only_text_aliases_distinguish_an_empty_list_from_null_or_omission()
 
 #[test]
 fn aliases_and_links_reject_null_elements() {
-    for field in ["aliases", "links"] {
+    for field in ["aliases", "text_aliases", "links"] {
         let data =
             json!({"name": "Artist", "artist_type": "Solo", (field): [null]});
         assert!(from_value::<ArtistInput>(data.clone()).is_err(), "{field}");

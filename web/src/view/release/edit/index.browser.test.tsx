@@ -36,6 +36,7 @@ const song = foundReference(createMockSongReference(5))
 
 const release = createMockRelease(7, {
 	release_type: "Album",
+	search_terms: ["Alternate album title"],
 	release_date: { value: "2020-01-02", precision: "Day" },
 	recording_date_start: { value: "2019-05-01", precision: "Month" },
 	recording_date_end: { value: "2019-01-01", precision: "Year" },
@@ -56,6 +57,7 @@ async function renderExistingRelease(
 		discs: [{}],
 		tracks: [],
 		localized_titles: [],
+		search_terms: [],
 		credits: [],
 		release_events: [],
 		catalog_numbers: [],
@@ -219,6 +221,7 @@ describe("release editor", () => {
 		expect.hasAssertions()
 		await renderExistingRelease({
 			localized_titles: [{ language_id: language.id, title: "アルバム" }],
+			search_terms: release.search_terms,
 			release_date: release.release_date ?? null,
 			recording_period: {
 				start: release.recording_date_start,
@@ -263,6 +266,7 @@ describe("release editor", () => {
 				localized_titles: [
 					{ language: foundReference(language), title: "アルバム" },
 				],
+				search_terms: ["Alternate album title"],
 				release_date: {
 					value: new Date("2020-01-02T00:00:00Z"),
 					precision: "Day",
@@ -391,6 +395,7 @@ describe("release editor", () => {
 						artists: baseline.artists,
 						discs: baseline.discs,
 						localized_titles: [],
+						search_terms: [],
 						credits: baseline.credits,
 						release_events: [8],
 						catalog_numbers: [{ catalog_number: "CAT-001", label_id: 9 }],
