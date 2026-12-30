@@ -14,6 +14,8 @@ pub struct Model {
     pub id: i32,
     #[sea_orm(column_type = "Text")]
     pub title: String,
+    #[sea_orm(column_type = "Text")]
+    pub search_key: String,
     pub release_type: ReleaseType,
     pub release_date: Option<Date>,
     pub release_date_precision: DatePrecision,
@@ -43,8 +45,8 @@ pub enum Relation {
     ReleaseImage,
     #[sea_orm(has_many = "super::release_link::Entity")]
     ReleaseLink,
-    #[sea_orm(has_many = "super::release_localized_title::Entity")]
-    ReleaseLocalizedTitle,
+    #[sea_orm(has_many = "super::release_alternative_title::Entity")]
+    ReleaseAlternativeTitle,
     #[sea_orm(has_many = "super::release_tag_vote::Entity")]
     ReleaseTagVote,
     #[sea_orm(has_many = "super::release_track::Entity")]
@@ -105,9 +107,9 @@ impl Related<super::release_link::Entity> for Entity {
     }
 }
 
-impl Related<super::release_localized_title::Entity> for Entity {
+impl Related<super::release_alternative_title::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::ReleaseLocalizedTitle.def()
+        Relation::ReleaseAlternativeTitle.def()
     }
 }
 

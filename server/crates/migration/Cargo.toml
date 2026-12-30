@@ -13,5 +13,6 @@ path = "src/lib.rs"
 
 [dependencies]
 domain.workspace            = true
+search_key.workspace        = true
 sea-orm-migration.workspace = true
 tokio.workspace             = true

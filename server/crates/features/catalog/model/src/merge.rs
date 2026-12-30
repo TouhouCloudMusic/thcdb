@@ -1,9 +1,20 @@
+use domain::text::SearchTerms;
 use serde::Serialize;
 use three_way::ThreeWay;
 use utoipa::ToSchema;
 
 #[cfg(test)]
 mod tests;
+
+pub fn merge_search_terms(
+    versions: ThreeWay<&SearchTerms>,
+) -> Option<SearchTerms> {
+    versions
+        .map(|terms| &terms[..])
+        .merge_ordered()?
+        .try_into()
+        .ok()
+}
 
 #[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct ConflictGroup<F> {

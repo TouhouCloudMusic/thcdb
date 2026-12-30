@@ -18,27 +18,27 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_many = "super::artist_localized_name::Entity")]
-    ArtistLocalizedName,
+    #[sea_orm(has_many = "super::artist_alternative_name::Entity")]
+    ArtistAlternativeName,
     #[sea_orm(has_many = "super::event_alternative_name::Entity")]
     EventAlternativeName,
-    #[sea_orm(has_many = "super::label_localized_name::Entity")]
-    LabelLocalizedName,
-    #[sea_orm(has_many = "super::release_localized_title::Entity")]
-    ReleaseLocalizedTitle,
+    #[sea_orm(has_many = "super::label_alternative_name::Entity")]
+    LabelAlternativeName,
+    #[sea_orm(has_many = "super::release_alternative_title::Entity")]
+    ReleaseAlternativeTitle,
     #[sea_orm(has_many = "super::song_language::Entity")]
     SongLanguage,
-    #[sea_orm(has_many = "super::song_localized_title::Entity")]
-    SongLocalizedTitle,
+    #[sea_orm(has_many = "super::song_alternative_title::Entity")]
+    SongAlternativeTitle,
     #[sea_orm(has_many = "super::song_lyrics::Entity")]
     SongLyrics,
     #[sea_orm(has_many = "super::tag_alternative_name::Entity")]
     TagAlternativeName,
 }
 
-impl Related<super::artist_localized_name::Entity> for Entity {
+impl Related<super::artist_alternative_name::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::ArtistLocalizedName.def()
+        Relation::ArtistAlternativeName.def()
     }
 }
 
@@ -48,15 +48,15 @@ impl Related<super::event_alternative_name::Entity> for Entity {
     }
 }
 
-impl Related<super::label_localized_name::Entity> for Entity {
+impl Related<super::label_alternative_name::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::LabelLocalizedName.def()
+        Relation::LabelAlternativeName.def()
     }
 }
 
-impl Related<super::release_localized_title::Entity> for Entity {
+impl Related<super::release_alternative_title::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::ReleaseLocalizedTitle.def()
+        Relation::ReleaseAlternativeTitle.def()
     }
 }
 
@@ -66,9 +66,9 @@ impl Related<super::song_language::Entity> for Entity {
     }
 }
 
-impl Related<super::song_localized_title::Entity> for Entity {
+impl Related<super::song_alternative_title::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::SongLocalizedTitle.def()
+        Relation::SongAlternativeTitle.def()
     }
 }
 

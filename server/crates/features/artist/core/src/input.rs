@@ -37,7 +37,7 @@ pub struct ArtistForm {
     /// List of id of artist aliases
     pub aliases: Vec<i32>,
     /// Aliases without own page
-    pub text_aliases: Option<Vec<EntityIdent>>,
+    pub text_aliases: Vec<EntityIdent>,
 
     /// Birth and death dates for individuals, or founding and disbandment
     /// dates for groups.
@@ -58,7 +58,8 @@ pub struct NewArtist {
     #[getter(deref)]
     name: EntityIdent,
     aliases: Vec<i32>,
-    text_aliases: Option<Vec<EntityIdent>>,
+    #[getter(deref)]
+    text_aliases: Vec<String>,
     #[getter(copy)]
     dates: DateRange,
     #[getter(deref)]
@@ -112,7 +113,11 @@ impl NewArtist {
         Ok(Self {
             name: form.name,
             aliases: form.aliases,
-            text_aliases: form.text_aliases,
+            text_aliases: form
+                .text_aliases
+                .into_iter()
+                .map(String::from)
+                .collect(),
             dates: form.dates.unwrap_or_default(),
             links: form.links,
             localized_names: form.localized_names,
@@ -128,10 +133,6 @@ impl NewArtist {
 
     pub fn alias_ids(&self) -> &[i32] {
         &self.aliases
-    }
-
-    pub fn text_aliases(&self) -> Option<&[EntityIdent]> {
-        self.text_aliases.as_deref()
     }
 
     pub fn memberships(&self) -> &[NewMembership] {
@@ -191,14 +192,7 @@ impl From<ArtistDraft> for Snapshot {
         Self::builder()
             .artist_type(artist.artist_type())
             .name(artist.name.into())
-            .text_alias(
-                artist
-                    .text_aliases
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(String::from)
-                    .collect(),
-            )
+            .text_alias(artist.text_aliases)
             .dates(artist.dates)
             .start_location(artist.start_location)
             .current_location(artist.current_location)

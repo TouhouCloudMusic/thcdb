@@ -8,6 +8,7 @@ import {
 	EntityIdent,
 	HttpUrl,
 	NewCorrection,
+	SearchTerms,
 } from "~/domain/shared/schema"
 
 import { RELEASE_TYPES } from "./constants"
@@ -77,6 +78,7 @@ export const ReleaseInput = v.pipe(
 		release_date: v.undefinedable(DateWithPrecision.Schema),
 		recording_period: DateRange.Schema,
 		localized_titles: v.array(NewLocalizedTitle),
+		search_terms: SearchTerms,
 		artists: v.pipe(ArtistCredits, v.minLength(1, "Release must have artists")),
 		release_events: v.array(EntityId),
 		catalog_numbers: v.array(CatalogNumberInput),

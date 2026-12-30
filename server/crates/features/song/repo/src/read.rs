@@ -7,14 +7,16 @@ use std::collections::{HashMap, HashSet};
 use artist_repo::credits::load_artist_credits;
 use artist_repo::model::CreditedArtist;
 use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
+use catalog_model::value::LocalizedTitle;
 pub use credits::{SongCredit, load_artist_credit_references};
 use domain::language::Language;
 use entity::{
-    language, song, song_artist, song_credit, song_language, song_link,
-    song_localized_title, song_lyrics,
+    language, song, song_alternative_title, song_artist, song_credit,
+    song_language, song_link, song_lyrics,
 };
 use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
+use infra_db::name_search::{NameSearch, NameSearchMode};
 use itertools::izip;
 pub use relations::{
     SongRelation, load_snapshot_relations, load_song_relations,
@@ -25,10 +27,7 @@ use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, LoaderTrait, PaginatorTrait,
     QueryFilter, QueryOrder, QuerySelect, QueryTrait, Select,
 };
-use sea_query::extension::postgres::PgBinOper::{
-    Similarity, SimilarityDistance,
-};
-use sea_query::{Expr, ExprTrait, Func};
+use sea_query::{Expr, SimpleExpr};
 
 #[infra_db::observe("song.exists")]
 pub async fn exists(
@@ -57,18 +56,29 @@ pub fn select_by_language_ids(
     select.filter(Expr::exists(subquery.as_query().clone()))
 }
 
-pub fn select_by_keyword(keyword: &str) -> Select<song::Entity> {
-    let search_term = Func::lower(keyword);
+pub fn select_by_name(
+    search: &NameSearch,
+) -> (Select<song::Entity>, SimpleExpr) {
+    search.ranked_select(
+        (
+            song::Column::Id,
+            song::Column::Title,
+            song::Column::SearchKey,
+        ),
+        (
+            song_alternative_title::Column::SongId,
+            song_alternative_title::Column::Title,
+            song_alternative_title::Column::SearchKey,
+        ),
+    )
+}
 
-    song::Entity::find()
-        .filter(
-            Func::lower(song::Column::Title.into_expr())
-                .binary(Similarity, search_term.clone()),
-        )
-        .order_by_asc(
-            Func::lower(song::Column::Title.into_expr())
-                .binary(SimilarityDistance, search_term),
-        )
+pub fn select_by_keyword(
+    keyword: &str,
+) -> Result<Select<song::Entity>, DatabaseError> {
+    let search = NameSearch::new(keyword, NameSearchMode::Trigram)?;
+    let (select, _) = select_by_name(&search);
+    Ok(select)
 }
 
 pub(crate) const SONG_ARTIST_COLUMNS: [song_artist::Column; 4] = [
@@ -114,7 +124,8 @@ pub struct SongDetailRows {
     pub artists: Vec<CreditedArtist>,
     pub credits: Vec<song_credit::Model>,
     pub languages: Vec<song_language::Model>,
-    pub localized_titles: Vec<song_localized_title::Model>,
+    pub localized_titles: Vec<LocalizedTitle>,
+    pub search_terms: Vec<String>,
     pub releases: Vec<SongRelease>,
     pub lyrics: Vec<song_lyrics::Model>,
     pub links: Vec<String>,
@@ -122,24 +133,35 @@ pub struct SongDetailRows {
 
 pub(super) struct SongText {
     pub(super) song: song::Model,
-    pub(super) localized_titles: Vec<song_localized_title::Model>,
+    pub(super) localized_titles: Vec<LocalizedTitle>,
+    pub(super) search_terms: Vec<String>,
     pub(super) links: Vec<String>,
 }
 
 impl SongText {
     pub(super) fn from_storage(
         song: song::Model,
-        localized_titles: Vec<song_localized_title::Model>,
+        alternative_titles: Vec<song_alternative_title::Model>,
         links: Vec<song_link::Model>,
     ) -> Self {
         warn_invalid_ident("song", song.id, "title", &song.title);
-        for title in &localized_titles {
-            warn_invalid_ident(
-                "song",
-                song.id,
-                "localized_title",
-                &title.title,
-            );
+        let mut localized_titles = Vec::new();
+        let mut search_terms = Vec::new();
+        for row in alternative_titles {
+            if let Some(language_id) = row.language_id {
+                warn_invalid_ident(
+                    "song",
+                    song.id,
+                    "localized_title",
+                    &row.title,
+                );
+                localized_titles.push(LocalizedTitle {
+                    language_id,
+                    title: row.title,
+                });
+            } else {
+                search_terms.push(row.title);
+            }
         }
         let links = links
             .into_iter()
@@ -152,6 +174,7 @@ impl SongText {
         Self {
             song,
             localized_titles,
+            search_terms,
             links,
         }
     }
@@ -185,10 +208,15 @@ pub async fn load_detail_rows(
         .await
         .db_context("load song languages")?;
 
-    let localized_titles = songs
-        .load_many(song_localized_title::Entity, db)
+    let alternative_titles = songs
+        .load_many(
+            song_alternative_title::Entity::find()
+                .order_by_asc(song_alternative_title::Column::Position)
+                .order_by_asc(song_alternative_title::Column::Id),
+            db,
+        )
         .await
-        .db_context("load localized song titles")?;
+        .db_context("load song alternative titles")?;
 
     let mut releases = load_song_releases(&songs, db).await?;
 
@@ -206,13 +234,13 @@ pub async fn load_detail_rows(
         .db_context("load song links")?;
 
     Ok(
-        izip!(songs, credits, languages, localized_titles, lyrics, links,)
+        izip!(songs, credits, languages, alternative_titles, lyrics, links,)
             .map(
                 |(
                     song,
                     credits,
                     languages,
-                    localized_titles,
+                    alternative_titles,
                     lyrics,
                     links,
                 )| {
@@ -222,14 +250,16 @@ pub async fn load_detail_rows(
                     let SongText {
                         song,
                         localized_titles,
+                        search_terms,
                         links,
-                    } = SongText::from_storage(song, localized_titles, links);
+                    } = SongText::from_storage(song, alternative_titles, links);
                     SongDetailRows {
                         song,
                         artists,
                         credits,
                         languages,
                         localized_titles,
+                        search_terms,
                         releases,
                         lyrics,
                         links,

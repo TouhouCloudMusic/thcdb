@@ -15,6 +15,7 @@ fn song() -> SongForm {
         credits: vec![],
         languages: vec![],
         localized_titles: vec![],
+        search_terms: None,
         relations: vec![],
         links: Links::default(),
     }

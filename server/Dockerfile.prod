@@ -46,7 +46,12 @@ RUN apt-get update \
     curl \
     libgit2-1.5 \
     libssl3 \
+    libstdc++6 \
   && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/local/lib/libopencc.so* /usr/local/lib/
+COPY --from=builder /usr/local/share/opencc/ /usr/local/share/opencc/
+RUN ldconfig
 
 RUN groupadd -r app \
   && useradd -r -g app -u 10001 app

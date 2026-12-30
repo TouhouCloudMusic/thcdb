@@ -1,4 +1,5 @@
 use domain::date::DateRange;
+use domain::text::SearchTerms;
 use domain::validation::ValidationError;
 use label_repo::mutation::NewLabel;
 
@@ -13,6 +14,7 @@ pub(crate) struct LabelInput {
     dates: Option<DateRange>,
     founders: Option<Vec<i32>>,
     localized_names: Option<Vec<LocalizedNameInput>>,
+    search_terms: Option<SearchTerms>,
     links: Option<Vec<String>>,
 }
 
@@ -28,6 +30,7 @@ impl TryFrom<LabelInput> for NewLabel {
                 .localized_names
                 .map(convert_list)
                 .transpose()?,
+            search_terms: input.search_terms,
             links: input.links.map(links).transpose()?,
         })
     }

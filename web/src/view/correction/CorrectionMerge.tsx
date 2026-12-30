@@ -87,6 +87,7 @@ const FIELD_LABELS = {
 	alternative_names: msg`Alternative Names`,
 	localized_names: msg`Localized Names`,
 	localized_titles: msg`Localized Titles`,
+	search_terms: msg`Search terms`,
 	memberships: msg`Membership`,
 	founders: msg`Founders`,
 	start_location: msg`Start Location`,

@@ -1,40 +1,48 @@
 use domain::validation::ValidationError;
-use entity::{credit_role, label, language, song};
-use infra_db::DatabaseTransaction;
+use entity::{credit_role, label, language, release_alternative_title, song};
 use infra_db::error::{DatabaseError, MutationError};
 use infra_db::query::references_exist;
+use infra_db::{AliasTable, DatabaseTransaction};
 use sea_orm::{ActiveModelTrait, ConnectionTrait};
 
+mod alternative_title;
 mod artist;
 mod catalog_number;
 mod credit;
 mod disc;
 mod event;
 mod link;
-mod localized_title;
 pub(super) mod mapper;
 mod track;
 
+use alternative_title::create_localized_titles;
+pub(super) use alternative_title::localized_title_rows;
 use artist::create_release_artist;
 pub(super) use catalog_number::create_release_catalog_number;
 pub(super) use credit::create_release_credit;
 pub(super) use disc::insert_missing_discs;
 pub(super) use event::update_release_events;
 use link::create_release_link;
-use localized_title::create_release_localized_title;
-pub(super) use localized_title::localized_title_rows;
 pub use release_core::{
     CatalogNumberInput, CreditInput, CreditScope, DiscInput, NewLocalizedTitle,
     NewRelease, Snapshot, Track, TrackInput,
 };
 pub(super) use track::create_release_track;
 
+pub(crate) const SEARCH_TERMS: AliasTable<release_alternative_title::Column> =
+    AliasTable {
+        owner: release_alternative_title::Column::ReleaseId,
+        position: release_alternative_title::Column::Position,
+        text: release_alternative_title::Column::Title,
+        search_key: release_alternative_title::Column::SearchKey,
+    };
+
 #[infra_db::observe("release.insert_with_relations")]
 async fn create_release_with_relations(
     snapshot: &Snapshot,
     tx: &DatabaseTransaction,
 ) -> Result<i32, DatabaseError> {
-    let release = mapper::release(snapshot).insert(tx).await?;
+    let release = mapper::release(snapshot)?.insert(tx).await?;
 
     tokio::try_join!(
         create_release_artist(release.id, snapshot.artists(), tx),
@@ -46,11 +54,12 @@ async fn create_release_with_relations(
         create_release_credit(release.id, snapshot.credits(), tx),
         update_release_events(tx, release.id, &[], snapshot.release_events()),
         create_release_link(release.id, snapshot.links(), tx),
-        create_release_localized_title(
+        create_localized_titles(
             release.id,
-            snapshot.localized_titles(),
+            snapshot.localized_titles().iter(),
             tx
-        )
+        ),
+        SEARCH_TERMS.apply(tx, release.id, &[], snapshot.search_terms())
     )?;
 
     let disc_ids =

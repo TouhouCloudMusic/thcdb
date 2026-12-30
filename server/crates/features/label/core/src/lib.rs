@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use catalog_model::value::LocalizedName;
 use domain::date::DateRange;
+use domain::text::SearchTerms;
 use domain::validation::ValidationError;
 pub use input::NewLabel;
 use itertools::Itertools;
@@ -37,6 +38,11 @@ pub struct Snapshot {
     #[merge(groups_by = |name| name.language_id)]
     #[getter(borrow)]
     localized_names: SortedSet<LocalizedName>,
+    #[schema(value_type = Vec<String>)]
+    #[serde(default)]
+    #[merge(with = catalog_model::merge::merge_search_terms)]
+    #[getter(borrow)]
+    search_terms: SearchTerms,
     #[merge(ordered)]
     #[getter(deref)]
     links: Vec<String>,
@@ -87,6 +93,7 @@ impl TryFrom<NewLabel> for Snapshot {
                     .map(LocalizedName::from)
                     .collect(),
             )
+            .search_terms(input.search_terms.unwrap_or_default())
             .links(input.links.unwrap_or_default().into())
             .build())
     }

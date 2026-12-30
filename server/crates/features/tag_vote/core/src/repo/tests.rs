@@ -1,5 +1,5 @@
 use entity::{song, tag};
-use infra_db::{DatabaseConnection, SeaOrmRepository};
+use infra_db::{DatabaseConnection, SeaOrmRepository, search_key};
 use infra_testing::{MockUser, test_connection};
 use sea_orm::ActiveValue::Set;
 use sea_orm::EntityTrait;
@@ -12,6 +12,7 @@ async fn insert_song(
 ) -> anyhow::Result<song::Model> {
     Ok(song::Entity::insert(song::ActiveModel {
         title: Set(title.to_string()),
+        search_key: Set(search_key(title)?),
         ..Default::default()
     })
     .exec_with_returning(conn)
@@ -27,6 +28,7 @@ async fn insert_tag(
         r#type: Set(entity::enums::TagType::Genre),
         short_description: Set(format!("{name} short")),
         description: Set(format!("{name} description")),
+        search_key: Set(search_key(name)?),
         ..Default::default()
     })
     .exec_with_returning(conn)

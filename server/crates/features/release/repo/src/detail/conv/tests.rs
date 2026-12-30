@@ -4,8 +4,8 @@ use catalog_model::read::LocalizedTitle;
 use domain::language::Language;
 use entity::sea_orm_active_enums::DatePrecision;
 use entity::{
-    credit_role, label as label_entity, release_catalog_number, release_credit,
-    release_localized_title,
+    credit_role, label as label_entity, release_alternative_title,
+    release_catalog_number, release_credit,
 };
 
 use super::{conv_catalog_numbers, conv_credits, conv_localized_titles};
@@ -40,6 +40,7 @@ fn catalog_numbers_use_label_ids_instead_of_input_order() {
             label_entity::Model {
                 id: 2,
                 name: "Label 2".to_string(),
+                search_key: "Label 2".to_owned(),
                 founded_date: None,
                 founded_date_precision: DatePrecision::Year,
                 dissolved_date: None,
@@ -51,6 +52,7 @@ fn catalog_numbers_use_label_ids_instead_of_input_order() {
             label_entity::Model {
                 id: 1,
                 name: "Label 1".to_string(),
+                search_key: "Label 1".to_owned(),
                 founded_date: None,
                 founded_date_precision: DatePrecision::Year,
                 dissolved_date: None,
@@ -87,15 +89,21 @@ fn catalog_numbers_use_label_ids_instead_of_input_order() {
 #[test]
 fn localized_titles_use_language_ids() -> anyhow::Result<()> {
     let localized_titles = vec![
-        release_localized_title::Model {
+        release_alternative_title::Model {
+            id: 1,
             release_id: 1,
-            language_id: 1,
+            language_id: Some(1),
             title: "Title EN".to_string(),
+            position: None,
+            search_key: "Title EN".to_owned(),
         },
-        release_localized_title::Model {
+        release_alternative_title::Model {
+            id: 2,
             release_id: 1,
-            language_id: 2,
+            language_id: Some(2),
             title: "Title JP".to_string(),
+            position: None,
+            search_key: "Title JP".to_owned(),
         },
     ];
     let languages = HashMap::from([

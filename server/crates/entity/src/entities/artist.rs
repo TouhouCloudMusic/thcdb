@@ -15,7 +15,8 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     pub name: String,
     pub artist_type: ArtistType,
-    pub text_alias: Option<Vec<String>>,
+    #[sea_orm(column_type = "Text")]
+    pub search_key: String,
     pub start_date: Option<Date>,
     pub start_date_precision: Option<DatePrecision>,
     pub end_date: Option<Date>,
@@ -40,8 +41,8 @@ pub enum Relation {
     ArtistImage,
     #[sea_orm(has_many = "super::artist_link::Entity")]
     ArtistLink,
-    #[sea_orm(has_many = "super::artist_localized_name::Entity")]
-    ArtistLocalizedName,
+    #[sea_orm(has_many = "super::artist_alternative_name::Entity")]
+    ArtistAlternativeName,
     #[sea_orm(has_many = "super::artist_tag_vote::Entity")]
     ArtistTagVote,
     #[sea_orm(has_one = "super::comment_target::Entity")]
@@ -62,6 +63,12 @@ pub enum Relation {
     SongCredit,
 }
 
+impl Related<super::artist_alternative_name::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ArtistAlternativeName.def()
+    }
+}
+
 impl Related<super::artist_image::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ArtistImage.def()
@@ -71,12 +78,6 @@ impl Related<super::artist_image::Entity> for Entity {
 impl Related<super::artist_link::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ArtistLink.def()
-    }
-}
-
-impl Related<super::artist_localized_name::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ArtistLocalizedName.def()
     }
 }
 

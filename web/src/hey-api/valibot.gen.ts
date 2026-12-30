@@ -222,7 +222,14 @@ export const vConflictGroupEventEditField = v.object({
 
 export const vConflictGroupLabelEditField = v.object({
 	fields: v.array(
-		v.picklist(["name", "dates", "founders", "localized_names", "links"]),
+		v.picklist([
+			"name",
+			"dates",
+			"founders",
+			"localized_names",
+			"search_terms",
+			"links",
+		]),
 	),
 })
 
@@ -239,6 +246,7 @@ export const vConflictGroupReleaseEditField = v.object({
 			"discs",
 			"release_events",
 			"localized_titles",
+			"search_terms",
 			"links",
 			"tracks",
 		]),
@@ -253,6 +261,7 @@ export const vConflictGroupSongEditField = v.object({
 			"credits",
 			"languages",
 			"localized_titles",
+			"search_terms",
 			"links",
 			"relations",
 		]),
@@ -1359,6 +1368,7 @@ export const vCreateCorrectionRequestNewLabel = v.strictObject({
 			),
 		),
 		localized_names: v.nullish(v.array(vNewLocalizedName)),
+		search_terms: v.nullish(v.array(v.string())),
 		links: v.nullish(vLinks),
 	}),
 	description: v.string(),
@@ -1386,6 +1396,7 @@ export const vNewCorrectionNewLabel = v.object({
 			),
 		),
 		localized_names: v.nullish(v.array(vNewLocalizedName)),
+		search_terms: v.nullish(v.array(v.string())),
 		links: v.nullish(vLinks),
 	}),
 	description: v.string(),
@@ -1411,6 +1422,7 @@ export const vNewLabel = v.object({
 		),
 	),
 	localized_names: v.nullish(v.array(vNewLocalizedName)),
+	search_terms: v.nullish(v.array(v.string())),
 	links: v.nullish(vLinks),
 })
 
@@ -1993,6 +2005,7 @@ export const vMergedLabel = v.object({
 		),
 	),
 	localized_names: v.optional(v.array(vRawLocalizedName)),
+	search_terms: v.optional(v.array(v.string())),
 	links: v.optional(v.array(v.string())),
 })
 
@@ -2736,6 +2749,7 @@ export const vLabel = v.object({
 	dissolved_date: v.nullish(vDateWithPrecision),
 	founders: v.array(vSimpleArtist),
 	localized_names: v.array(vLocalizedName),
+	search_terms: v.array(v.string()),
 	links: v.array(v.string()),
 })
 
@@ -2985,6 +2999,7 @@ export const vRelease = v.object({
 	credits: v.optional(v.array(vReleaseCredit)),
 	catalog_nums: v.optional(v.array(vCatalogNumber)),
 	localized_titles: v.optional(v.array(vLocalizedTitle)),
+	search_terms: v.optional(v.array(v.string())),
 	discs: v.optional(v.array(vReleaseDisc)),
 	tracks: v.optional(v.array(vReleaseTrack)),
 	events: v.optional(v.array(vSimpleEvent)),
@@ -3056,6 +3071,7 @@ export const vCreateCorrectionRequestNewSong = v.strictObject({
 			),
 		),
 		localized_titles: v.nullish(v.array(vNewLocalizedName)),
+		search_terms: v.nullish(v.array(v.string())),
 		links: v.nullish(vLinks),
 		relations: v.nullish(v.array(vNewSongRelation)),
 	}),
@@ -3084,6 +3100,7 @@ export const vMergedSong = v.object({
 		),
 	),
 	localized_titles: v.optional(v.array(vRawLocalizedName)),
+	search_terms: v.optional(v.array(v.string())),
 	links: v.optional(v.array(v.string())),
 	relations: v.optional(v.array(vNewSongRelation)),
 })
@@ -3110,6 +3127,7 @@ export const vNewCorrectionNewSong = v.object({
 			),
 		),
 		localized_titles: v.nullish(v.array(vNewLocalizedName)),
+		search_terms: v.nullish(v.array(v.string())),
 		links: v.nullish(vLinks),
 		relations: v.nullish(v.array(vNewSongRelation)),
 	}),
@@ -3137,6 +3155,7 @@ export const vNewSong = v.object({
 		),
 	),
 	localized_titles: v.nullish(v.array(vNewLocalizedName)),
+	search_terms: v.nullish(v.array(v.string())),
 	links: v.nullish(vLinks),
 	relations: v.nullish(v.array(vNewSongRelation)),
 })
@@ -3195,6 +3214,7 @@ export const vSong = v.object({
 	credits: v.optional(v.array(vSongCredit)),
 	languages: v.optional(v.array(vLanguage)),
 	localized_titles: v.optional(v.array(vLocalizedTitle)),
+	search_terms: v.array(v.string()),
 	links: v.optional(v.array(v.string())),
 	relations: v.optional(v.array(vSongRelation)),
 	lyrics: v.optional(v.array(vSongLyrics)),
@@ -3820,7 +3840,7 @@ export const vArtist = v.object({
 	),
 	name: v.string(),
 	artist_type: vArtistType,
-	text_aliases: v.nullish(v.array(v.string())),
+	text_aliases: v.optional(v.array(v.string())),
 	start_date: v.nullish(vDateWithPrecision),
 	end_date: v.nullish(vDateWithPrecision),
 	profile_image_url: v.nullish(v.string()),
@@ -4060,6 +4080,7 @@ export const vMergedRelease = v.object({
 		),
 	),
 	localized_titles: v.optional(v.array(vRawLocalizedTitle)),
+	search_terms: v.optional(v.array(v.string())),
 	links: v.optional(v.array(v.string())),
 	tracks: v.optional(v.array(vTrack)),
 })
@@ -4261,6 +4282,7 @@ export const vCreateCorrectionRequestNewRelease = v.strictObject({
 			),
 		),
 		localized_titles: v.array(vNewLocalizedTitle),
+		search_terms: v.nullish(v.array(v.string())),
 		links: vLinks,
 		tracks: v.array(vTrackInput),
 	}),
@@ -4293,6 +4315,7 @@ export const vNewCorrectionNewRelease = v.object({
 			),
 		),
 		localized_titles: v.array(vNewLocalizedTitle),
+		search_terms: v.nullish(v.array(v.string())),
 		links: vLinks,
 		tracks: v.array(vTrackInput),
 	}),
@@ -4323,6 +4346,7 @@ export const vNewRelease = v.strictObject({
 		),
 	),
 	localized_titles: v.array(vNewLocalizedTitle),
+	search_terms: v.nullish(v.array(v.string())),
 	links: vLinks,
 	tracks: v.array(vTrackInput),
 })
@@ -4470,6 +4494,7 @@ export const vUpdateCorrectionRequestNewLabel = v.object({
 			),
 		),
 		localized_names: v.nullish(v.array(vNewLocalizedName)),
+		search_terms: v.nullish(v.array(v.string())),
 		links: v.nullish(vLinks),
 	}),
 	description: v.string(),
@@ -4513,6 +4538,7 @@ export const vUpdateCorrectionRequestNewRelease = v.object({
 			),
 		),
 		localized_titles: v.array(vNewLocalizedTitle),
+		search_terms: v.nullish(v.array(v.string())),
 		links: vLinks,
 		tracks: v.array(vTrackInput),
 	}),
@@ -4554,6 +4580,7 @@ export const vUpdateCorrectionRequestNewSong = v.object({
 			),
 		),
 		localized_titles: v.nullish(v.array(vNewLocalizedName)),
+		search_terms: v.nullish(v.array(v.string())),
 		links: v.nullish(vLinks),
 		relations: v.nullish(v.array(vNewSongRelation)),
 	}),

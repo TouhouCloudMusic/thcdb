@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use catalog_model::value::{ArtistCredit, LocalizedName, LocalizedTitle};
+use domain::text::SearchTerms;
 use entity::enums::SongRelationType;
 pub use input::{
     NewSong, NewSongCredit, NewSongRelation, SongDraft, SongForm,
@@ -127,6 +128,7 @@ pub struct EditData {
     #[schema(value_type = Vec<i32>)]
     pub languages: SortedSet<i32>,
     pub localized_titles: Vec<LocalizedName>,
+    pub search_terms: Vec<String>,
     pub links: Vec<String>,
     pub relations: Vec<NewSongRelation>,
 }
@@ -158,6 +160,10 @@ pub struct Snapshot {
     #[merge(groups_by = |title| title.language_id)]
     #[getter(borrow)]
     localized_titles: SortedSet<LocalizedTitle>,
+    #[serde(default)]
+    #[merge(with = catalog_model::merge::merge_search_terms)]
+    #[getter(borrow)]
+    search_terms: SearchTerms,
     #[merge(ordered)]
     #[getter(deref)]
     links: Vec<String>,
@@ -231,6 +237,7 @@ impl Snapshot {
             credits: self.credits,
             languages: self.languages,
             localized_titles,
+            search_terms: self.search_terms.into(),
             links: self.links,
             relations,
         })

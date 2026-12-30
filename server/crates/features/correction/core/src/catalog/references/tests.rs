@@ -73,7 +73,7 @@ fn song_references_include_both_relation_directions_credits_and_translations()
             "title": "Song", "artists": [{"artist_id": 4}],
             "credits": [{"artist_id": 5, "role_id": 6}, {"artist_id": 7}],
             "languages": [8], "localized_titles": [{"language_id": 9, "title": "Title"}],
-            "links": [],
+            "search_terms": [], "links": [],
             "relations": [
                 {"source_id": 2, "derived_id": 1, "relation_type": "Cover", "description": ""},
                 {"source_id": 1, "derived_id": 3, "relation_type": "Remix", "description": ""}

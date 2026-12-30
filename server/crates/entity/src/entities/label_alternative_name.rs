@@ -6,14 +6,17 @@ use serde::{Deserialize, Serialize};
 #[derive(
     Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize,
 )]
-#[sea_orm(table_name = "label_localized_name")]
+#[sea_orm(table_name = "label_alternative_name")]
 pub struct Model {
-    #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(primary_key)]
+    pub id: i32,
     pub label_id: i32,
-    #[sea_orm(primary_key, auto_increment = false)]
-    pub language_id: i32,
-    #[sea_orm(primary_key, auto_increment = false, column_type = "Text")]
+    pub language_id: Option<i32>,
+    #[sea_orm(column_type = "Text")]
     pub name: String,
+    pub position: Option<i32>,
+    #[sea_orm(column_type = "Text")]
+    pub search_key: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

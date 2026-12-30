@@ -1,0 +1,1 @@
+super::migration!(m20261230_000000_unify_catalog_alternative_names);

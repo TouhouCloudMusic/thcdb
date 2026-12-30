@@ -93,6 +93,8 @@ migrations![
     m20261220_000000_deduplicate_localized_names_titles_and_tenures,
     m20261224_000000_allow_parallel_corrections,
     m20261229_000000_group_correction_snapshot_dates,
+    m20261230_000000_unify_catalog_alternative_names,
+    m20261230_000001_add_catalog_search_keys,
 ];
 
 macro_rules! migration {

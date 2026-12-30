@@ -16,6 +16,7 @@ function prepareLabelEdit(
 ): Partial<LabelFormInput["data"]> {
 	return {
 		...data,
+		search_terms: data.search_terms ?? undefined,
 		localized_names: localizedNames(data.localized_names, references.language),
 		founders: (data.founders ?? []).map(references.artist),
 		dates: DateRange.toInput(data.dates),

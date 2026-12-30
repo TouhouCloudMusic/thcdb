@@ -10,6 +10,8 @@ pub struct Model {
     pub id: i32,
     #[sea_orm(column_type = "Text")]
     pub title: String,
+    #[sea_orm(column_type = "Text")]
+    pub search_key: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -26,8 +28,8 @@ pub enum Relation {
     SongLanguage,
     #[sea_orm(has_many = "super::song_link::Entity")]
     SongLink,
-    #[sea_orm(has_many = "super::song_localized_title::Entity")]
-    SongLocalizedTitle,
+    #[sea_orm(has_many = "super::song_alternative_title::Entity")]
+    SongAlternativeTitle,
     #[sea_orm(has_many = "super::song_lyrics::Entity")]
     SongLyrics,
     #[sea_orm(has_many = "super::song_tag_vote::Entity")]
@@ -70,9 +72,9 @@ impl Related<super::song_link::Entity> for Entity {
     }
 }
 
-impl Related<super::song_localized_title::Entity> for Entity {
+impl Related<super::song_alternative_title::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::SongLocalizedTitle.def()
+        Relation::SongAlternativeTitle.def()
     }
 }
 

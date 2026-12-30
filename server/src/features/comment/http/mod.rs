@@ -148,7 +148,7 @@ mod tests {
         CorrectionStatus, CorrectionType, EntityType, TagType,
     };
     use entity::{correction, tag};
-    use infra_db::SeaOrmRepository;
+    use infra_db::{SeaOrmRepository, search_key};
     use infra_testing::MockUser;
     use sea_orm::ActiveValue::{NotSet, Set};
     use sea_orm::EntityTrait;
@@ -170,12 +170,15 @@ mod tests {
         let commenter = MockUser::with_label("comment-read-commenter")
             .insert(&conn)
             .await?;
+        let name = format!("comment-read-target-{}", author.id);
+        let key = search_key(&name)?;
         let tag = tag::Entity::insert(tag::ActiveModel {
             id: NotSet,
-            name: Set(format!("comment-read-target-{}", author.id)),
+            name: Set(name),
             r#type: Set(TagType::Genre),
             short_description: Set("Comment notification test".to_owned()),
             description: Set("Comment notification test target".to_owned()),
+            search_key: Set(key),
         })
         .exec_with_returning(&conn)
         .await?;

@@ -1,9 +1,9 @@
 use catalog_model::input::EntityIdent;
 use domain::validation::ValidationError;
 use entity::{tag, tag_alternative_name, tag_relation};
-use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseFailure, MutationError};
 use infra_db::query::references_exist;
+use infra_db::{DatabaseTransaction, search_key};
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{
     ActiveModelTrait, ConnectionTrait, EntityTrait, IntoActiveValue,
@@ -56,6 +56,7 @@ async fn create_impl(
             .clone()
             .unwrap_or_default()
             .into_active_value(),
+        search_key: Set(search_key(data.name.as_str())?),
     };
 
     let tag = tag_model.insert(tx).await?;
@@ -91,6 +92,7 @@ async fn create_alt_name(
                 name: Set(name.to_string()),
                 is_origin_language: Set(false),
                 language_id: Set(None),
+                search_key: Set(search_key(name)?),
             })
         })
         .collect::<Result<Vec<_>, DatabaseFailure>>()?;

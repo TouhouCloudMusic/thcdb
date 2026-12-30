@@ -2,13 +2,14 @@ use catalog_model::value::{ArtistCredit, LocalizedTitle};
 use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
+use domain::text::SearchTerms;
 use entity::{
-    song, song_artist, song_credit, song_language, song_link,
-    song_localized_title, song_relation,
+    song, song_alternative_title, song_artist, song_credit, song_language,
+    song_link, song_relation,
 };
 use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
 use infra_db::query::lock_rows;
-use infra_db::{DatabaseTransaction, PositionColumns};
+use infra_db::{DatabaseTransaction, PositionColumns, search_key};
 use infra_error::BoxedError;
 use itertools::Itertools;
 use list_diff::ListDiff;
@@ -26,7 +27,7 @@ use song_core::{
 };
 use sorted_vec::Changes;
 
-use crate::mutation::{credit_row, insert_relations};
+use crate::mutation::{SEARCH_TERMS, credit_row, insert_relations};
 use crate::read::SongText;
 
 const fn relation_key(row: &song_relation::Model) -> RelationKey {
@@ -78,7 +79,7 @@ async fn load_with_relations(
     song: song::Model,
 ) -> Result<Snapshot, DatabaseFailure> {
     let id = song.id;
-    let (artists, credits, languages, localized_titles, links, relations) =
+    let (artists, credits, languages, alternative_titles, links, relations) =
         tokio::try_join!(
             song_artist::Entity::find()
                 .filter(song_artist::Column::SongId.eq(id))
@@ -91,8 +92,10 @@ async fn load_with_relations(
             song_language::Entity::find()
                 .filter(song_language::Column::SongId.eq(id))
                 .all(db),
-            song_localized_title::Entity::find()
-                .filter(song_localized_title::Column::SongId.eq(id))
+            song_alternative_title::Entity::find()
+                .filter(song_alternative_title::Column::SongId.eq(id))
+                .order_by_asc(song_alternative_title::Column::Position)
+                .order_by_asc(song_alternative_title::Column::Id)
                 .all(db),
             song_link::Entity::find()
                 .filter(song_link::Column::SongId.eq(id))
@@ -105,8 +108,9 @@ async fn load_with_relations(
     let SongText {
         song,
         localized_titles,
+        search_terms,
         links,
-    } = SongText::from_storage(song, localized_titles, links);
+    } = SongText::from_storage(song, alternative_titles, links);
 
     let artists = artists
         .into_iter()
@@ -129,20 +133,16 @@ async fn load_with_relations(
 
     let languages = languages.into_iter().map(|row| row.language_id).collect();
 
-    let localized_titles = localized_titles
-        .into_iter()
-        .map(|row| LocalizedTitle {
-            language_id: row.language_id,
-            title: row.title,
-        })
-        .collect();
-
     Ok(Snapshot::builder()
         .title(song.title)
         .artists(artists)
         .credits(credits)
         .languages(languages)
-        .localized_titles(localized_titles)
+        .localized_titles(localized_titles.into_iter().collect())
+        .search_terms(
+            SearchTerms::try_from(search_terms)
+                .map_err(DatabaseFailure::internal)?,
+        )
         .links(links)
         .relations(relations)
         .build())
@@ -344,6 +344,10 @@ async fn apply_localized_titles(
         .into_iter()
         .map(|row| (row.language_id, row.title.clone()))
         .unzip();
+    let search_keys = added
+        .iter()
+        .map(|row| search_key(&row.title))
+        .collect::<Result<Vec<_>, _>>()?;
     let (languages, titles): (Vec<_>, Vec<_>) = added
         .into_iter()
         .map(|row| (row.language_id, row.title.clone()))
@@ -352,19 +356,20 @@ async fn apply_localized_titles(
     tx.execute(Statement::from_sql_and_values(
         tx.get_database_backend(),
         "WITH removed AS (
-            DELETE FROM song_localized_title AS t
+            DELETE FROM song_alternative_title AS t
             USING unnest($2::int[], $3::text[]) AS old(language_id, title)
             WHERE t.song_id = $1 AND t.language_id = old.language_id AND t.title = old.title
         )
-        INSERT INTO song_localized_title (song_id, language_id, title)
-        SELECT $1, language_id, title
-        FROM unnest($4::int[], $5::text[]) AS added(language_id, title)",
+        INSERT INTO song_alternative_title (song_id, language_id, title, search_key)
+        SELECT $1, language_id, title, search_key
+        FROM unnest($4::int[], $5::text[], $6::text[]) AS added(language_id, title, search_key)",
         [
             id.into(),
             removed_languages.into(),
             removed_titles.into(),
             languages.into(),
             titles.into(),
+            search_keys.into(),
         ],
     ))
     .await?;
@@ -511,6 +516,7 @@ impl LockedChanges<'_> {
             song::ActiveModel {
                 id: Set(id),
                 title: Set(proposed.title().to_owned()),
+                search_key: Set(search_key(proposed.title())?),
             }
             .update(tx)
             .await
@@ -543,6 +549,10 @@ impl LockedChanges<'_> {
         )
         .await
         .db_context("update song localized titles")?;
+
+        SEARCH_TERMS
+            .apply(tx, id, baseline.search_terms(), proposed.search_terms())
+            .await?;
 
         apply_links(tx, id, baseline.links(), proposed.links())
             .await

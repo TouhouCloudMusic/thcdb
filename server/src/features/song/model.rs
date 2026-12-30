@@ -29,6 +29,8 @@ pub struct Song {
     pub credits: Vec<SongCredit>,
     pub languages: Vec<Language>,
     pub localized_titles: Vec<LocalizedTitle>,
+    #[serde_with(skip_apply)]
+    pub search_terms: Vec<String>,
     pub links: Vec<String>,
     pub relations: Vec<SongRelation>,
     pub lyrics: Vec<SongLyrics>,

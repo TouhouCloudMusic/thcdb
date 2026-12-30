@@ -1,24 +1,11 @@
 use entity::enums::{ArtistType, TagType};
 use entity::{artist, release, song, tag, user, user_role};
 use fake::{Dummy, Fake, Faker};
+use infra_db::search_key;
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::{ConnectionTrait, DbErr, EntityTrait, IntoActiveModel};
 
 use crate::features::auth::UserRoleEnum;
-
-async fn insert_fixture<E, F>(
-    conn: &impl ConnectionTrait,
-    fixture: F,
-) -> Result<E::Model, DbErr>
-where
-    E: EntityTrait,
-    F: IntoActiveModel<E::ActiveModel>,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
-    E::insert(fixture.into_active_model())
-        .exec_with_returning(conn)
-        .await
-}
 
 #[derive(Clone, Debug, Dummy)]
 pub struct MockUser {
@@ -45,7 +32,9 @@ impl MockUser {
         self,
         conn: &impl ConnectionTrait,
     ) -> Result<user::Model, DbErr> {
-        let user = insert_fixture::<user::Entity, _>(conn, self).await?;
+        let user = user::Entity::insert(self.into_active_model())
+            .exec_with_returning(conn)
+            .await?;
 
         user_role::Entity::insert(user_role::ActiveModel {
             user_id: Set(user.id),
@@ -101,16 +90,14 @@ impl MockSong {
         self,
         conn: &impl ConnectionTrait,
     ) -> Result<song::Model, DbErr> {
-        insert_fixture::<song::Entity, _>(conn, self).await
-    }
-}
-
-impl IntoActiveModel<song::ActiveModel> for MockSong {
-    fn into_active_model(self) -> song::ActiveModel {
-        song::ActiveModel {
+        let key = search_key(&self.title)?;
+        song::Entity::insert(song::ActiveModel {
             id: NotSet,
             title: Set(self.title),
-        }
+            search_key: Set(key),
+        })
+        .exec_with_returning(conn)
+        .await
     }
 }
 
@@ -134,17 +121,18 @@ impl MockArtist {
         self,
         conn: &impl ConnectionTrait,
     ) -> Result<artist::Model, DbErr> {
-        insert_fixture::<artist::Entity, _>(conn, self).await
+        artist::Entity::insert(self.try_into_active_model()?)
+            .exec_with_returning(conn)
+            .await
     }
-}
 
-impl IntoActiveModel<artist::ActiveModel> for MockArtist {
-    fn into_active_model(self) -> artist::ActiveModel {
-        artist::ActiveModel {
+    pub fn try_into_active_model(self) -> Result<artist::ActiveModel, DbErr> {
+        let key = search_key(&self.name)?;
+        Ok(artist::ActiveModel {
             id: NotSet,
             name: Set(self.name),
             artist_type: Set(ArtistType::Solo),
-            text_alias: Set(None),
+            search_key: Set(key),
             start_date: Set(None),
             start_date_precision: Set(None),
             end_date: Set(None),
@@ -155,7 +143,7 @@ impl IntoActiveModel<artist::ActiveModel> for MockArtist {
             start_location_country: Set(None),
             start_location_province: Set(None),
             start_location_city: Set(None),
-        }
+        })
     }
 }
 
@@ -181,13 +169,7 @@ impl MockRelease {
         self,
         conn: &impl ConnectionTrait,
     ) -> Result<release::Model, DbErr> {
-        insert_fixture::<release::Entity, _>(conn, self).await
-    }
-}
-
-impl IntoActiveModel<release::ActiveModel> for MockRelease {
-    fn into_active_model(self) -> release::ActiveModel {
-        infra_testing::release::release_row(self.title, None)
+        infra_testing::release::insert_release(conn, &self.title, None).await
     }
 }
 
@@ -218,18 +200,20 @@ impl MockTag {
         self,
         conn: &impl ConnectionTrait,
     ) -> Result<tag::Model, DbErr> {
-        insert_fixture::<tag::Entity, _>(conn, self).await
+        tag::Entity::insert(self.try_into_active_model()?)
+            .exec_with_returning(conn)
+            .await
     }
-}
 
-impl IntoActiveModel<tag::ActiveModel> for MockTag {
-    fn into_active_model(self) -> tag::ActiveModel {
-        tag::ActiveModel {
+    pub fn try_into_active_model(self) -> Result<tag::ActiveModel, DbErr> {
+        let key = search_key(&self.name)?;
+        Ok(tag::ActiveModel {
             id: NotSet,
             name: Set(self.name),
             r#type: Set(TagType::Genre),
             short_description: Set(self.short_description),
             description: Set(self.description),
-        }
+            search_key: Set(key),
+        })
     }
 }

@@ -16,7 +16,7 @@ export type Artist = {
 	/**
 	 * Aliases without own page
 	 */
-	text_aliases?: Array<string> | null
+	text_aliases?: Array<string>
 	start_date?: null | DateWithPrecision
 	end_date?: null | DateWithPrecision
 	/**
@@ -194,7 +194,9 @@ export type ConflictGroupEventEditField = {
 }
 
 export type ConflictGroupLabelEditField = {
-	fields: Array<"name" | "dates" | "founders" | "localized_names" | "links">
+	fields: Array<
+		"name" | "dates" | "founders" | "localized_names" | "search_terms" | "links"
+	>
 }
 
 export type ConflictGroupReleaseEditField = {
@@ -209,6 +211,7 @@ export type ConflictGroupReleaseEditField = {
 		| "discs"
 		| "release_events"
 		| "localized_titles"
+		| "search_terms"
 		| "links"
 		| "tracks"
 	>
@@ -221,6 +224,7 @@ export type ConflictGroupSongEditField = {
 		| "credits"
 		| "languages"
 		| "localized_titles"
+		| "search_terms"
 		| "links"
 		| "relations"
 	>
@@ -461,6 +465,7 @@ export type CreateCorrectionRequestNewLabel = {
 		dates?: null | DateRange
 		founders?: Array<number> | null
 		localized_names?: Array<NewLocalizedName> | null
+		search_terms?: Array<string> | null
 		links?: null | Links
 	}
 	description: string
@@ -481,6 +486,7 @@ export type CreateCorrectionRequestNewRelease = {
 		discs: Array<DiscInput>
 		release_events: Array<number>
 		localized_titles: Array<NewLocalizedTitle>
+		search_terms?: Array<string> | null
 		links: Links
 		tracks: Array<TrackInput>
 	}
@@ -497,6 +503,7 @@ export type CreateCorrectionRequestNewSong = {
 		credits?: Array<NewSongCredit> | null
 		languages?: Array<number> | null
 		localized_titles?: Array<NewLocalizedName> | null
+		search_terms?: Array<string> | null
 		links?: null | Links
 		relations?: Array<NewSongRelation> | null
 	}
@@ -1403,6 +1410,7 @@ export type Label = {
 	dissolved_date?: null | DateWithPrecision
 	founders: Array<SimpleArtist>
 	localized_names: Array<LocalizedName>
+	search_terms: Array<string>
 	links: Array<string>
 }
 
@@ -1492,6 +1500,7 @@ export type MergedLabel = {
 	dates?: null | DateRange
 	founders?: Array<number>
 	localized_names?: Array<RawLocalizedName>
+	search_terms?: Array<string>
 	links?: Array<string>
 }
 
@@ -1506,6 +1515,7 @@ export type MergedRelease = {
 	discs?: Array<DiscInput>
 	release_events?: Array<number>
 	localized_titles?: Array<RawLocalizedTitle>
+	search_terms?: Array<string>
 	links?: Array<string>
 	tracks?: Array<Track>
 }
@@ -1516,6 +1526,7 @@ export type MergedSong = {
 	credits?: Array<NewSongCredit>
 	languages?: Array<number>
 	localized_titles?: Array<RawLocalizedName>
+	search_terms?: Array<string>
 	links?: Array<string>
 	relations?: Array<NewSongRelation>
 }
@@ -1615,6 +1626,7 @@ export type NewCorrectionNewLabel = {
 		dates?: null | DateRange
 		founders?: Array<number> | null
 		localized_names?: Array<NewLocalizedName> | null
+		search_terms?: Array<string> | null
 		links?: null | Links
 	}
 	description: string
@@ -1632,6 +1644,7 @@ export type NewCorrectionNewRelease = {
 		discs: Array<DiscInput>
 		release_events: Array<number>
 		localized_titles: Array<NewLocalizedTitle>
+		search_terms?: Array<string> | null
 		links: Links
 		tracks: Array<TrackInput>
 	}
@@ -1645,6 +1658,7 @@ export type NewCorrectionNewSong = {
 		credits?: Array<NewSongCredit> | null
 		languages?: Array<number> | null
 		localized_titles?: Array<NewLocalizedName> | null
+		search_terms?: Array<string> | null
 		links?: null | Links
 		relations?: Array<NewSongRelation> | null
 	}
@@ -1695,6 +1709,7 @@ export type NewLabel = {
 	dates?: null | DateRange
 	founders?: Array<number> | null
 	localized_names?: Array<NewLocalizedName> | null
+	search_terms?: Array<string> | null
 	links?: null | Links
 }
 
@@ -1725,6 +1740,7 @@ export type NewRelease = {
 	discs: Array<DiscInput>
 	release_events: Array<number>
 	localized_titles: Array<NewLocalizedTitle>
+	search_terms?: Array<string> | null
 	links: Links
 	tracks: Array<TrackInput>
 }
@@ -1735,6 +1751,7 @@ export type NewSong = {
 	credits?: Array<NewSongCredit> | null
 	languages?: Array<number> | null
 	localized_titles?: Array<NewLocalizedName> | null
+	search_terms?: Array<string> | null
 	links?: null | Links
 	relations?: Array<NewSongRelation> | null
 }
@@ -2107,6 +2124,7 @@ export type Release = {
 	credits?: Array<ReleaseCredit>
 	catalog_nums?: Array<CatalogNumber>
 	localized_titles?: Array<LocalizedTitle>
+	search_terms?: Array<string>
 	discs?: Array<ReleaseDisc>
 	tracks?: Array<ReleaseTrack>
 	events?: Array<SimpleEvent>
@@ -2270,6 +2288,7 @@ export type Song = {
 	credits?: Array<SongCredit>
 	languages?: Array<Language>
 	localized_titles?: Array<LocalizedTitle>
+	search_terms: Array<string>
 	links?: Array<string>
 	relations?: Array<SongRelation>
 	lyrics?: Array<SongLyrics>
@@ -2542,6 +2561,7 @@ export type UpdateCorrectionRequestNewLabel = {
 		dates?: null | DateRange
 		founders?: Array<number> | null
 		localized_names?: Array<NewLocalizedName> | null
+		search_terms?: Array<string> | null
 		links?: null | Links
 	}
 	description: string
@@ -2563,6 +2583,7 @@ export type UpdateCorrectionRequestNewRelease = {
 		discs: Array<DiscInput>
 		release_events: Array<number>
 		localized_titles: Array<NewLocalizedTitle>
+		search_terms?: Array<string> | null
 		links: Links
 		tracks: Array<TrackInput>
 	}
@@ -2580,6 +2601,7 @@ export type UpdateCorrectionRequestNewSong = {
 		credits?: Array<NewSongCredit> | null
 		languages?: Array<number> | null
 		localized_titles?: Array<NewLocalizedName> | null
+		search_terms?: Array<string> | null
 		links?: null | Links
 		relations?: Array<NewSongRelation> | null
 	}

@@ -28,6 +28,7 @@ describe("label editor", () => {
 		expect.hasAssertions()
 		const candidate: NewLabel = {
 			name: label.name,
+			search_terms: ["Alternate label name"],
 			localized_names: [{ language_id: language.id, name: "レーベル" }],
 			dates: { start: label.founded_date, end: label.dissolved_date },
 			founders: [founder.id],
@@ -65,6 +66,7 @@ describe("label editor", () => {
 						precision: "Month",
 					},
 				},
+				search_terms: ["Alternate label name"],
 				founders: [founder],
 				links: ["https://example.com/label"],
 			},

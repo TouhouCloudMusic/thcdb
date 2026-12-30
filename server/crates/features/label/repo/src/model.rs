@@ -5,7 +5,7 @@ use catalog_model::diagnostics::{warn_invalid_ident, warn_invalid_link};
 use catalog_model::read::LocalizedName;
 use domain::date::DateWithPrecision;
 use entity::{
-    label, label_founder, label_link, label_localized_name, language,
+    label, label_alternative_name, label_founder, label_link, language,
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -18,6 +18,7 @@ pub struct Label {
     pub dissolved_date: Option<DateWithPrecision>,
     pub founders: Vec<SimpleArtist>,
     pub localized_names: Vec<LocalizedName>,
+    pub search_terms: Vec<String>,
     pub links: Vec<String>,
 }
 
@@ -25,7 +26,7 @@ impl Label {
     pub(super) fn from_storage(
         label: label::Model,
         founders: Vec<label_founder::Model>,
-        names: Vec<label_localized_name::Model>,
+        names: Vec<label_alternative_name::Model>,
         links: Vec<label_link::Model>,
         founders_by_id: &HashMap<i32, SimpleArtist>,
         langs: &[language::Model],
@@ -57,27 +58,30 @@ impl Label {
             })
             .collect();
 
-        let localized_names = names
-            .into_iter()
-            .map(|model| {
+        let mut localized_names = Vec::new();
+        let mut search_terms = Vec::new();
+        for row in names {
+            if let Some(language_id) = row.language_id {
                 warn_invalid_ident(
                     "label",
                     label.id,
                     "localized_names",
-                    &model.name,
+                    &row.name,
                 );
                 let language = langs
                     .iter()
-                    .find(|language| language.id == model.language_id)
+                    .find(|language| language.id == language_id)
                     .expect("each language referenced by a localized label name should be loaded")
                     .clone()
                     .into();
-                LocalizedName {
-                    name: model.name,
+                localized_names.push(LocalizedName {
+                    name: row.name,
                     language,
-                }
-            })
-            .collect();
+                });
+            } else {
+                search_terms.push(row.name);
+            }
+        }
 
         warn_invalid_ident("label", label.id, "name", &label.name);
         let links = links
@@ -96,6 +100,7 @@ impl Label {
             dissolved_date,
             founders,
             localized_names,
+            search_terms,
             links,
         }
     }

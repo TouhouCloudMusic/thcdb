@@ -4,7 +4,9 @@ use domain::correction::{
 };
 use entity::{tag, tag_alternative_name, tag_relation};
 use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
-use infra_db::{AlternativeNameRow, DatabaseTransaction, OrderedRowChanges};
+use infra_db::{
+    AlternativeNameRow, DatabaseTransaction, OrderedRowChanges, search_key,
+};
 use infra_error::BoxedError;
 use list_diff::ListDiff;
 use sea_orm::ActiveValue::{NotSet, Set, Unchanged};
@@ -120,6 +122,10 @@ async fn apply_alternative_names(
         .into_iter()
         .map(|row| (row.position, row.name.to_owned()))
         .unzip();
+    let search_keys = names
+        .iter()
+        .map(|name| search_key(name))
+        .collect::<Result<Vec<_>, _>>()?;
     tx.execute(Statement::from_sql_and_values(
         tx.get_database_backend(),
         "WITH removed AS (
@@ -130,10 +136,18 @@ async fn apply_alternative_names(
             FROM unnest($3::int[], $4::int[]) AS target(id, pos)
             WHERE n.tag_id = $1 AND n.id = target.id
         )
-        INSERT INTO tag_alternative_name (tag_id, position, name, is_origin_language)
-        SELECT $1, pos, name, false
-        FROM unnest($5::int[], $6::text[]) AS added(pos, name)",
-        [id.into(), removed.into(), moved_ids.into(), positions.into(), new_positions.into(), names.into()],
+        INSERT INTO tag_alternative_name (tag_id, position, name, search_key, is_origin_language)
+        SELECT $1, pos, name, search_key, false
+        FROM unnest($5::int[], $6::text[], $7::text[]) AS added(pos, name, search_key)",
+        [
+            id.into(),
+            removed.into(),
+            moved_ids.into(),
+            positions.into(),
+            new_positions.into(),
+            names.into(),
+            search_keys.into(),
+        ],
     ))
     .await?;
     Ok(())
@@ -217,6 +231,7 @@ async fn write_changes(
     };
     if baseline.name() != proposed.name() {
         tag.name = Set(proposed.name().to_owned());
+        tag.search_key = Set(search_key(proposed.name())?);
     }
     if baseline.r#type() != proposed.r#type() {
         tag.r#type = Set(proposed.r#type());

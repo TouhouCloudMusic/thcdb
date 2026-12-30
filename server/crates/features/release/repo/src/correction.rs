@@ -6,13 +6,14 @@ use domain::correction::{
     ApplyOutcome, SubmittedChanges, decode_snapshots, matches_baseline,
 };
 use domain::date::{DatePrecision, DateRange, DateWithPrecision};
+use domain::text::SearchTerms;
 use entity::{
-    release, release_artist, release_catalog_number, release_credit,
-    release_disc, release_event, release_link, release_localized_title,
-    release_track, release_track_artist,
+    release, release_alternative_title, release_artist, release_catalog_number,
+    release_credit, release_disc, release_event, release_link, release_track,
+    release_track_artist,
 };
 use infra_db::error::{DatabaseError, DatabaseFailure};
-use infra_db::{DatabaseTransaction, PositionColumns};
+use infra_db::{DatabaseTransaction, PositionColumns, search_key};
 use infra_error::BoxedError;
 use sea_orm::ActiveValue::Set;
 use sea_orm::sea_query::LockType;
@@ -25,7 +26,8 @@ use sorted_vec::Changes;
 
 pub use crate::mutation::Snapshot;
 use crate::mutation::{
-    self, DiscInput, Track, localized_title_rows, update_release_events,
+    self, DiscInput, SEARCH_TERMS, Track, localized_title_rows,
+    update_release_events,
 };
 
 mod ordered;
@@ -141,8 +143,10 @@ pub async fn load(
         .into_iter()
         .map(|row| row.event_id)
         .collect();
-    let localized_titles = release_localized_title::Entity::find()
-        .filter(release_localized_title::Column::ReleaseId.eq(id))
+    let alternative_titles = release_alternative_title::Entity::find()
+        .filter(release_alternative_title::Column::ReleaseId.eq(id))
+        .order_by_asc(release_alternative_title::Column::Position)
+        .order_by_asc(release_alternative_title::Column::Id)
         .all(db)
         .await?;
     let links = release_link::Entity::find()
@@ -151,16 +155,21 @@ pub async fn load(
         .all(db)
         .await?;
 
-    let localized_titles = localized_titles
-        .into_iter()
-        .map(|row| {
+    let mut localized_titles = Vec::new();
+    let mut search_terms = Vec::new();
+    for row in alternative_titles {
+        if let Some(language_id) = row.language_id {
             warn_invalid_ident("release", id, "localized_title", &row.title);
-            LocalizedTitle {
-                language_id: row.language_id,
+            localized_titles.push(LocalizedTitle {
+                language_id,
                 title: row.title,
-            }
-        })
-        .collect();
+            });
+        } else {
+            search_terms.push(row.title);
+        }
+    }
+    let search_terms = SearchTerms::try_from(search_terms)
+        .map_err(DatabaseFailure::internal)?;
 
     warn_invalid_ident("release", id, "title", &model.title);
     let links = links
@@ -197,7 +206,8 @@ pub async fn load(
             .credits(credits)
             .discs(discs)
             .release_events(release_events)
-            .localized_titles(localized_titles)
+            .localized_titles(localized_titles.into())
+            .search_terms(search_terms)
             .links(links)
             .tracks(tracks)
             .build(),
@@ -225,7 +235,7 @@ async fn update_localized_titles(
     id: i32,
     Changes { removed, added }: Changes<'_, LocalizedTitle>,
 ) -> Result<(), DbErr> {
-    use release_localized_title::{Column, Entity};
+    use release_alternative_title::{Column, Entity};
 
     let delete = if removed.is_empty() {
         None
@@ -257,7 +267,7 @@ async fn update_localized_titles(
         backend.build(&delete)
     } else {
         let mut insert =
-            Entity::insert_many(localized_title_rows(id, added)).into_query();
+            Entity::insert_many(localized_title_rows(id, added)?).into_query();
         if let Some(delete) = delete {
             let mut removed = CommonTableExpression::new();
             removed.table_name(Alias::new("removed")).query(delete);
@@ -304,6 +314,7 @@ async fn write_changes(
     let mut model = <release::ActiveModel as Default>::default();
     if baseline.title() != proposed.title() {
         model.title = Set(proposed.title().to_owned());
+        model.search_key = Set(search_key(proposed.title())?);
     }
     if baseline.release_type() != proposed.release_type() {
         model.release_type = Set(proposed.release_type());
@@ -353,6 +364,9 @@ async fn write_changes(
             .collect(),
     )
     .await?;
+    SEARCH_TERMS
+        .apply(tx, id, baseline.search_terms(), proposed.search_terms())
+        .await?;
     update_links(tx, id, baseline.links(), proposed.links()).await?;
 
     if baseline.discs() != proposed.discs()

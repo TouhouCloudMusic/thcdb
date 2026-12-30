@@ -19,6 +19,7 @@ import { CorrectionFormActions } from "~/view/correction/submission/CorrectionFo
 import { CorrectionSubmissionError } from "~/view/correction/submission/CorrectionSubmissionError"
 import { createEntityFormSubmit } from "~/view/correction/submission/form"
 import { ArtistsField } from "~/view/entity/ArtistsField"
+import { SearchTermsField } from "~/view/entity/SearchTermsField"
 
 import { SongCreditsField } from "./comp/SongCreditsField"
 import { SongLanguagesField } from "./comp/SongLanguagesField"
@@ -39,6 +40,7 @@ function FormContent(props: Props) {
 		) ?? { data: { links: [] } },
 	})
 
+	const searchTerms = useArrayField(form, { path: ["data", "search_terms"] })
 	const links = useArrayField(form, { path: ["data", "links"] })
 
 	if (import.meta.env.DEV) {
@@ -105,6 +107,9 @@ function FormContent(props: Props) {
 					</EditField>
 					<EditField field="localized_titles">
 						<SongLocalizedTitlesField of={form} />
+					</EditField>
+					<EditField field="search_terms">
+						<SearchTermsField field={searchTerms} />
 					</EditField>
 					<EditField field="credits">
 						<SongCreditsField of={form} />

@@ -19,6 +19,7 @@ import * as typography from "~/style/typography"
 import type { EntityFormProps } from "~/view/correction/model"
 import { CorrectionFormActions } from "~/view/correction/submission/CorrectionFormActions"
 import { createEntityFormSubmit } from "~/view/correction/submission/form"
+import { SearchTermsField } from "~/view/entity/SearchTermsField"
 
 import { LabelDateFields } from "./comp/LabelDateFields"
 import { LabelFormDesc } from "./comp/LabelFormDesc"
@@ -85,6 +86,7 @@ export function EditLabelPage(props: Props): JSX.Element {
 		},
 	})
 
+	const searchTerms = useArrayField(form, { path: ["data", "search_terms"] })
 	const links = useArrayField(form, { path: ["data", "links"] })
 
 	const { CorrectionForm, formProps, EditField, actionProps, submissionError } =
@@ -132,6 +134,15 @@ export function EditLabelPage(props: Props): JSX.Element {
 							styles={styles.fieldPlacement}
 						>
 							<LabelLocalizedNamesField styles={styles.fieldPlacement} />
+						</EditField>
+						<EditField
+							field="search_terms"
+							styles={styles.fieldPlacement}
+						>
+							<SearchTermsField
+								field={searchTerms}
+								styles={styles.fieldPlacement}
+							/>
 						</EditField>
 						<EditField
 							field="founders"

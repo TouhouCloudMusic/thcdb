@@ -9,7 +9,7 @@ use sea_orm::ActiveValue::Set;
 use sea_orm::sqlx::postgres::PgPoolOptions;
 use sea_orm::{
     ActiveEnum, ActiveModelTrait, ConnectionTrait, EntityTrait,
-    IntoActiveModel, SqlxPostgresConnector,
+    SqlxPostgresConnector,
 };
 use serde_json::json;
 
@@ -46,7 +46,7 @@ async fn filtered_tags_are_paged_once_each_by_their_latest_correction()
     let single = MockTag::named("single").insert(&tx).await?.id;
     let pending = MockTag::named("pending").insert(&tx).await?.id;
     let unrelated = MockTag::named("unrelated").insert(&tx).await?.id;
-    let mut other = MockTag::named("descriptor").into_active_model();
+    let mut other = MockTag::named("descriptor").try_into_active_model()?;
     other.r#type = Set(TagType::Descriptor);
     let descriptor = other.insert(&tx).await?.id;
 

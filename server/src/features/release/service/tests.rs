@@ -3,8 +3,8 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use axum::Router;
 use entity::{
-    credit_role, release_catalog_number, release_credit, release_disc,
-    release_link, release_track,
+    credit_role, release_alternative_title, release_catalog_number,
+    release_credit, release_disc, release_link, release_track,
 };
 use infra_testing::MockUser;
 use release_repo::mutation::NewRelease;
@@ -97,6 +97,7 @@ async fn assert_approved_release(
 ) -> Result<()> {
     let release = release_detail(conn, release_id).await?;
     assert_eq!(release.title, "After approval");
+    assert_eq!(release.search_terms, ["Old", "Alias"]);
 
     let after = release_rows(conn, release_id).await?;
     let tracks = &after.tracks;
@@ -195,6 +196,7 @@ async fn approving_a_release_edit_preserves_ids_of_unchanged_rows() -> Result<()
     .last_insert_id;
     let release_id = test_support::create(&app, &author, "release", json!({
         "title": "Before approval",
+        "search_terms": ["Old", "Alias"],
         "release_type": "Album",
         "artists": [],
         "catalog_numbers": [{"catalog_number": "OLD"}, {"catalog_number": "KEEP"}],
@@ -331,18 +333,35 @@ async fn approval_keeps_the_submitted_release_order_and_existing_disc_and_track_
     let id = test_support::create(&app, &author, "release", json!({
         "title": "Repeated song", "release_type": "Album",
         "artists": [], "catalog_numbers": [], "credits": [], "release_events": [first, second],
-        "localized_titles": [], "links": [],
+        "localized_titles": [{"language_id": 1, "title": "Keep"}], "links": [],
         "discs": [{"name": "A"}, {"name": "B"}],
         "tracks": [
             {"song_id": song.id, "disc_index": 0, "artists": []},
             {"song_id": song.id, "disc_index": 1, "artists": []}
         ]
     })).await?;
+    // Insert in reverse position order so ordering by ID would be observable.
+    let aliases = [(1, "Alpha"), (0, "Zulu")].map(|(position, title)| {
+        release_alternative_title::ActiveModel {
+            release_id: Set(id),
+            title: Set(title.to_owned()),
+            search_key: Set(title.to_owned()),
+            position: Set(Some(position)),
+            ..Default::default()
+        }
+    });
+    release_alternative_title::Entity::insert_many(aliases)
+        .exec(conn)
+        .await?;
+
     let before = release_detail(conn, id).await?;
+    assert_eq!(before.search_terms, ["Zulu", "Alpha"]);
     let editor =
         test_support::open_editor(&app, &author, "release", id, None).await?;
-    let mut input: NewRelease =
-        serde_json::from_value(editor["baseline_snapshot"].clone())?;
+    let baseline = &editor["baseline_snapshot"];
+    assert_eq!(baseline["search_terms"], json!(["Zulu", "Alpha"]));
+    let mut input: NewRelease = serde_json::from_value(baseline.clone())?;
+    input.search_terms = Some(Default::default());
     input.release_events.reverse();
     input.discs.reverse();
     input

@@ -96,6 +96,7 @@ pub struct Release {
     pub credits: Vec<ReleaseCredit>,
     pub catalog_nums: Vec<CatalogNumber>,
     pub localized_titles: Vec<LocalizedTitle>,
+    pub search_terms: Vec<String>,
     pub discs: Vec<ReleaseDisc>,
     pub tracks: Vec<ReleaseTrack>,
     pub events: Vec<SimpleEvent>,

@@ -4,7 +4,7 @@ use std::future::Future;
 use artist_repo::credits::load_artist_credits;
 use artist_repo::model::CreditedArtist;
 use domain::language::Language;
-use entity::{event, release, release_event};
+use entity::{event, release, release_alternative_title, release_event};
 use infra_db::DatabaseTransaction;
 use infra_db::error::DatabaseFailure;
 use itertools::Itertools;
@@ -19,7 +19,7 @@ use crate::detail::{SimpleEvent, SongRef};
 struct BaseEntities {
     artists: HashMap<i32, Vec<CreditedArtist>>,
     catalog_numbers: Vec<Vec<entity::release_catalog_number::Model>>,
-    localized_titles: Vec<Vec<entity::release_localized_title::Model>>,
+    alternative_titles: Vec<Vec<release_alternative_title::Model>>,
     links: Vec<Vec<entity::release_link::Model>>,
     discs: Vec<Vec<entity::release_disc::Model>>,
     tracks: Vec<Vec<entity::release_track::Model>>,
@@ -35,8 +35,7 @@ struct TrackDetails {
 pub(super) struct RelatedEntities<'a> {
     pub(super) artists: HashMap<i32, Vec<CreditedArtist>>,
     pub(super) catalog_numbers: Vec<Vec<entity::release_catalog_number::Model>>,
-    pub(super) localized_titles:
-        Vec<Vec<entity::release_localized_title::Model>>,
+    pub(super) alternative_titles: Vec<Vec<release_alternative_title::Model>>,
     pub(super) links: Vec<Vec<entity::release_link::Model>>,
     pub(super) languages: &'a HashMap<i32, Language>,
     pub(super) discs: Vec<Vec<entity::release_disc::Model>>,
@@ -66,7 +65,7 @@ impl<'a> RelatedEntities<'a> {
             let BaseEntities {
                 artists,
                 catalog_numbers,
-                localized_titles,
+                alternative_titles,
                 links,
                 discs,
                 tracks,
@@ -113,7 +112,7 @@ impl<'a> RelatedEntities<'a> {
             Ok(Self {
                 artists,
                 catalog_numbers,
-                localized_titles,
+                alternative_titles,
                 links,
                 languages,
                 discs,
@@ -154,8 +153,15 @@ impl<'a> RelatedEntities<'a> {
                 )
                 .await?;
 
-            let localized_titles = releases
-                .load_many(entity::release_localized_title::Entity, db)
+            let alternative_titles = releases
+                .load_many(
+                    release_alternative_title::Entity::find()
+                        .order_by_asc(
+                            release_alternative_title::Column::Position,
+                        )
+                        .order_by_asc(release_alternative_title::Column::Id),
+                    db,
+                )
                 .await?;
 
             let links = releases
@@ -216,7 +222,7 @@ impl<'a> RelatedEntities<'a> {
             Ok(BaseEntities {
                 artists,
                 catalog_numbers,
-                localized_titles,
+                alternative_titles,
                 links,
                 discs,
                 tracks,

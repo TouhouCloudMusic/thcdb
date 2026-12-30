@@ -192,6 +192,10 @@ msgstr "添加艺术家图片"
 msgid "Add disc"
 msgstr "添加碟片"
 
+#: src/component/form/ExternalLinksField.tsx
+msgid "Add link"
+msgstr "添加链接"
+
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Add membership period"
 msgstr "添加时间段"
@@ -199,6 +203,10 @@ msgstr "添加时间段"
 #: src/view/image_queue/detail/view.tsx
 msgid "Add release cover"
 msgstr "添加发行封面"
+
+#: src/view/entity/SearchTermsField.tsx
+msgid "Add search term"
+msgstr "添加检索词"
 
 #: src/view/entity_tags/EntityTags.tsx
 msgid "Add tag"
@@ -2310,6 +2318,10 @@ msgstr "从收藏中移除"
 msgid "Remove localized title"
 msgstr "移除本地化标题"
 
+#: src/component/form/ExternalLinksField.tsx
+msgid "Remove link"
+msgstr "移除链接"
+
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Remove membership period"
 msgstr "删除时间段"
@@ -2318,6 +2330,10 @@ msgstr "删除时间段"
 #: src/view/entity/CreditReferenceName.tsx
 msgid "Remove role"
 msgstr "删除角色"
+
+#: src/view/entity/SearchTermsField.tsx
+msgid "Remove search term"
+msgstr "移除检索词"
 
 #: src/view/release/edit/comp/TrackFieldItem.tsx
 msgid "Remove track"
@@ -2521,6 +2537,16 @@ msgstr "搜索标签"
 #: src/view/entity_tags/EntityTagAddDialog.tsx
 msgid "Search tag..."
 msgstr "搜索标签..."
+
+#: src/view/entity/SearchTermsField.tsx
+msgid "Search term"
+msgstr "检索词"
+
+#: src/view/correction/CorrectionMerge.tsx
+#: src/view/correction/DiffEntries.tsx
+#: src/view/entity/SearchTermsField.tsx
+msgid "Search terms"
+msgstr "检索词"
 
 #: src/component/form/SearchDialog/EntitySearchDialog.tsx
 msgid "Search..."

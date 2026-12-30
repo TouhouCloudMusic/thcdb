@@ -1,4 +1,5 @@
-use entity::{release, release_rating, song, song_rating};
+use entity::{release_rating, song, song_rating};
+use infra_db::search_key;
 use infra_testing::MockUser;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
@@ -11,18 +12,15 @@ async fn create_target(
 ) -> anyhow::Result<RatingTarget> {
     let id = match kind {
         RatingTargetKind::Release => {
-            release::Entity::insert(release::ActiveModel {
-                title: Set("rating release".to_string()),
-                release_type: Set(entity::enums::ReleaseType::Album),
-                ..Default::default()
-            })
-            .exec_with_returning(conn)
-            .await?
-            .id
+            infra_testing::release::insert_release(conn, "rating release", None)
+                .await?
+                .id
         }
         RatingTargetKind::Song => {
+            let title = "rating song";
             song::Entity::insert(song::ActiveModel {
-                title: Set("rating song".to_string()),
+                title: Set(title.to_string()),
+                search_key: Set(search_key(title)?),
                 ..Default::default()
             })
             .exec_with_returning(conn)

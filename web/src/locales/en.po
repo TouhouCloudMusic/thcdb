@@ -192,6 +192,10 @@ msgstr "Add artist profile image"
 msgid "Add disc"
 msgstr "Add disc"
 
+#: src/component/form/ExternalLinksField.tsx
+msgid "Add link"
+msgstr "Add link"
+
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Add membership period"
 msgstr "Add membership period"
@@ -199,6 +203,10 @@ msgstr "Add membership period"
 #: src/view/image_queue/detail/view.tsx
 msgid "Add release cover"
 msgstr "Add release cover"
+
+#: src/view/entity/SearchTermsField.tsx
+msgid "Add search term"
+msgstr "Add search term"
 
 #: src/view/entity_tags/EntityTags.tsx
 msgid "Add tag"
@@ -2310,6 +2318,10 @@ msgstr "Remove from collection"
 msgid "Remove localized title"
 msgstr "Remove localized title"
 
+#: src/component/form/ExternalLinksField.tsx
+msgid "Remove link"
+msgstr "Remove link"
+
 #: src/view/artist/edit/comp/Membership/tenure.tsx
 msgid "Remove membership period"
 msgstr "Remove membership period"
@@ -2318,6 +2330,10 @@ msgstr "Remove membership period"
 #: src/view/entity/CreditReferenceName.tsx
 msgid "Remove role"
 msgstr "Remove role"
+
+#: src/view/entity/SearchTermsField.tsx
+msgid "Remove search term"
+msgstr "Remove search term"
 
 #: src/view/release/edit/comp/TrackFieldItem.tsx
 msgid "Remove track"
@@ -2521,6 +2537,16 @@ msgstr "Search Tag"
 #: src/view/entity_tags/EntityTagAddDialog.tsx
 msgid "Search tag..."
 msgstr "Search tag..."
+
+#: src/view/entity/SearchTermsField.tsx
+msgid "Search term"
+msgstr "Search term"
+
+#: src/view/correction/CorrectionMerge.tsx
+#: src/view/correction/DiffEntries.tsx
+#: src/view/entity/SearchTermsField.tsx
+msgid "Search terms"
+msgstr "Search terms"
 
 #: src/component/form/SearchDialog/EntitySearchDialog.tsx
 msgid "Search..."

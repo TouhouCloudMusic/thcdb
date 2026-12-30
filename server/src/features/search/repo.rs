@@ -1,23 +1,15 @@
 use artist_repo::list::{ArtistListItem, ArtistRow};
 use domain::pagination::CursorResponse;
-use entity::{
-    artist, artist_localized_name, event, event_alternative_name, label,
-    label_localized_name, release, release_localized_title, song,
-    song_localized_title, tag, tag_alternative_name,
-};
 use event_repo::{EventListItem, EventRow};
 use infra_db::DatabaseTransaction;
+use infra_db::name_search::{NameSearch, NameSearchMode};
 use label_repo::{LabelListItem, LabelRow};
 use release_repo::ReleaseListItem;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityName, EntityTrait, PartialModelTrait,
-    QuerySelect, QueryTrait, Select,
+    ConnectionTrait, EntityTrait, PartialModelTrait, QuerySelect, QueryTrait,
+    Select,
 };
-use sea_query::extension::postgres::PgBinOper;
-use sea_query::{
-    Alias, Expr, ExprTrait, Func, JoinType, NullOrdering, Order, Query,
-    SelectStatement, SimpleExpr, UnionType,
-};
+use sea_query::{Alias, SimpleExpr};
 use song_repo::list::{SongListing, SongRow};
 use tag_repo::{TagListItem, TagRow};
 
@@ -27,97 +19,20 @@ use crate::infra::database::error::{DatabaseError, DatabaseResultExt};
 #[cfg(all(test, feature = "integration-test"))]
 mod integration_tests;
 
-fn match_name_select(keyword: &str, names: SelectStatement) -> SelectStatement {
-    let search_term = Func::lower(keyword);
-    let lower_name = Func::lower(Expr::col(Alias::new("name")));
-
-    let id = Alias::new("id");
-    let dist = Alias::new("dist");
-    let matched_name = Alias::new("matched_name");
-
-    Query::select()
-        .distinct_on([id.clone()])
-        .column(id.clone())
-        .expr_as(
-            lower_name
-                .clone()
-                .binary(PgBinOper::SimilarityDistance, search_term.clone()),
-            dist.clone(),
-        )
-        .column(matched_name.clone())
-        .from_subquery(names, Alias::new("names"))
-        .and_where(if keyword.chars().count() < 3 {
-            lower_name.like(format!("{keyword}%").to_lowercase())
-        } else {
-            lower_name.binary(PgBinOper::Similarity, search_term)
-        })
-        .order_by(id, Order::Asc)
-        .order_by(dist, Order::Asc)
-        .order_by_with_nulls(matched_name, Order::Asc, NullOrdering::First)
-        .to_owned()
-}
-
-fn ranked_select<E: EntityTrait, A: ColumnTrait>(
-    search_term: &str,
-    (entity_id, primary_name): (E::Column, E::Column),
-    (alternative_id, alternative_name): (A, A),
-) -> (Select<E>, SimpleExpr) {
-    let id = Alias::new("id");
-    let name = Alias::new("name");
-    let dist = Alias::new("dist");
-    let matched_name = Alias::new("matched_name");
-
-    let names = Query::select()
-        .expr_as(entity_id.into_expr(), id.clone())
-        .expr_as(primary_name.into_expr(), name.clone())
-        .expr_as(Expr::val(None::<String>), matched_name.clone())
-        .from(E::default().table_ref())
-        .union(
-            UnionType::All,
-            Query::select()
-                .expr_as(alternative_id.into_expr(), id.clone())
-                .expr_as(alternative_name.into_expr(), name)
-                .expr_as(alternative_name.into_expr(), matched_name.clone())
-                .from(A::EntityName::default().table_ref())
-                .to_owned(),
-        )
-        .to_owned();
-
-    let ranked_alias = Alias::new("ranked");
-    let mut select = E::find();
-    QueryTrait::query(&mut select)
-        .join_subquery(
-            JoinType::InnerJoin,
-            match_name_select(search_term, names),
-            ranked_alias.clone(),
-            entity_id
-                .into_expr()
-                .equals((ranked_alias.clone(), id.clone())),
-        )
-        .order_by((ranked_alias.clone(), dist), Order::Asc)
-        .order_by((ranked_alias.clone(), id), Order::Asc);
-
-    (select, Expr::col((ranked_alias, matched_name)).into())
+pub(super) fn name_search(keyword: &str) -> Result<NameSearch, DatabaseError> {
+    Ok(NameSearch::new(
+        keyword,
+        NameSearchMode::PrefixForShortTerms,
+    )?)
 }
 
 #[infra_db::observe("search.find_matches")]
-async fn search_matches<
-    E: EntityTrait,
-    R: PartialModelTrait,
-    A: ColumnTrait,
->(
+async fn search_matches<E: EntityTrait, R: PartialModelTrait>(
     db: &impl ConnectionTrait,
-    search_term: &str,
-    (entity_id, primary_name): (E::Column, E::Column),
-    (alternative_id, alternative_name): (A, A),
+    (select, matched_name): (Select<E>, SimpleExpr),
     limit: u32,
     cursor: i32,
 ) -> Result<CursorResponse<SearchResult<R>>, DatabaseError> {
-    let (select, matched_name) = ranked_select::<E, A>(
-        search_term,
-        (entity_id, primary_name),
-        (alternative_id, alternative_name),
-    );
     let mut query = R::select_cols(select.select_only()).into_query();
     query
         .expr_as(matched_name, Alias::new("matched_name"))
@@ -153,30 +68,21 @@ async fn search_matches<
 
 macro_rules! define_search {
     (
-        $function:ident {
-            entity:
-            $entity:ident,name:
-            $name:ident,alternative:
-            $alternative:ident { foreign_key: $foreign_key:ident, },row:
-            $row:ty =>
-            $item:ty,load_items:
-            $load_items:path,
-        }
+        $function:ident,
+        $select_by_name:path,
+        $row:ty =>
+        $item:ty,
+        $load_items:path,
     ) => {
         pub async fn $function(
             tx: &DatabaseTransaction,
-            search_term: &str,
+            search: &NameSearch,
             limit: u32,
             cursor: i32,
         ) -> Result<CursorResponse<SearchResult<$item>>, DatabaseError> {
-            let matches = search_matches::<$entity::Entity, $row, _>(
+            let matches = search_matches::<_, $row>(
                 tx,
-                search_term,
-                ($entity::Column::Id, $entity::Column::$name),
-                (
-                    $alternative::Column::$foreign_key,
-                    $alternative::Column::$name,
-                ),
+                $select_by_name(search),
                 limit,
                 cursor,
             )
@@ -201,32 +107,18 @@ macro_rules! define_search {
     };
 }
 
-define_search! {
-    search_artists {
-        entity: artist,
-        name: Name,
-        alternative: artist_localized_name {
-            foreign_key: ArtistId,
-        },
-        row: ArtistRow => ArtistListItem,
-        load_items: artist_repo::list::load_items,
-    }
-}
+define_search!(
+    search_artists, artist_repo::find::select_by_name,
+    ArtistRow => ArtistListItem, artist_repo::list::load_items,
+);
 
 pub async fn search_releases(
     tx: &DatabaseTransaction,
-    search_term: &str,
+    search: &NameSearch,
     limit: u32,
     cursor: i32,
 ) -> Result<CursorResponse<SearchResult<ReleaseListItem>>, DatabaseError> {
-    let (select, matched_name) = ranked_select::<release::Entity, _>(
-        search_term,
-        (release::Column::Id, release::Column::Title),
-        (
-            release_localized_title::Column::ReleaseId,
-            release_localized_title::Column::Title,
-        ),
-    );
+    let (select, matched_name) = release_repo::select_by_name(search);
     let page = release_repo::load_list_with_match(
         select,
         matched_name,
@@ -238,33 +130,21 @@ pub async fn search_releases(
     Ok(page.map(|(item, matched_name)| SearchResult { item, matched_name }))
 }
 
-define_search! {
-    search_songs {
-        entity: song,
-        name: Title,
-        alternative: song_localized_title {
-            foreign_key: SongId,
-        },
-        row: SongRow => SongListing,
-        load_items: song_repo::list::load_items,
-    }
-}
+define_search!(
+    search_songs, song_repo::read::select_by_name,
+    SongRow => SongListing, song_repo::list::load_items,
+);
 
 #[infra_db::observe("search.find_events")]
 pub async fn search_events(
     db: &impl ConnectionTrait,
-    search_term: &str,
+    search: &NameSearch,
     limit: u32,
     cursor: i32,
 ) -> Result<CursorResponse<SearchResult<EventListItem>>, DatabaseError> {
-    let matches = search_matches::<event::Entity, EventRow, _>(
+    let matches = search_matches::<_, EventRow>(
         db,
-        search_term,
-        (event::Column::Id, event::Column::Name),
-        (
-            event_alternative_name::Column::EventId,
-            event_alternative_name::Column::Name,
-        ),
+        event_repo::select_by_name(search),
         limit,
         cursor,
     )
@@ -278,26 +158,12 @@ pub async fn search_events(
     )
 }
 
-define_search! {
-    search_labels {
-        entity: label,
-        name: Name,
-        alternative: label_localized_name {
-            foreign_key: LabelId,
-        },
-        row: LabelRow => LabelListItem,
-        load_items: label_repo::load_list_items,
-    }
-}
+define_search!(
+    search_labels, label_repo::select_by_name,
+    LabelRow => LabelListItem, label_repo::load_list_items,
+);
 
-define_search! {
-    search_tags {
-        entity: tag,
-        name: Name,
-        alternative: tag_alternative_name {
-            foreign_key: TagId,
-        },
-        row: TagRow => TagListItem,
-        load_items: tag_repo::load_list_items,
-    }
-}
+define_search!(
+    search_tags, tag_repo::select_by_name,
+    TagRow => TagListItem, tag_repo::load_list_items,
+);

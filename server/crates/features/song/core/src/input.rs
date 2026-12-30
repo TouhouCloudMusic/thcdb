@@ -4,6 +4,7 @@ use catalog_model::input::{
     ArtistCredit, Edit, EntityIdent, Links, NewLocalizedName,
 };
 use catalog_model::value::LocalizedTitle;
+use domain::text::SearchTerms;
 use domain::validation::ValidationError;
 use entity::enums::SongRelationType;
 use itertools::Itertools;
@@ -81,6 +82,8 @@ pub struct SongForm {
     pub credits: Vec<NewSongCredit>,
     pub languages: Vec<i32>,
     pub localized_titles: Vec<NewLocalizedName>,
+    #[schema(value_type = Option<Vec<String>>)]
+    pub search_terms: Option<SearchTerms>,
     pub links: Links,
     pub relations: Vec<NewSongRelation>,
 }
@@ -167,6 +170,10 @@ impl NewSong {
 
     pub fn localized_titles(&self) -> &[NewLocalizedName] {
         &self.0.localized_titles
+    }
+
+    pub fn search_terms(&self) -> &[String] {
+        self.0.search_terms.as_deref().unwrap_or_default()
     }
 
     pub fn links(&self) -> &[String] {
@@ -266,6 +273,7 @@ impl From<SongDraft> for Snapshot {
             .credits(song.credits)
             .languages(SortedSet::from_unsorted(song.languages))
             .localized_titles(localized_titles)
+            .search_terms(song.search_terms.unwrap_or_default())
             .links(song.links.into())
             .relations(relations)
             .build()

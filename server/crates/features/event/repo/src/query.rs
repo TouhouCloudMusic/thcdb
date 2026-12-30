@@ -1,16 +1,18 @@
 use entity::{event, event_alternative_name, event_link};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
+use infra_db::name_search::{NameSearch, NameSearchMode};
 use infra_db::{DatabaseConnection, DatabaseTransaction};
 use itertools::izip;
-use sea_orm::{ColumnTrait, EntityTrait, LoaderTrait, QueryFilter, QueryOrder};
-use sea_query::extension::postgres::PgBinOper;
-use sea_query::{ExprTrait, Func};
+use sea_orm::{
+    ColumnTrait, EntityTrait, LoaderTrait, QueryFilter, QueryOrder, Select,
+};
+use sea_query::SimpleExpr;
 
 use crate::Event;
 
 #[infra_db::observe("event.load_with_relations")]
 async fn find_many_impl(
-    selector: sea_orm::Select<event::Entity>,
+    selector: Select<event::Entity>,
     db: &DatabaseTransaction,
 ) -> Result<Vec<Event>, DatabaseError> {
     let events = selector.all(db).await.db_context("load events")?;
@@ -53,22 +55,30 @@ pub async fn find_by_id(
     Ok(events.pop())
 }
 
+pub fn select_by_name(
+    search: &NameSearch,
+) -> (Select<event::Entity>, SimpleExpr) {
+    search.ranked_select(
+        (
+            event::Column::Id,
+            event::Column::Name,
+            event::Column::SearchKey,
+        ),
+        (
+            event_alternative_name::Column::EventId,
+            event_alternative_name::Column::Name,
+            event_alternative_name::Column::SearchKey,
+        ),
+    )
+}
+
 #[infra_db::observe("event.find_by_keyword")]
 pub async fn find_by_keyword(
     db: &DatabaseConnection,
     keyword: &str,
 ) -> Result<Vec<Event>, DatabaseError> {
-    let search_term = Func::lower(keyword);
-
-    let selector = event::Entity::find()
-        .filter(
-            Func::lower(event::Column::Name.into_expr())
-                .binary(PgBinOper::Similarity, search_term.clone()),
-        )
-        .order_by_asc(
-            Func::lower(event::Column::Name.into_expr())
-                .binary(PgBinOper::SimilarityDistance, search_term),
-        );
+    let search = NameSearch::new(keyword, NameSearchMode::Trigram)?;
+    let (selector, _) = select_by_name(&search);
 
     let items = db
         .with_read_transaction(async |tx| find_many_impl(selector, tx).await)

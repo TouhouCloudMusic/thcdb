@@ -4,16 +4,24 @@ use artist_core::NewArtist;
 use domain::date::DateRange;
 use domain::location::Location;
 use domain::validation::ValidationError;
-use entity::{artist, language};
+use entity::{artist, artist_alternative_name, language};
 use futures_util::{TryFutureExt, try_join};
-use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseResultExt, MutationError};
 use infra_db::query::{lock_rows, references_exist};
+use infra_db::{AliasTable, DatabaseTransaction, search_key};
 use list_diff::OrderedSetChanges;
-use sea_orm::ActiveValue::{NotSet, Set};
+use sea_orm::ActiveValue::Set;
 use sea_orm::{ActiveModelTrait, ConnectionTrait};
 
 use crate::{aliases, memberships};
+
+pub(crate) const TEXT_ALIASES: AliasTable<artist_alternative_name::Column> =
+    AliasTable {
+        owner: artist_alternative_name::Column::ArtistId,
+        position: artist_alternative_name::Column::Position,
+        text: artist_alternative_name::Column::Name,
+        search_key: artist_alternative_name::Column::SearchKey,
+    };
 
 pub(crate) trait ArtistActiveModelExt {
     fn set_dates(&mut self, dates: DateRange);
@@ -78,10 +86,8 @@ async fn create_artist(
 ) -> Result<artist::Model, DatabaseError> {
     let mut row = artist::ActiveModel {
         name: Set(data.name().to_owned()),
+        search_key: Set(search_key(data.name())?),
         artist_type: Set(data.artist_type()),
-        text_alias: data.text_aliases().map_or(NotSet, |aliases| {
-            Set(Some(aliases.iter().map(ToString::to_string).collect()))
-        }),
         ..Default::default()
     };
     row.set_dates(data.dates());
@@ -99,6 +105,7 @@ async fn create_artist(
             Ok(())
         },
         relations::apply_link_changes(conn, artist.id, &[], data.links()),
+        TEXT_ALIASES.apply(conn, artist.id, &[], data.text_aliases()),
         relations::apply_localized_name_changes(
             conn,
             artist.id,

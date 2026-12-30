@@ -23,6 +23,7 @@ const LABEL: Label = {
 	links: [],
 	id: 9,
 	name: "Rolling Contact",
+	search_terms: [],
 	founded_date: { precision: "Month", value: "2008-01-01" },
 	dissolved_date: null,
 	localized_names: [

@@ -4,7 +4,7 @@ use anyhow::{Context, ensure};
 use chrono::{Duration, Utc};
 use entity::enums::{CorrectionStatus, CorrectionType, EntityType, TagType};
 use entity::{correction, notification, tag};
-use infra_db::{DatabaseConnection, SeaOrmRepository};
+use infra_db::{DatabaseConnection, SeaOrmRepository, search_key};
 use infra_testing::MockUser;
 use notification_core::CreateNotificationsCommand;
 use notification_service::{
@@ -41,12 +41,15 @@ impl NotificationFixture {
             recipients.push(recipient.id);
         }
 
+        let name = format!("{label}-{fixture_suffix}");
+        let key = search_key(&name)?;
         let tag = tag::Entity::insert(tag::ActiveModel {
             id: NotSet,
-            name: Set(format!("{label}-{fixture_suffix}")),
+            name: Set(name),
             r#type: Set(TagType::Genre),
             short_description: Set("Notification cleanup test".to_owned()),
             description: Set("Notification cleanup test target".to_owned()),
+            search_key: Set(key),
         })
         .exec_with_returning(&conn)
         .await?;

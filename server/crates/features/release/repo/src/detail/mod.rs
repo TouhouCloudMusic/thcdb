@@ -2,16 +2,15 @@ use std::collections::HashMap;
 use std::future::Future;
 
 use domain::language::Language;
-use entity::release;
 use entity::sea_orm_active_enums::ReleaseType;
+use entity::{release, release_alternative_title};
 use infra_db::DatabaseTransaction;
 use infra_db::error::{DatabaseError, DatabaseFailure};
+use infra_db::name_search::{NameSearch, NameSearchMode};
 use sea_orm::{
-    ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
-    Select,
+    ColumnTrait, DbErr, EntityTrait, QueryFilter, QuerySelect, Select,
 };
-use sea_query::extension::postgres::PgBinOper;
-use sea_query::{ExprTrait, Func};
+use sea_query::SimpleExpr;
 
 use self::loader::RelatedEntities;
 
@@ -31,28 +30,41 @@ pub enum FindReleaseFilter {
     ReleaseTypes(Vec<ReleaseType>),
 }
 
-fn filter_into_select(filter: FindReleaseFilter) -> Select<release::Entity> {
-    match filter {
+pub fn select_by_name(
+    search: &NameSearch,
+) -> (Select<release::Entity>, SimpleExpr) {
+    search.ranked_select(
+        (
+            release::Column::Id,
+            release::Column::Title,
+            release::Column::SearchKey,
+        ),
+        (
+            release_alternative_title::Column::ReleaseId,
+            release_alternative_title::Column::Title,
+            release_alternative_title::Column::SearchKey,
+        ),
+    )
+}
+
+fn filter_into_select(
+    filter: FindReleaseFilter,
+) -> Result<Select<release::Entity>, DatabaseError> {
+    let select = match filter {
         FindReleaseFilter::Id(id) => {
             release::Entity::find().filter(release::Column::Id.eq(id))
         }
         FindReleaseFilter::Keyword(keyword) => {
-            let search_term = Func::lower(keyword);
-            release::Entity::find()
-                .filter(
-                    Func::lower(release::Column::Title.into_expr())
-                        .binary(PgBinOper::Similarity, search_term.clone()),
-                )
-                .order_by_asc(
-                    Func::lower(release::Column::Title.into_expr())
-                        .binary(PgBinOper::SimilarityDistance, search_term),
-                )
+            let search = NameSearch::new(&keyword, NameSearchMode::Trigram)?;
+            let (select, _) = select_by_name(&search);
+            select
         }
         FindReleaseFilter::ReleaseTypes(release_types) => {
             release::Entity::find()
                 .filter(release::Column::ReleaseType.is_in(release_types))
         }
-    }
+    };
+    Ok(select)
 }
 
 async fn find_many_impl<'a, F>(
@@ -87,9 +99,12 @@ pub async fn find_one<'a, F>(
 where
     F: Future<Output = Result<&'a HashMap<i32, Language>, DbErr>>,
 {
-    let mut releases =
-        find_many_impl(filter_into_select(filter).limit(1), db, load_languages)
-            .await?;
+    let mut releases = find_many_impl(
+        filter_into_select(filter)?.limit(1),
+        db,
+        load_languages,
+    )
+    .await?;
     Ok(releases.pop())
 }
 
@@ -103,5 +118,5 @@ pub async fn find_many<'a, F>(
 where
     F: Future<Output = Result<&'a HashMap<i32, Language>, DbErr>>,
 {
-    find_many_impl(filter_into_select(filter), db, load_languages).await
+    find_many_impl(filter_into_select(filter)?, db, load_languages).await
 }

@@ -23,6 +23,7 @@ import { CorrectionFormActions } from "~/view/correction/submission/CorrectionFo
 import { CorrectionSubmissionError } from "~/view/correction/submission/CorrectionSubmissionError"
 import { createEntityFormSubmit } from "~/view/correction/submission/form"
 import { ArtistsField } from "~/view/entity/ArtistsField"
+import { SearchTermsField } from "~/view/entity/SearchTermsField"
 
 import { LocalizedTitlesField } from "./comp/LocalizedTitlesField"
 import { ReleaseCatalogNumbersField } from "./comp/ReleaseCatalogNumbersField"
@@ -56,6 +57,7 @@ function FormContent(props: Props) {
 		) ?? { data: { discs: [{ name: "" }] } },
 	})
 
+	const searchTerms = useArrayField(form, { path: ["data", "search_terms"] })
 	const links = useArrayField(form, { path: ["data", "links"] })
 
 	const published = untrack(() =>
@@ -172,6 +174,9 @@ function FormContent(props: Props) {
 					</EditField>
 					<EditField field="localized_titles">
 						<LocalizedTitlesField of={form} />
+					</EditField>
+					<EditField field="search_terms">
+						<SearchTermsField field={searchTerms} />
 					</EditField>
 				</div>
 

@@ -1,4 +1,4 @@
-use catalog_model::merge::Merge;
+use catalog_model::merge::{Merge, merge_search_terms};
 use three_way::ThreeWay;
 
 use crate::{ReleaseEditField as Field, Snapshot};
@@ -45,6 +45,10 @@ impl Snapshot {
                     .merge_groups_by_key(|row| row.language_id)
                     .map(Into::into),
             );
+            let search_terms = ctx.group(
+                [Field::SearchTerms],
+                merge_search_terms(versions.map(Self::search_terms)),
+            );
             let links = ctx.group(
                 [Field::Links],
                 versions.map(Self::links).merge_ordered(),
@@ -75,6 +79,7 @@ impl Snapshot {
                 release_events.unwrap_or(applied.release_events);
             applied.localized_titles =
                 localized_titles.unwrap_or(applied.localized_titles);
+            applied.search_terms = search_terms.unwrap_or(applied.search_terms);
             applied.links = links.unwrap_or(applied.links);
             if apply_recording_period {
                 applied.recording_period = proposed.recording_period;

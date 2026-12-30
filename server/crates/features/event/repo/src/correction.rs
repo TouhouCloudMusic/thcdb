@@ -8,7 +8,9 @@ use entity::{event, event_alternative_name, event_link};
 use event_core::EventDates;
 pub use event_core::Snapshot;
 use infra_db::error::{DatabaseError, DatabaseFailure, DatabaseResultExt};
-use infra_db::{AlternativeNameRow, DatabaseTransaction, OrderedRowChanges};
+use infra_db::{
+    AlternativeNameRow, DatabaseTransaction, OrderedRowChanges, search_key,
+};
 use infra_error::BoxedError;
 use libfp::EmptyExt;
 use sea_orm::ActiveValue::{Set, Unchanged};
@@ -155,6 +157,10 @@ async fn apply_alternative_names(
         .into_iter()
         .map(|row| (row.position, row.name.to_owned()))
         .unzip();
+    let search_keys = names
+        .iter()
+        .map(|name| search_key(name))
+        .collect::<Result<Vec<_>, _>>()?;
     tx.execute(Statement::from_sql_and_values(
         tx.get_database_backend(),
         "WITH removed AS (
@@ -165,9 +171,9 @@ async fn apply_alternative_names(
             FROM unnest($3::int[], $4::int[]) AS target(id, pos)
             WHERE n.event_id = $1 AND n.id = target.id
         )
-        INSERT INTO event_alternative_name (event_id, position, name, type)
-        SELECT $1, pos, name, 'Alias'
-        FROM unnest($5::int[], $6::text[]) AS added(pos, name)",
+        INSERT INTO event_alternative_name (event_id, position, name, search_key, type)
+        SELECT $1, pos, name, search_key, 'Alias'
+        FROM unnest($5::int[], $6::text[], $7::text[]) AS added(pos, name, search_key)",
         [
             id.into(),
             removed.into(),
@@ -175,6 +181,7 @@ async fn apply_alternative_names(
             positions.into(),
             new_positions.into(),
             names.into(),
+            search_keys.into(),
         ],
     ))
     .await?;
@@ -194,6 +201,7 @@ async fn write_changes(
     };
     if baseline.name() != proposed.name() {
         event.name = Set(proposed.name().to_owned());
+        event.search_key = Set(search_key(proposed.name())?);
     }
     if baseline.short_description() != proposed.short_description() {
         event.short_description = Set(proposed.short_description().to_owned());

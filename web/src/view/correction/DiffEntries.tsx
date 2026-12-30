@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/solid/macro"
 import * as stylex from "@stylexjs/stylex"
 import { For, Show } from "solid-js"
@@ -173,6 +174,19 @@ function DiffValue(props: DiffValueProps) {
 	)
 }
 
+function diffField(path: string, entityType: EntityType) {
+	if (path === "dates") {
+		return { label: datesLabel(entityType), dateRange: true }
+	}
+	if (path === "recording_period") {
+		return { label: RECORDING_PERIOD, dateRange: true }
+	}
+	if (path === "search_terms") {
+		return { label: msg`Search terms`, dateRange: false }
+	}
+	return { label: undefined, dateRange: false }
+}
+
 type DiffEntriesProps = {
 	entityType: EntityType
 	changes: CorrectionDiffEntry[]
@@ -199,33 +213,31 @@ export function DiffEntries(props: DiffEntriesProps) {
 				<ul>
 					<For each={props.changes}>
 						{(entry) => {
-							const dateLabel =
-								entry.path === "dates"
-									? datesLabel(props.entityType)
-									: entry.path === "recording_period"
-										? RECORDING_PERIOD
-										: undefined
+							const { label, dateRange } = diffField(
+								entry.path,
+								props.entityType,
+							)
 							return (
 								<li {...stylex.attrs(styles.listChild, styles.item)}>
 									<div {...stylex.attrs(styles.fieldNameCell)}>
 										<div
 											{...stylex.attrs(
 												styles.fieldName,
-												dateLabel && styles.dateFieldName,
+												dateRange && styles.dateFieldName,
 											)}
 											title={entry.path}
 										>
-											{dateLabel ? t(dateLabel) : entry.path}
+											{label ? t(label) : entry.path}
 										</div>
 									</div>
 									<DiffValue
-										dateRange={dateLabel !== undefined}
+										dateRange={dateRange}
 										label={t`Before`}
 										value={entry.before}
 										variant="before"
 									/>
 									<DiffValue
-										dateRange={dateLabel !== undefined}
+										dateRange={dateRange}
 										label={t`After`}
 										value={entry.after}
 										variant="after"

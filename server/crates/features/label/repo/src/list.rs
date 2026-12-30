@@ -4,8 +4,8 @@ use artist_repo::model::SimpleArtist;
 use catalog_model::read::LocalizedName;
 use domain::date::DateWithPrecision;
 use domain::language::Language;
-use entity::sea_orm_active_enums::DatePrecision;
-use entity::{artist, label, label_founder, label_localized_name, language};
+use entity::enums::DatePrecision;
+use entity::{artist, label, label_alternative_name, label_founder, language};
 use infra_db::error::{DatabaseError, DatabaseResultExt};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DerivePartialModel, EntityTrait, JoinType,
@@ -76,16 +76,16 @@ pub async fn load_list_items(
             .push(SimpleArtist { id, name });
     }
 
-    let localized_name_rows = label_localized_name::Entity::find()
+    let localized_name_rows = label_alternative_name::Entity::find()
         .select_only()
-        .column(label_localized_name::Column::LabelId)
-        .column(label_localized_name::Column::Name)
+        .column(label_alternative_name::Column::LabelId)
+        .column(label_alternative_name::Column::Name)
         .column(language::Column::Id)
         .column(language::Column::Code)
         .column(language::Column::Name)
         .inner_join(language::Entity)
         .filter(
-            label_localized_name::Column::LabelId
+            label_alternative_name::Column::LabelId
                 .is_in(label_ids.iter().copied()),
         )
         .into_tuple::<(i32, String, i32, String, String)>()

@@ -1722,7 +1722,7 @@ export type components = {
             start_date?: null | components["schemas"]["DateWithPrecision"];
             start_location?: components["schemas"]["Location"];
             /** @description Aliases without own page */
-            text_aliases?: string[] | null;
+            text_aliases?: string[];
         };
         ArtistCommonFilter: {
             artist_type?: components["schemas"]["ArtistType"][];
@@ -1862,13 +1862,13 @@ export type components = {
             fields: ("name" | "description" | "short_description" | "dates" | "location" | "alternative_names" | "links")[];
         };
         ConflictGroup_LabelEditField: {
-            fields: ("name" | "dates" | "founders" | "localized_names" | "links")[];
+            fields: ("name" | "dates" | "founders" | "localized_names" | "search_terms" | "links")[];
         };
         ConflictGroup_ReleaseEditField: {
-            fields: ("title" | "release_type" | "release_date" | "recording_period" | "artists" | "catalog_numbers" | "credits" | "discs" | "release_events" | "localized_titles" | "links" | "tracks")[];
+            fields: ("title" | "release_type" | "release_date" | "recording_period" | "artists" | "catalog_numbers" | "credits" | "discs" | "release_events" | "localized_titles" | "search_terms" | "links" | "tracks")[];
         };
         ConflictGroup_SongEditField: {
-            fields: ("title" | "artists" | "credits" | "languages" | "localized_titles" | "links" | "relations")[];
+            fields: ("title" | "artists" | "credits" | "languages" | "localized_titles" | "search_terms" | "links" | "relations")[];
         };
         ConflictGroup_SongLyricsEditField: {
             fields: ("content" | "is_main")[];
@@ -2096,6 +2096,7 @@ export type components = {
                 links?: null | components["schemas"]["Links"];
                 localized_names?: components["schemas"]["NewLocalizedName"][] | null;
                 name: components["schemas"]["EntityIdent"];
+                search_terms?: string[] | null;
             };
             description: string;
         };
@@ -2114,6 +2115,7 @@ export type components = {
                 release_date?: null | components["schemas"]["DateWithPrecision"];
                 release_events: number[];
                 release_type: components["schemas"]["ReleaseType"];
+                search_terms?: string[] | null;
                 title: components["schemas"]["EntityIdent"];
                 tracks: components["schemas"]["TrackInput"][];
             };
@@ -2130,6 +2132,7 @@ export type components = {
                 links?: null | components["schemas"]["Links"];
                 localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
                 relations?: components["schemas"]["NewSongRelation"][] | null;
+                search_terms?: string[] | null;
                 title: components["schemas"]["EntityIdent"];
             };
             description: string;
@@ -2987,6 +2990,7 @@ export type components = {
             links: string[];
             localized_names: components["schemas"]["LocalizedName"][];
             name: string;
+            search_terms: string[];
         };
         LabelListItem: {
             founded_date?: null | components["schemas"]["DateWithPrecision"];
@@ -3065,6 +3069,7 @@ export type components = {
             links?: string[];
             localized_names?: components["schemas"]["RawLocalizedName"][];
             name?: string;
+            search_terms?: string[];
         };
         MergedRelease: {
             artists?: components["schemas"]["RawArtistCredit"][];
@@ -3077,6 +3082,7 @@ export type components = {
             release_date?: null | components["schemas"]["DateWithPrecision"];
             release_events?: number[];
             release_type?: components["schemas"]["ReleaseType"];
+            search_terms?: string[];
             title?: string;
             tracks?: components["schemas"]["Track"][];
         };
@@ -3087,6 +3093,7 @@ export type components = {
             links?: string[];
             localized_titles?: components["schemas"]["RawLocalizedName"][];
             relations?: components["schemas"]["NewSongRelation"][];
+            search_terms?: string[];
             title?: string;
         };
         MergedSongLyrics: {
@@ -3167,6 +3174,7 @@ export type components = {
                 links?: null | components["schemas"]["Links"];
                 localized_names?: components["schemas"]["NewLocalizedName"][] | null;
                 name: components["schemas"]["EntityIdent"];
+                search_terms?: string[] | null;
             };
             description: string;
         };
@@ -3182,6 +3190,7 @@ export type components = {
                 release_date?: null | components["schemas"]["DateWithPrecision"];
                 release_events: number[];
                 release_type: components["schemas"]["ReleaseType"];
+                search_terms?: string[] | null;
                 title: components["schemas"]["EntityIdent"];
                 tracks: components["schemas"]["TrackInput"][];
             };
@@ -3195,6 +3204,7 @@ export type components = {
                 links?: null | components["schemas"]["Links"];
                 localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
                 relations?: components["schemas"]["NewSongRelation"][] | null;
+                search_terms?: string[] | null;
                 title: components["schemas"]["EntityIdent"];
             };
             description: string;
@@ -3242,6 +3252,7 @@ export type components = {
             links?: null | components["schemas"]["Links"];
             localized_names?: components["schemas"]["NewLocalizedName"][] | null;
             name: components["schemas"]["EntityIdent"];
+            search_terms?: string[] | null;
         };
         NewLocalizedName: {
             /** Format: int32 */
@@ -3270,6 +3281,7 @@ export type components = {
             release_date?: null | components["schemas"]["DateWithPrecision"];
             release_events: number[];
             release_type: components["schemas"]["ReleaseType"];
+            search_terms?: string[] | null;
             title: components["schemas"]["EntityIdent"];
             tracks: components["schemas"]["TrackInput"][];
         };
@@ -3280,6 +3292,7 @@ export type components = {
             links?: null | components["schemas"]["Links"];
             localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
             relations?: components["schemas"]["NewSongRelation"][] | null;
+            search_terms?: string[] | null;
             title: components["schemas"]["EntityIdent"];
         };
         NewSongCredit: {
@@ -3671,6 +3684,7 @@ export type components = {
             recording_date_start?: null | components["schemas"]["DateWithPrecision"];
             release_date?: null | components["schemas"]["DateWithPrecision"];
             release_type: components["schemas"]["ReleaseType"];
+            search_terms?: string[];
             title: string;
             tracks?: components["schemas"]["ReleaseTrack"][];
         };
@@ -3827,6 +3841,7 @@ export type components = {
             lyrics?: components["schemas"]["SongLyrics"][];
             relations?: components["schemas"]["SongRelation"][];
             releases?: components["schemas"]["SongRelease"][];
+            search_terms: string[];
             title: string;
         };
         SongCredit: {
@@ -4088,6 +4103,7 @@ export type components = {
                 links?: null | components["schemas"]["Links"];
                 localized_names?: components["schemas"]["NewLocalizedName"][] | null;
                 name: components["schemas"]["EntityIdent"];
+                search_terms?: string[] | null;
             };
             description: string;
             /** Format: int64 */
@@ -4108,6 +4124,7 @@ export type components = {
                 release_date?: null | components["schemas"]["DateWithPrecision"];
                 release_events: number[];
                 release_type: components["schemas"]["ReleaseType"];
+                search_terms?: string[] | null;
                 title: components["schemas"]["EntityIdent"];
                 tracks: components["schemas"]["TrackInput"][];
             };
@@ -4126,6 +4143,7 @@ export type components = {
                 links?: null | components["schemas"]["Links"];
                 localized_titles?: components["schemas"]["NewLocalizedName"][] | null;
                 relations?: components["schemas"]["NewSongRelation"][] | null;
+                search_terms?: string[] | null;
                 title: components["schemas"]["EntityIdent"];
             };
             description: string;

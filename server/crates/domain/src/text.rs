@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::ops::Deref;
 
 use derive_more::{Display, Into};
@@ -91,5 +92,41 @@ impl AsRef<str> for NonEmptyString {
 impl From<NonEmptyString> for String {
     fn from(s: NonEmptyString) -> Self {
         s.0
+    }
+}
+
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, Into, PartialEq, Serialize,
+)]
+#[serde(try_from = "Vec<String>")]
+pub struct SearchTerms(Vec<String>);
+
+impl TryFrom<Vec<String>> for SearchTerms {
+    type Error = &'static str;
+
+    fn try_from(terms: Vec<String>) -> Result<Self, Self::Error> {
+        let mut seen = HashSet::new();
+        let mut search_terms = Vec::new();
+        for term in &terms {
+            let term = term.trim();
+            if term.is_empty() || term.contains('\0') {
+                return Err(
+                    "search terms must be non-blank and contain no NUL characters",
+                );
+            }
+            if seen.insert(term) {
+                search_terms.push(term.to_owned());
+            }
+        }
+
+        Ok(Self(search_terms))
+    }
+}
+
+impl Deref for SearchTerms {
+    type Target = [String];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
     }
 }

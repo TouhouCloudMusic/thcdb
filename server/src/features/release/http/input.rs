@@ -1,4 +1,5 @@
 use domain::date::{DateRange, DateWithPrecision};
+use domain::text::SearchTerms;
 use domain::validation::ValidationError;
 use entity::sea_orm_active_enums::ReleaseType;
 use release_repo::mutation::{
@@ -66,6 +67,7 @@ pub(crate) struct ReleaseInput {
     discs: Vec<DiscInput>,
     release_events: Vec<i32>,
     localized_titles: Vec<LocalizedTitleInput>,
+    search_terms: Option<SearchTerms>,
     links: Vec<String>,
     tracks: Vec<TrackInput>,
 }
@@ -85,6 +87,7 @@ impl TryFrom<ReleaseInput> for mutation::NewRelease {
             discs: input.discs,
             release_events: input.release_events,
             localized_titles: convert_list(input.localized_titles)?,
+            search_terms: input.search_terms,
             links: links(input.links)?,
             tracks: convert_list(input.tracks)?,
         })

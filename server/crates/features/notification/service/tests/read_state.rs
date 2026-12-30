@@ -6,7 +6,7 @@ use chrono::{Duration, Utc};
 use comment_service::{CommentTargetKind, CreateCommentCommand};
 use entity::enums::{CorrectionStatus, CorrectionType, EntityType, TagType};
 use entity::{correction, notification_entry, tag};
-use infra_db::SeaOrmRepository;
+use infra_db::{SeaOrmRepository, search_key};
 use infra_testing::MockUser;
 use notification_core::Seq;
 use notification_service::{
@@ -148,12 +148,15 @@ async fn create_thread_notification(
             .insert(&conn)
             .await?;
 
+    let name = format!("{label}-{fixture_suffix}");
+    let key = search_key(&name)?;
     let tag = tag::Entity::insert(tag::ActiveModel {
         id: NotSet,
-        name: Set(format!("{label}-{fixture_suffix}")),
+        name: Set(name),
         r#type: Set(TagType::Genre),
         short_description: Set("Notification read state test".to_owned()),
         description: Set("Notification read state test target".to_owned()),
+        search_key: Set(key),
     })
     .exec_with_returning(&conn)
     .await?;
