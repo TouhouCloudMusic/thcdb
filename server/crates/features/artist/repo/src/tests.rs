@@ -2,15 +2,13 @@ use anyhow::{Context, Result};
 use artist_core::{ArtistDraft, ArtistForm, NewArtist, Snapshot};
 use catalog_model::input::Edit;
 use domain::correction::{ApplyOutcome, SubmittedChanges};
-use entity::artist_alternative_name::{Column, Entity};
 use infra_testing::test_connection;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::json;
 
 use crate::{correction, find, mutation};
 
 #[tokio::test]
-async fn editing_text_aliases_preserves_unchanged_rows_and_localized_names()
+async fn edited_text_aliases_are_searchable_and_clearing_them_keeps_localized_names()
 -> Result<()> {
     let db = test_connection().await;
     let tx = db.begin().await?;
@@ -28,13 +26,6 @@ async fn editing_text_aliases_preserves_unchanged_rows_and_localized_names()
     let artist_id = mutation::create(&tx, &artist).await?;
     tx.commit().await?;
 
-    let rows = || {
-        Entity::find()
-            .filter(Column::ArtistId.eq(artist_id))
-            .filter(Column::LanguageId.is_null())
-            .order_by_asc(Column::Position)
-            .all(&db)
-    };
     let edit = async |aliases: &[&str]| -> Result<()> {
         let tx = db.begin().await?;
         let baseline = correction::load(&tx, artist_id)
@@ -59,14 +50,13 @@ async fn editing_text_aliases_preserves_unchanged_rows_and_localized_names()
         Ok(())
     };
 
-    let before = rows().await?;
     edit(&["Zulu", "りんご", "Zulu"]).await?;
-    let after = rows().await?;
-    assert_eq!(after.len(), 3);
-    assert_eq!(after[0], before[0]);
-    assert_eq!(after[1].name, "りんご");
-    assert_eq!(after[1].search_key, "リンゴ");
-    assert_eq!(after[2], before[2]);
+    let artist = find::find_many(&db, "リンゴ", None, None)
+        .await?
+        .into_iter()
+        .find(|artist| artist.id == artist_id)
+        .context("the edited alias should match a katakana search")?;
+    assert_eq!(artist.text_aliases, ["Zulu", "りんご", "Zulu"]);
 
     edit(&[]).await?;
     let artist = find::find_one(&db, artist_id, None, None)

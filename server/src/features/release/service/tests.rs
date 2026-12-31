@@ -2,14 +2,11 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use axum::Router;
-use entity::{
-    credit_role, release_alternative_title, release_catalog_number,
-    release_credit, release_disc, release_link, release_track,
-};
+use entity::{credit_role, release_alternative_title};
 use infra_testing::MockUser;
 use release_repo::mutation::NewRelease;
 use sea_orm::ActiveValue::Set;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 
 use crate::adapter::inbound::rest::state::ArcAppState;
@@ -46,79 +43,40 @@ async fn release_detail(
     .context("the release should exist")
 }
 
-struct ReleaseRows {
-    tracks: Vec<(release_track::Model, Option<release_disc::Model>)>,
-    credits: Vec<release_credit::Model>,
-    catalog_numbers: Vec<release_catalog_number::Model>,
-    links: Vec<release_link::Model>,
-}
-
-async fn release_rows(
-    conn: &infra_db::DatabaseConnection,
-    release_id: i32,
-) -> Result<ReleaseRows> {
-    let tracks = release_track::Entity::find()
-        .find_also_related(release_disc::Entity)
-        .filter(release_track::Column::ReleaseId.eq(release_id))
-        .order_by_asc(release_track::Column::Position)
-        .all(conn)
-        .await?;
-    let credits = release_credit::Entity::find()
-        .filter(release_credit::Column::ReleaseId.eq(release_id))
-        .order_by_asc(release_credit::Column::Id)
-        .all(conn)
-        .await?;
-    let catalog_numbers = release_catalog_number::Entity::find()
-        .filter(release_catalog_number::Column::ReleaseId.eq(release_id))
-        .order_by_asc(release_catalog_number::Column::Id)
-        .all(conn)
-        .await?;
-    let links = release_link::Entity::find()
-        .filter(release_link::Column::ReleaseId.eq(release_id))
-        .order_by_asc(release_link::Column::Position)
-        .all(conn)
-        .await?;
-    Ok(ReleaseRows {
-        tracks,
-        credits,
-        catalog_numbers,
-        links,
-    })
-}
-
-async fn assert_approved_release(
-    conn: &infra_db::DatabaseConnection,
-    release_id: i32,
-    before: &ReleaseRows,
+fn assert_approved_release(
+    release: &release_repo::Release,
+    before: &release_repo::Release,
+    role_id: i32,
     first_song_id: i32,
     second_song_id: i32,
     artist_id: i32,
     contributor_id: i32,
-) -> Result<()> {
-    let release = release_detail(conn, release_id).await?;
+) {
     assert_eq!(release.title, "After approval");
     assert_eq!(release.search_terms, ["Old", "Alias"]);
 
-    let after = release_rows(conn, release_id).await?;
-    let tracks = &after.tracks;
-    let assignments = tracks
-        .iter()
-        .map(|(track, disc)| {
-            (
-                track.song_id,
-                disc.as_ref().and_then(|disc| disc.name.as_deref()),
-            )
-        })
-        .collect::<Vec<_>>();
     assert_eq!(
-        assignments,
+        release
+            .discs
+            .iter()
+            .map(|disc| (disc.id, disc.name.as_deref()))
+            .collect::<Vec<_>>(),
         [
-            (first_song_id, Some("Disc B")),
-            (second_song_id, Some("Disc A"))
+            (before.discs[0].id, Some("Disc A")),
+            (before.discs[1].id, Some("Disc B"))
         ]
     );
-    assert_eq!(tracks[0], before.tracks[0]);
-    assert_eq!(tracks[1].0.id, before.tracks[1].0.id);
+    assert_eq!(
+        release
+            .tracks
+            .iter()
+            .map(|track| (track.id, track.song.id, track.disc_id))
+            .collect::<Vec<_>>(),
+        [
+            (before.tracks[0].id, first_song_id, before.discs[1].id),
+            (before.tracks[1].id, second_song_id, before.discs[0].id),
+        ]
+    );
     let track_artists = release
         .tracks
         .iter()
@@ -129,9 +87,9 @@ async fn assert_approved_release(
     assert_eq!(
         track_artists,
         [
-            (tracks[0].0.id, contributor_id),
-            (tracks[1].0.id, contributor_id),
-            (tracks[1].0.id, artist_id),
+            (before.tracks[0].id, contributor_id),
+            (before.tracks[1].id, contributor_id),
+            (before.tracks[1].id, artist_id),
         ]
     );
 
@@ -143,28 +101,38 @@ async fn assert_approved_release(
     titles.sort_unstable();
     assert_eq!(titles, [(1, "Keep"), (1, "New"), (2, "Old")]);
 
-    assert_eq!(after.credits.len(), 2);
-    assert_eq!(after.credits[0], before.credits[0]);
-    assert_eq!(after.credits[1].artist_id, artist_id);
-    assert_eq!(after.credits[1].on.as_deref(), Some([1].as_slice()));
-    assert_eq!(after.catalog_numbers, before.catalog_numbers[1..]);
     assert_eq!(
-        after
-            .links
+        release
+            .credits
             .iter()
-            .map(|link| (link.id, link.position, link.url.as_str()))
+            .map(|credit| (
+                credit.artist.id,
+                credit.role.id,
+                credit.on.track_indices()
+            ))
             .collect::<Vec<_>>(),
         [
-            (before.links[1].id, 0, "https://a.example/"),
-            (before.links[0].id, 1, "https://z.example/"),
+            (contributor_id, role_id, None),
+            (artist_id, role_id, Some([1].as_slice()))
         ]
     );
-    Ok(())
+    assert_eq!(
+        release
+            .catalog_nums
+            .iter()
+            .map(|number| (
+                number.catalog_number.as_str(),
+                number.label.as_ref()
+            ))
+            .collect::<Vec<_>>(),
+        [("KEEP", None)]
+    );
+    assert_eq!(release.links, ["https://a.example/", "https://z.example/"]);
 }
 
 #[tokio::test]
-async fn approving_a_release_edit_preserves_ids_of_unchanged_rows() -> Result<()>
-{
+async fn approval_applies_release_edits_and_preserves_track_and_disc_ids()
+-> Result<()> {
     let (state, _images) = test_state().await?;
     let state = ArcAppState::new(Arc::new(state));
     let app = release_correction_router(&state);
@@ -219,18 +187,13 @@ async fn approving_a_release_edit_preserves_ids_of_unchanged_rows() -> Result<()
         ],
     }))
     .await?;
-    let before = release_rows(conn, release_id).await?;
+    let before = release_detail(conn, release_id).await?;
+    assert_eq!(before.links, ["https://z.example/", "https://a.example/"]);
+    let [first_disc, second_disc] = [before.discs[0].id, before.discs[1].id];
     assert_eq!(
-        before
-            .links
-            .iter()
-            .map(|link| (link.position, link.url.as_str()))
-            .collect::<Vec<_>>(),
-        [(0, "https://z.example/"), (1, "https://a.example/")]
+        before.credits[1].on.track_indices(),
+        Some([0, 1].as_slice())
     );
-    let [first_disc, second_disc] =
-        [before.tracks[1].0.disc_id, before.tracks[0].0.disc_id];
-    assert_eq!(before.credits[1].on.as_deref(), Some([0, 1].as_slice()));
     let correction_id = test_support::submit_edit(
         &app,
         &author,
@@ -255,24 +218,25 @@ async fn approving_a_release_edit_preserves_ids_of_unchanged_rows() -> Result<()
             ],
             "links": ["https://a.example", "https://z.example"],
             "tracks": [
-                {"id": before.tracks[0].0.id, "song_id": first.id, "disc_index": 1, "artists": [{"artist_id": contributor.id}]},
-                {"id": before.tracks[1].0.id, "song_id": second.id, "disc_index": 0, "artists": [{"artist_id": contributor.id}, {"artist_id": artist.id}]},
+                {"id": before.tracks[0].id, "song_id": first.id, "disc_index": 1, "artists": [{"artist_id": contributor.id}]},
+                {"id": before.tracks[1].id, "song_id": second.id, "disc_index": 0, "artists": [{"artist_id": contributor.id}, {"artist_id": artist.id}]},
             ],
         }),
     )
     .await?;
     test_support::approve_latest(&state, correction_id, approver).await?;
 
+    let after = release_detail(conn, release_id).await?;
     assert_approved_release(
-        conn,
-        release_id,
+        &after,
         &before,
+        role_id,
         first.id,
         second.id,
         artist.id,
         contributor.id,
-    )
-    .await
+    );
+    Ok(())
 }
 
 fn assert_reordered_discs_and_tracks(

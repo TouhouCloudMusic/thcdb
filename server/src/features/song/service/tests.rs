@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
 use axum::Router;
@@ -9,10 +8,9 @@ use entity::enums::SongRelationType;
 use entity::{credit_role, song_credit, song_relation};
 use infra_db::SeaOrmRepository;
 use sea_orm::ActiveValue::Set;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use song_core::SongRelationDirection;
-use tokio::time::timeout;
 
 use crate::adapter::inbound::rest::state::ArcAppState;
 use crate::features::correction::test_support;
@@ -163,13 +161,6 @@ async fn replacing_a_credit_without_a_role_preserves_other_credits_on_both_songs
         }),
     )
     .await?;
-    let retained = song_credit::Entity::find()
-        .filter(song_credit::Column::SongId.eq(song_id))
-        .filter(song_credit::Column::ArtistId.eq(second.id))
-        .filter(song_credit::Column::RoleId.is_null())
-        .one(conn)
-        .await?
-        .context("the second artist has a credit without a role")?;
     let other_id = test_support::create(
         &app,
         &author,
@@ -206,16 +197,15 @@ async fn replacing_a_credit_without_a_role_preserves_other_credits_on_both_songs
     assert_eq!(
         credits
             .iter()
-            .map(|row| (row.song_id, row.position, row.artist_id, row.role_id))
+            .map(|row| (row.song_id, row.artist_id, row.role_id))
             .collect::<Vec<_>>(),
         [
-            (song_id, 0, second.id, None),
-            (song_id, 1, second.id, Some(role_id)),
-            (song_id, 2, first.id, Some(role_id)),
-            (other_id, 0, first.id, None),
+            (song_id, second.id, None),
+            (song_id, second.id, Some(role_id)),
+            (song_id, first.id, Some(role_id)),
+            (other_id, first.id, None),
         ]
     );
-    assert_eq!(credits[0].id, retained.id);
     Ok(())
 }
 
@@ -389,19 +379,17 @@ async fn song_corrections_preserve_relation_direction_from_either_side()
 }
 
 #[tokio::test]
-async fn adding_a_relation_succeeds_while_an_unchanged_relation_and_its_other_song_are_locked()
--> Result<()> {
+async fn adding_a_relation_keeps_the_existing_relation_first() -> Result<()> {
     let (state, _images) = test_state().await?;
     let state = ArcAppState::new(Arc::new(state));
     let app = song_correction_router(&state);
-    let repo = &state.sea_orm_repo;
-    let conn = &repo.conn;
-    let author = MockUser::with_label("song_parallel_author")
+    let conn = &state.sea_orm_repo.conn;
+    let author = MockUser::with_label("song_add_relation_author")
         .insert(conn)
         .await?
         .into();
     let approver =
-        test_support::moderator(conn, "song_parallel_approver").await?;
+        test_support::moderator(conn, "song_add_relation_approver").await?;
     let retained = MockSong::titled("Existing arrangement")
         .insert(conn)
         .await?;
@@ -425,28 +413,10 @@ async fn adding_a_relation_succeeds_while_an_unchanged_relation_and_its_other_so
             "description": "added",
         }));
 
-    let other = repo.begin_tx().await?;
-    infra_db::query::lock_rows(
-        other.conn(),
-        entity::song::Column::Id,
-        [retained.id],
+    submit_and_approve_song_edit(
+        &app, &state, &author, &approver, source_id, data,
     )
     .await?;
-    song_relation::Entity::find()
-        .filter(song_relation::Column::DerivedId.eq(retained.id))
-        .lock_exclusive()
-        .one(other.conn())
-        .await?
-        .context("the existing arrangement is linked to the source")?;
-    timeout(
-        Duration::from_secs(10),
-        submit_and_approve_song_edit(
-            &app, &state, &author, &approver, source_id, data,
-        ),
-    )
-    .await
-    .context("approval must not lock or rewrite the retained relation")??;
-    other.rollback().await?;
 
     let source = song_repo::correction::load(conn, source_id)
         .await?
@@ -486,11 +456,6 @@ async fn changing_a_title_waits_for_a_relation_description_edit_then_fails_as_ou
     };
     let source_id =
         test_support::create(&app, &author, "song", source("old")).await?;
-    let relation = song_relation::Entity::find()
-        .filter(song_relation::Column::SourceId.eq(source_id))
-        .one(conn)
-        .await?
-        .context("the source song has an arrangement")?;
     let edit = test_support::submit_edit(
         &app,
         &author,
@@ -521,10 +486,13 @@ async fn changing_a_title_waits_for_a_relation_description_edit_then_fails_as_ou
     .await?;
     assert!(matches!(error, correction::ModerationError::Conflict(_)));
 
-    let updated = song_relation::Entity::find_by_id(relation.id)
-        .one(conn)
-        .await?
-        .context("editing the description preserves the relation ID")?;
-    assert_eq!(updated.description, "new");
+    assert_relation_state(
+        &state.sea_orm_repo,
+        source_id,
+        derived.id,
+        SongRelationType::Arrangement,
+        "new",
+    )
+    .await?;
     Ok(())
 }

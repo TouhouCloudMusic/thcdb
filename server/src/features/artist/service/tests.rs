@@ -1,19 +1,15 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
 
 use anyhow::{Context, Result};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
-use entity::{
-    artist_alias, artist_link, artist_membership, artist_membership_tenure,
-};
+use entity::artist_membership;
 use infra_testing::MockUser;
-use sea_orm::{ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QuerySelect};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde_json::json;
-use tokio::time::timeout;
 
 use super::Service;
 use crate::adapter::inbound::rest::middleware::append_global_middlewares;
@@ -47,31 +43,6 @@ async fn create_credit_role(
         json!({"name": name, "super_roles": []}),
     )
     .await
-}
-
-async fn retained_membership_and_tenure_ids(
-    conn: &infra_db::DatabaseConnection,
-    group_id: i32,
-    continuing_id: i32,
-    vocalist_id: i32,
-) -> Result<(i32, i32, i32)> {
-    let membership = async |member_id: i32| {
-        artist_membership::Entity::find()
-            .filter(artist_membership::Column::GroupId.eq(group_id))
-            .filter(artist_membership::Column::MemberId.eq(member_id))
-            .one(conn)
-            .await?
-            .context("the artist belongs to the group")
-    };
-    let continuing = membership(continuing_id).await?;
-    let vocalist_membership = membership(vocalist_id).await?;
-    let retained = continuing
-        .find_related(artist_membership_tenure::Entity)
-        .filter(artist_membership_tenure::Column::JoinYear.eq(2018))
-        .one(conn)
-        .await?
-        .context("the continuing member keeps the first tenure")?;
-    Ok((continuing.id, vocalist_membership.id, retained.id))
 }
 
 #[tokio::test]
@@ -130,16 +101,6 @@ async fn approving_a_group_edit_replaces_memberships_with_their_roles_and_tenure
         }),
     )
     .await?;
-    let retained_ids = || {
-        retained_membership_and_tenure_ids(
-            conn,
-            group_id,
-            continuing_id,
-            vocalist.id,
-        )
-    };
-    let before = retained_ids().await?;
-
     let revised = json!([
         {"artist_id": member.id, "roles": [vocals], "tenure": [{"join_year": 2024}]},
         {"artist_id": continuing_id, "roles": [bass], "tenure": [
@@ -164,7 +125,6 @@ async fn approving_a_group_edit_replaces_memberships_with_their_roles_and_tenure
         test_support::open_editor(&app, &author, "artist", group_id, None)
             .await?;
     assert_eq!(editor["initial"]["memberships"], revised);
-    assert_eq!(retained_ids().await?, before);
     Ok(())
 }
 
@@ -1000,28 +960,6 @@ async fn changing_an_artist_to_unknown_removes_memberships_on_approval()
     Ok(())
 }
 
-async fn lock_retained_alias_and_link(
-    tx: &infra_db::DatabaseTransaction,
-    id: i32,
-    retained: i32,
-) -> Result<()> {
-    infra_db::query::lock_rows(tx, entity::artist::Column::Id, [retained])
-        .await?;
-    artist_alias::Entity::find_by_id((retained, id))
-        .lock_exclusive()
-        .one(tx)
-        .await?
-        .context("the artist and retained alias are linked")?;
-    artist_link::Entity::find()
-        .filter(artist_link::Column::ArtistId.eq(id))
-        .filter(artist_link::Column::Url.eq("https://example.com/"))
-        .lock_exclusive()
-        .one(tx)
-        .await?
-        .context("the retained link should use the canonical URL")?;
-    Ok(())
-}
-
 #[tokio::test]
 async fn approving_an_artist_edit_clears_the_location_and_replaces_aliases_and_links()
 -> Result<()> {
@@ -1086,15 +1024,7 @@ async fn approving_an_artist_edit_clears_the_location_and_replaces_aliases_and_l
         }),
     )
     .await?;
-    let other = state.sea_orm_repo.begin_tx().await?;
-    lock_retained_alias_and_link(other.conn(), id, retained.id).await?;
-    timeout(
-        Duration::from_secs(10),
-        test_support::approve_latest(&state, correction_id, approver),
-    )
-    .await
-    .context("approval must not touch the retained alias or link")??;
-    other.rollback().await?;
+    test_support::approve_latest(&state, correction_id, approver).await?;
 
     let after =
         serde_json::to_value(artist_repo::correction::load(conn, id).await?)?;

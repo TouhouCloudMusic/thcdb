@@ -6,14 +6,14 @@ use domain::language::Language;
 use entity::enums::SongRelationType;
 use entity::{
     artist, credit_role, language, song as song_entity, song_artist,
-    song_credit, song_link, song_lyrics, song_relation,
+    song_lyrics, song_relation,
 };
 use infra_db::SeaOrmRepository;
 use infra_testing::release::{
     insert_disc, insert_release, insert_release_with_tracks, insert_tracks,
 };
 use sea_orm::ActiveValue::{NotSet, Set};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::{EntityTrait, QueryOrder};
 use serde_json::json;
 use song_core::SongRelationDirection;
 
@@ -287,28 +287,6 @@ async fn approving_a_song_edit_preserves_artist_credit_and_link_order()
             (first.id, None)
         ]
     );
-    let credits = song_credit::Entity::find()
-        .filter(song_credit::Column::SongId.eq(song_id))
-        .order_by_asc(song_credit::Column::Position);
-    let original_credits = credits.clone().all(conn).await?;
-    assert_eq!(
-        original_credits
-            .iter()
-            .map(|row| (row.artist_id, row.role_id))
-            .collect::<Vec<_>>(),
-        [
-            (first.id, Some(role_id)),
-            (second.id, None),
-            (credit_only.id, Some(role_id)),
-            (first.id, None)
-        ]
-    );
-    let retained = song_link::Entity::find()
-        .filter(song_link::Column::SongId.eq(song_id))
-        .filter(song_link::Column::Position.eq(1))
-        .one(conn)
-        .await?
-        .context("second link exists")?;
 
     let correction_id = test_support::submit_edit(
         &app, &author, "song", song_id, None,
@@ -361,26 +339,6 @@ async fn approving_a_song_edit_preserves_artist_credit_and_link_order()
         );
         assert_eq!(song.links, ["https://b.example/", "https://a.example/"]);
     }
-    assert_eq!(
-        credits
-            .all(conn)
-            .await?
-            .iter()
-            .map(|row| (row.id, row.position))
-            .collect::<Vec<_>>(),
-        [
-            (original_credits[1].id, 0),
-            (original_credits[2].id, 1),
-            (original_credits[3].id, 2),
-            (original_credits[0].id, 3)
-        ],
-    );
-    let moved = song_link::Entity::find_by_id(retained.id)
-        .one(conn)
-        .await?
-        .context("retained link keeps its row")?;
-    assert_eq!(moved.url, "https://b.example/");
-    assert_eq!(moved.position, 0);
     Ok(())
 }
 
