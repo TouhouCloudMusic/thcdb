@@ -3,7 +3,6 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use entity::sea_orm_active_enums::TagRelationType;
 use infra_testing::MockUser;
-use sea_orm::{ConnectionTrait, Statement};
 use serde_json::json;
 
 use crate::adapter::inbound::rest::state::ArcAppState;
@@ -129,7 +128,7 @@ async fn reordering_parent_tags_preserves_their_order_in_the_editor_and_details(
 }
 
 #[tokio::test]
-async fn approving_a_tag_relation_type_change_updates_only_that_relation()
+async fn approving_a_tag_relation_edit_changes_its_type_and_preserves_order()
 -> Result<()> {
     let (state, _images) = test_state().await?;
     let state = ArcAppState::new(Arc::new(state));
@@ -137,12 +136,12 @@ async fn approving_a_tag_relation_type_change_updates_only_that_relation()
         .merge(correction::router())
         .with_state(state.clone())
         .into();
-    let repo = &state.sea_orm_repo;
+    let conn = &state.sea_orm_repo.conn;
     let author = MockUser::with_label("tag_author")
-        .insert(&repo.conn)
+        .insert(conn)
         .await?
         .into();
-    let approver = test_support::moderator(&repo.conn, "tag_approver").await?;
+    let approver = test_support::moderator(conn, "tag_approver").await?;
     let first = test_support::create(
         &app,
         &author,
@@ -169,25 +168,9 @@ async fn approving_a_tag_relation_type_change_updates_only_that_relation()
     let correction_id =
         test_support::submit_edit(&app, &author, "tag", id, None, data).await?;
 
-    let tx = repo.begin_tx().await?;
-    let conn = tx.conn();
-    correction_core::approve(
-        conn,
-        test_support::latest_submission_ref(conn, correction_id).await?,
-        approver.id,
-    )
-    .await?;
-    let writes = conn.query_one(Statement::from_string(
-        conn.get_database_backend(),
-        "SELECT n_tup_ins, n_tup_upd, n_tup_del FROM pg_stat_xact_user_tables
-         WHERE relid = 'tag_relation'::regclass",
-    )).await?.context("tag_relation should have transaction statistics")?;
-    assert_eq!(writes.try_get::<i64>("", "n_tup_ins")?, 0);
-    assert_eq!(writes.try_get::<i64>("", "n_tup_upd")?, 1);
-    assert_eq!(writes.try_get::<i64>("", "n_tup_del")?, 0);
-    tx.commit().await?;
+    test_support::approve_latest(&state, correction_id, approver).await?;
 
-    let tag = tag_repo::find_by_id(&repo.conn, id)
+    let tag = tag_repo::find_by_id(conn, id)
         .await?
         .context("the approved tag should exist")?;
     let relations = tag

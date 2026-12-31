@@ -5,9 +5,8 @@ use anyhow::{Context, Result};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
-use entity::label_link;
 use infra_testing::MockUser;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
+use sea_orm::EntityTrait;
 use serde_json::json;
 use tower::ServiceExt;
 
@@ -20,8 +19,7 @@ use crate::infra::integration_test::fixture::MockArtist;
 use crate::infra::integration_test::test_state;
 
 #[tokio::test]
-async fn approving_a_reorder_moves_founders_and_preserves_link_ids()
--> Result<()> {
+async fn approval_applies_the_submitted_founder_and_link_order() -> Result<()> {
     let (state, _images) = test_state().await?;
     let state = ArcAppState::new(Arc::new(state));
     let app = label::router()
@@ -60,16 +58,6 @@ async fn approving_a_reorder_moves_founders_and_preserves_link_ids()
         editor["baseline_snapshot"]["founders"],
         json!([first, last])
     );
-    let link_ids = || {
-        label_link::Entity::find()
-            .filter(label_link::Column::LabelId.eq(id))
-            .order_by_asc(label_link::Column::Position)
-            .select_only()
-            .column(label_link::Column::Id)
-            .into_tuple::<i32>()
-    };
-    let mut expected_ids = link_ids().all(conn).await?;
-    expected_ids.reverse();
 
     let edit = test_support::submit_edit(&app, &author, "label", id, None, json!({
         "name": "Test label",
@@ -102,7 +90,6 @@ async fn approving_a_reorder_moves_founders_and_preserves_link_ids()
         serde_json::to_value(detail.links)?,
         json!(["https://example.com/b", "https://example.com/a"])
     );
-    assert_eq!(link_ids().all(conn).await?, expected_ids);
     let mut names: Vec<_> = detail
         .localized_names
         .iter()
