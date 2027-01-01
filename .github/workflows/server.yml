@@ -1,20 +1,17 @@
 name: Server
 
 on:
-  # push:
-  #   branches: ["main"]
+  push:
+    branches: ["dev", "main"]
+    paths: &paths
+      - ".github/workflows/server.yml"
+      - "flake.nix"
+      - "flake.lock"
+      - "nix/server.nix"
+      - "server/**"
   pull_request:
     branches: ["dev", "main"]
-    paths:
-      - ".github/workflows/server.yml"
-      - "server/crates/**"
-      - "server/src/**"
-      - "server/.cargo/**"
-      - "server/Cargo.toml"
-      - "server/Cargo.lock"
-      - "server/build.rs"
-      - "server/install-opencc.sh"
-      - "server/rust-toolchain.toml"
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -24,114 +21,38 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  # Disable incremental compilation
-  CARGO_INCREMENTAL: 0
-  # Disable debuginfo
-  CARGO_TERM_COLOR: always
-  RUSTC_WRAPPER: "sccache"
-  SCCACHE_GHA_ENABLED: "true"
-  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
-  RUSTFLAGS: "-W warnings -Zshare-generics=y -Clink-arg=-fuse-ld=mold"
-
 jobs:
   rust:
     name: Rust
-    runs-on: ubuntu-26.04
-    defaults:
-      run:
-        working-directory: server
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - &install_native_dependencies
-        name: Install mold and OpenCC
-        working-directory: ${{ runner.temp }}
-        run: |
-          version=1.4.2
-          curl -fsSL --retry 3 -o opencc.zip "https://github.com/BYVoid/OpenCC/releases/download/ver.$version/opencc-$version-1-deb-amd64.zip"
-          echo '5ec8bc9cd4aed58586af969a66e623b6fe22c24ac66af46aa6c81e8b75fea9e1  opencc.zip' | sha256sum -c -
-          unzip -q opencc.zip 'libopencc-data_*' 'libopencc-dev_*' 'libopencc1.4_*' -d opencc
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mold pkg-config ./opencc/*.deb
+      - &install_nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
-      - uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
-
-      - name: Cache Cargo downloads
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      - &cachix
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-rust-${{ hashFiles('server/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-rust-
+          name: touhoucloud
+          authToken: ${{ github.event_name == 'push' && secrets.CACHIX_AUTH_TOKEN || '' }}
 
-      - name: Check format
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --workspace --quiet
+      - name: Check format and Clippy
+        run: |
+          nix build --no-link --no-update-lock-file -L \
+            .#checks.x86_64-linux.server-fmt \
+            .#checks.x86_64-linux.server-clippy
 
   test:
     name: Test
-    runs-on: ubuntu-26.04
-    defaults:
-      run:
-        working-directory: server
-    env:
-      CARGO_PROFILE_TEST_OPT_LEVEL: "0"
-      CARGO_PROFILE_TEST_BUILD_OVERRIDE_OPT_LEVEL: "0"
-      TEST_DATABASE_URL: postgres://testuser:testpass@127.0.0.1:55432/testdb
-      TEST_REDIS_URL: redis://127.0.0.1:56379
-      TEST_DB_PORT: 55432
-      TEST_REDIS_PORT: 56379
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: testuser
-          POSTGRES_PASSWORD: testpass
-          POSTGRES_DB: testdb
-        ports:
-          - 55432:5432
-        options: >-
-          --health-cmd "pg_isready -U testuser -d testdb"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-      redis:
-        image: valkey/valkey:9-alpine
-        ports:
-          - 56379:6379
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6
-        with:
-          persist-credentials: false
+      - *checkout
+      - *install_nix
+      - *cachix
 
-      - *install_native_dependencies
-
-      - uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
-
-      - name: Cache Cargo downloads
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-test-${{ hashFiles('server/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-test-
-
-      - name: Compile tests
-        run: cargo test --workspace --features integration-test --no-run
-
-      - name: Run tests
-        run: cargo test --workspace --features integration-test
+      - name: Run workspace and integration tests
+        run: nix build --no-link --no-update-lock-file -L .#checks.x86_64-linux.server-test
