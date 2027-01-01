@@ -1,65 +1,88 @@
 {
-  description = "Touhou Cloud DB dev env (root)";
+  description = "Touhou Cloud DB";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    crane.url = "github:ipetkov/crane/v0.25.0";
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   outputs =
-    inputs@{
-      self,
+    {
       nixpkgs,
+      crane,
+      rust-overlay,
+      llm-agents,
       ...
     }:
-    # TODO: Re-enable "aarch64-darwin" after implementing a macOS-compatible
-    # Schemathesis environment and Playwright platform configuration.
+    let
+      # TODO: Re-enable "aarch64-darwin" after implementing a macOS-compatible
+      # Schemathesis environment and Playwright platform configuration.
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems = nixpkgs.lib.genAttrs systems;
+      server = forAllSystems (
+        system:
+        import ./nix/server.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit crane rust-overlay;
+        }
+      );
+      web = forAllSystems (
+        system:
+        import ./nix/web.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+        }
+      );
+    in
     {
-      devShells = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
+      packages = forAllSystems (system: {
+        server = server.${system}.package;
+        web = web.${system}.package;
+      });
+
+      checks = forAllSystems (system: server.${system}.checks // web.${system}.checks);
+
+      devShells = forAllSystems (
         system:
         let
-          pkgs = import nixpkgs {
-            inherit system;
-            overlays = [ inputs.llm-agents.overlays.shared-nixpkgs ];
-          };
-          webPackage = builtins.fromJSON (builtins.readFile ./web/package.json);
-          webPlaywrightVersion = webPackage.devDependencies.playwright;
-
-          pnpm = pkgs.callPackage ./nix/packages/pnpm.nix {
-            version = pkgs.lib.removePrefix "pnpm@" webPackage.packageManager;
-          };
-          tsrs = pkgs.callPackage ./nix/packages/tsrs.nix {
-            version = webPackage.devDependencies.tsrs;
-          };
-          schemathesis = pkgs.callPackage ./nix/packages/schemathesis.nix { };
-          python = pkgs.python3;
-          playwrightBrowsers = pkgs.playwright-driver.browsers.override {
-            withFirefox = false;
-            withWebkit = false;
-          };
-        in
-        assert
-          pkgs.playwright-driver.version == webPlaywrightVersion
-          || throw ''
-            Playwright version mismatch:
-            nix: ${pkgs.playwright-driver.version}
-            node: ${webPlaywrightVersion}
-          '';
-        {
-          default = pkgs.mkShell {
+          pkgs = nixpkgs.legacyPackages.${system};
+          webShell = web.${system}.devShell;
+          serverShell = pkgs.mkShell {
             buildInputs = with pkgs; [
               opencc
               openssl
             ];
-            TSRS_BINARY = "${tsrs}/libexec/tsrs/tsrs";
+            packages = with pkgs; [
+              rustup
+              clang
+              mold
+              pkg-config
+            ];
+          };
+
+          schemathesis = pkgs.callPackage ./nix/packages/schemathesis.nix { };
+          python = pkgs.python3;
+        in
+        {
+          server = serverShell;
+          web = webShell;
+
+          default = pkgs.mkShell {
+            inputsFrom = [
+              serverShell
+              webShell
+            ];
             packages = with pkgs; [
               actionlint
               dprint
-              # Keep in sync with .github/workflows/web.yml.
-              just
               just-lsp
-              nodejs_24
-              pnpm
               prek
               sea-orm-cli
               taplo
@@ -68,18 +91,10 @@
               python
               ruff
               rust-analyzer-unwrapped
-              rustup
-              clang
-              mold
-              pkg-config
               schemathesis
-              llm-agents.agent-browser
+              (pkgs.extend llm-agents.overlays.shared-nixpkgs).llm-agents.agent-browser
             ];
             shellHook = ''
-              export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-              export PLAYWRIGHT_BROWSERS_PATH=${playwrightBrowsers}
-              export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
-
               export UV_PYTHON_PREFERENCE="only-system";
               export UV_PYTHON=${python}
             '';
