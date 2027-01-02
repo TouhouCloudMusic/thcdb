@@ -15,4 +15,4 @@ pkg-config = "0.3.33"
 
 [dependencies]
 infra_error.workspace = true
-unicode-normalization = "=0.1.25"
+unicode-normalization = "=0.1.26"
